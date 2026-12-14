@@ -1,5 +1,6 @@
 export const templateTools = {
   rails: 'Schienenregeln', wireColors: 'Drahtfarben', ew: 'EW-Unterlagen', spacing: 'Aufbauabstände',
+  smissline: 'ABB Smissline', copper: 'Kupferschienen',
 };
 
 // Templates only contain JSON data. Avoid structuredClone, which is absent on

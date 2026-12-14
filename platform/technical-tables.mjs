@@ -1,0 +1,128 @@
+import {can, serverMode} from './client.mjs';
+import {loadWorkshop} from './workshop-client.mjs';
+import {selectCopper, selectSmissline} from './busbars.mjs';
+
+const byId = id => document.getElementById(id);
+const fmt = value => value.toLocaleString('de-CH', {maximumFractionDigits: 6});
+const dimensions = row => fmt(row.width) + ' × ' + fmt(row.thickness) + ' mm';
+const area = row => fmt(row.width * row.thickness) + ' mm²';
+
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function values(items) {
+  const list = document.createElement('dl');
+  list.className = 'uniway-values';
+  for (const [label, value] of items) {
+    const pair = document.createElement('div');
+    pair.append(element('dt', label), element('dd', value));
+    list.append(pair);
+  }
+  return list;
+}
+
+function showRows(table, rows, cells) {
+  for (const row of rows) {
+    const tr = table.insertRow();
+    tr.translate = false;
+    for (const value of cells(row)) tr.insertCell().textContent = value;
+  }
+  return pick => {
+    const index = rows.indexOf(pick);
+    for (const tr of table.rows) {
+      tr.classList.toggle('selected', tr.sectionRowIndex === index);
+    }
+    if (index < 0) return;
+    const wrap = table.closest('.tablewrap');
+    if (wrap.scrollHeight <= wrap.clientHeight) return;
+    const row = table.rows[index].getBoundingClientRect(), box = wrap.getBoundingClientRect();
+    const top = box.top + wrap.querySelector('thead').getBoundingClientRect().height;
+    if (row.top < top || row.bottom > box.bottom) wrap.scrollTop += row.top - top;
+  };
+}
+
+function smissline(rows, result) {
+  const units = byId('abbSlots'), type = byId('abbType'), jump = byId('abbJump');
+  jump.onclick = () => {
+    const row = byId('abbRows').querySelector('.selected');
+    row?.scrollIntoView({block: 'center', inline: 'nearest'});
+    row?.closest('.tablewrap').focus({preventScroll: true});
+  };
+  const highlight = showRows(byId('abbRows'), rows, r =>
+    [r.slots, r.code100, r.code40, r.e908 || '–', r.e906 || '–', fmt(r.length) + ' mm', fmt(r.rail) + ' mm']);
+  function draw() {
+    const invalid = !units.validity.valid;
+    const row = invalid ? undefined : selectSmissline(rows, units.valueAsNumber);
+    highlight(row);
+    jump.disabled = !row;
+    units.setAttribute('aria-invalid', String(invalid || Boolean(units.value && !row)));
+    if (!row) {
+      result.textContent = invalid ? 'Bitte eine positive Anzahl Platzeinheiten in Schritten von 0,5 eingeben.' :
+        units.value ? 'Keine passende Stromschiene in der Tabelle.' :
+        'Platzeinheiten eingeben, um die nächste passende Schiene zu finden.';
+      return;
+    }
+    const selection = element('strong', row['code' + type.value] + ' · ' + type.value + ' A · ' + row.slots + ' PE');
+    selection.translate = false;
+    const details = [row['order' + type.value], row['ean' + type.value] && 'EAN ' + row['ean' + type.value]];
+    result.replaceChildren(selection);
+    if (details.some(Boolean)) {
+      const references = element('small', details.filter(Boolean).join(' · '));
+      references.translate = false;
+      result.append(references);
+    }
+    result.append(values([
+      ['ZLS908', row.e908 + ' × 8 PE'], ['ZLS906', row.e906 + ' × 6 PE'],
+      ['Länge inkl. Endstücke', fmt(row.length) + ' mm'], ['Schienenlänge', fmt(row.rail) + ' mm'],
+    ]));
+  }
+  units.oninput = type.onchange = draw;
+  units.disabled = type.disabled = false;
+  draw();
+}
+
+function copper(rows, result) {
+  const amps = byId('cuAmp'), size = byId('cuSize');
+  for (const row of rows) size.add(new Option(dimensions(row), row.id));
+  const highlight = showRows(byId('cuRows'), rows, r => [dimensions(r), area(r), fmt(r.amps) + ' A']);
+  function draw() {
+    const invalid = !amps.validity.valid || amps.valueAsNumber <= 0;
+    const row = invalid ? undefined : selectCopper(rows, amps.valueAsNumber, size.value);
+    highlight(row);
+    amps.setAttribute('aria-invalid', String(invalid));
+    result.classList.toggle('cu-insufficient', Boolean(row && amps.valueAsNumber > row.amps));
+    if (!row) {
+      result.textContent = invalid ? 'Bitte einen positiven Strom eingeben.' :
+        amps.value ? 'Keine passende Dimension in der Tabelle vorhanden.' :
+        'Strom eingeben oder Schienendimension auswählen.';
+      return;
+    }
+    result.replaceChildren(element('strong', dimensions(row) + ' · ' + area(row) + ' · ' + fmt(row.amps) + ' A'));
+    if (amps.valueAsNumber > row.amps) result.append(element('span', 'Die gewählte Schiene liegt unter dem gesuchten Strom.'));
+  }
+  amps.oninput = size.onchange = draw;
+  amps.disabled = size.disabled = false;
+  draw();
+}
+
+async function mount(tool, prefix, render) {
+  if (!can(tool)) return;
+  const result = byId(prefix + 'Result');
+  try {
+    const template = await loadWorkshop(tool, byId(prefix + 'Source'));
+    render(template.value.rows, result);
+  } catch (error) {
+    // loadWorkshop shows the error and retry action. Never substitute standard data on a failed company read.
+    result.hidden = true;
+    console.error(error);
+  }
+}
+
+void mount('smissline', 'abb', smissline);
+void mount('copper', 'cu', copper);
+window.addEventListener('pageshow', event => {
+  if (event.persisted && serverMode) location.reload();
+});

@@ -1,0 +1,30 @@
+.suite-technik .table-source {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:8px 20px; margin:0 0 16px; color:#516782; font-size:14px; line-height:1.5;
+}
+.suite-technik .table-source a { color:#155ca4; font-weight:600; text-underline-offset:3px; }
+.suite-technik .table-source[role=alert] { color:#902c1b; }
+.suite-technik #abbResult strong { overflow-wrap:anywhere; }
+.suite-technik #abbResult small { display:block; margin-top:5px; font-size:14px; overflow-wrap:anywhere; }
+.suite-technik #abbResult .uniway-values { margin-top:12px; padding-top:12px; }
+.suite-technik #abbResult .uniway-values dd { font-size:18px; }
+.suite-technik #panel-abb th { white-space:normal; min-width:85px; }
+.suite-technik #panel-abb td { overflow-wrap:anywhere; min-width:90px; }
+.suite-technik #panel-abb td:first-child, .suite-technik #panel-kupfer td:first-child { font-weight:700; }
+.suite-technik #cuResult.cu-insufficient { background:#fff2dc; border-left-color:#ba6708; color:#77420c; }
+.suite-technik #cuResult.cu-insufficient span { display:block; margin-top:6px; }
+#abbJump {
+  min-height:44px; padding:11px 16px; border:1px solid #bbccd9; border-radius:8px;
+  background:#edf4fa; color:#19466a; font-family:inherit; font-size:14px; font-weight:600; cursor:pointer;
+}
+#abbJump:disabled { opacity:.5; cursor:default; }
+@media (max-width:700px) {
+  .suite-technik #panel-kupfer .tablewrap { overflow-x:auto; }
+  .suite-technik #panel-abb .field, .suite-technik #panel-kupfer .field { min-width:0; flex-basis:100%; }
+  .suite-technik #abbResult strong { font-size:18px; }
+  #abbJump { width:100%; }
+}
+@media (max-width:440px) {
+  .suite-technik header.top.dw-header { gap:6px!important; padding-inline:8px!important; }
+  .suite-technik header .brand { font-size:17px!important; gap:5px; }
+}
