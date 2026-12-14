@@ -1,4 +1,6 @@
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
+import {isBusbarTable} from './busbars.mjs';
+import {busbarEditor, newBusbar, updatePosition, checkPositions} from './busbar-editor.mjs';
 import {account, api} from './client.mjs';
 import {templateTools, railProfiles, cloneTemplate, templateId} from './workshop-model.mjs';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -90,10 +92,13 @@ export function mountWorkshopEditor(root) {
   }
   function render() {
     if (disposed || !draft) return;
+    const technical = isBusbarTable(tool);
+    const fields = technical ? busbarEditor(tool, draft.rows, editable(), esc, btn) :
+      tool === 'rails' ? railRows() : tool === 'wireColors' ? colors() : documents();
     root.innerHTML = `<div class="ws-tabs" role="navigation" aria-label="Werkstattvorlagen">${available.map(k => btn(templateTools[k],'tab',k,`data-ws-view ${k===tool?'aria-current="page"':''}`)).join('')}</div>
-      <div class="ws-context"><strong>${esc(result.source==='company'?'Eigene Firmenvorlage':'Gemeinsamer Standard')}</strong><span data-ws-dirty>${dirty?'Ungespeicherte Änderungen':''}</span></div>
+      <div class="ws-context" data-ui-text><strong>${esc(result.source==='company'?'Eigene Firmenvorlage':'Gemeinsamer Standard')}</strong><span data-ws-dirty>${dirty?'Ungespeicherte Änderungen':''}</span></div>
       <p class="muted">${esc(account.company.name)} · Anpassungen gelten für alle berechtigten Mitarbeitenden dieses Betriebs. Ohne eigene Vorlage wird der aktuelle Standard verwendet.</p>
-      <p class="ws-message" data-ws-message role="status"></p><form data-ws-form>${tool==='rails'?railRows():tool==='wireColors'?colors():documents()}
+      <p class="ws-message" data-ws-message role="status"></p><form data-ws-form ${technical ? 'novalidate' : ''}>${fields}
       <div class="ws-footer">${editable()?'<button class="primary" type="submit">Firmenvorlage speichern</button>'+btn('Auf Standard zurücksetzen','reset'): '<span>Du hast für dieses Werkzeug nur Leserechte.</span>'}${btn('Gespeicherten Stand neu laden','reload','','data-ws-view')}</div></form>`;
     lock();
   }
@@ -102,6 +107,7 @@ export function mountWorkshopEditor(root) {
     const path = e.target.dataset.wsPath; if (!path || !editable() || busy) return;
     const parts = path.split('.'), field = parts.pop(), target = parts.reduce((o,k) => o[k],draft);
     target[field] = e.target.type==='number' ? (e.target.value===''?null:Number(e.target.value)) : e.target.value; setDirty();
+    if (isBusbarTable(tool)) updatePosition(e.target, tool, draft);
   };
   root.onchange = async e => {
     if (e.target.hasAttribute('data-ws-profile')) {profileIndex=Number(e.target.value); render(); return;}
@@ -123,6 +129,7 @@ export function mountWorkshopEditor(root) {
   };
   root.onsubmit = async e => {
     e.preventDefault(); if(!editable()||busy||!draft)return;
+    if (isBusbarTable(tool) && !checkPositions(root, tool, draft)) return;
     busy=true;lock();
     try {result=await api(endpoint(),{method:'PUT',body:{revision:result.revision,value:draft}});draft=cloneTemplate(result.value);dirty=false;render();message('Firmenvorlage gespeichert. Mitarbeitende sehen sie beim nächsten Öffnen oder Neuladen des Werkzeugs.');}
     catch(error){message(error.message,true);}
@@ -139,7 +146,9 @@ export function mountWorkshopEditor(root) {
     if(!editable()||!draft)return;
     try{
       if(kind==='reset'){
-        if(!confirm('Eigene Vorlage für «'+templateTools[tool]+'» verwerfen und künftig wieder den gemeinsamen Standard verwenden? Hochgeladene Dateien bleiben in der Dateiverwaltung.'))return;
+        const question = isBusbarTable(tool) ? 'Diese Tabelle auf den gemeinsamen Standard zurücksetzen?' :
+          'Eigene Vorlage für «'+templateTools[tool]+'» verwerfen und künftig wieder den gemeinsamen Standard verwenden? Hochgeladene Dateien bleiben in der Dateiverwaltung.';
+        if (!confirm(question)) return;
         busy=true;lock();result=await api(endpoint(),{method:'DELETE',body:{revision:result.revision}});draft=cloneTemplate(result.value);dirty=false;folderIndex=0;profileIndex=0;render();message('Gemeinsamer Standard wiederhergestellt.');return;
       }
       if(kind==='file-delete'){
@@ -158,6 +167,20 @@ export function mountWorkshopEditor(root) {
         if(draft.profiles.length===1)throw Error('Mindestens eine Verteilungstiefe behalten.');
         if(!confirm('Schienenliste für '+draft.profiles[Number(index)].depth+' mm aus der Firmenvorlage entfernen?'))return;
         draft.profiles.splice(Number(index),1);profileIndex=Math.max(0,Math.min(profileIndex,draft.profiles.length-1));
+      }
+      if (kind === 'position-add') {
+        if (draft.rows.length >= 500) throw Error('Eine Tabelle muss zwischen 1 und 500 Positionen enthalten.');
+        draft.rows.push(newBusbar(tool));
+        setDirty(); render();
+        const position = root.querySelector('.ws-position:last-child');
+        position.open = true;
+        position.querySelector('input').focus();
+        return;
+      }
+      if (kind === 'position-remove') {
+        if (draft.rows.length === 1) throw Error('Mindestens eine Position behalten.');
+        if (!confirm('Diese Position aus der Firmenvorlage entfernen?')) return;
+        draft.rows.splice(Number(index), 1);
       }
       if(kind==='rail-add')draft.profiles[profileIndex].rows.push({id:newId(),label:'Neue Schiene',dimension:'w',deduction:0});
       if(kind==='rail-remove'){const rows=draft.profiles[profileIndex].rows;if(rows.length===1)throw Error('Mindestens eine Schienenregel pro Tiefe behalten.');rows.splice(Number(index),1);}

@@ -46,6 +46,35 @@ test('company workshop templates and documents are persistent, isolated and perm
       assert.equal(railLength(standardRails[0], {h: 1000}), 960);
       assert.equal(railLength({dimension: 'd', deduction: 50}, {d: 300}), 250);
     });
+    await t.test('company busbar changes are permission checked, isolated, revisioned and resettable', async () => {
+      const editor = user('abb-editor', 'alpha', 'member', {smissline: 'write', copper: 'read'});
+      for (const tool of ['smissline', 'copper']) {
+        const path = endpoint(tool), original = (await request(path)).data;
+        const value = structuredClone(original.value);
+        assert.equal(value.rows.length, tool === 'smissline' ? 51 : 26);
+        if (tool === 'smissline') value.rows[0].rail = 102;
+        else value.rows[0].amps = 105;
+        const payload = {revision: 0, value};
+        assert.equal((await request(path, 'PUT', payload, member)).status, 403);
+        assert.equal((await request(path, 'GET', undefined, blocked)).status, 403);
+        if (tool === 'copper') assert.equal((await request(path, 'PUT', payload, editor)).status, 403);
+        const invalid = structuredClone(value);
+        if (tool === 'smissline') invalid.rows[0].e908 = 1;
+        else invalid.rows[0].amps = 0;
+        assert.equal((await request(path, 'PUT', {revision: 0, value: invalid})).status, 400);
+        const saved = await request(path, 'PUT', payload, tool === 'smissline' ? editor : admin);
+        assert.equal(saved.status, 200);
+        assert.equal(saved.data.source, 'company');
+        assert.deepEqual((await request(path, 'GET', undefined, member)).data.value, value);
+        assert.deepEqual((await request(path, 'GET', undefined, other)).data.value, original.value);
+        assert.equal((await request(path, 'PUT', payload)).status, 409);
+        assert.equal((await request(path, 'DELETE', {revision: 1}, member)).status, 403);
+        const reset = await request(path, 'DELETE', {revision: 1});
+        assert.equal(reset.data.revision, 2);
+        assert.equal(reset.data.source, 'standard');
+        assert.deepEqual(reset.data.value, original.value);
+      }
+    });
     await t.test('write rights, tenant headers and CSRF protect templates independently of roles', async () => {
       const payload = {revision: 0, value: rail.value};
       for (const actor of [member, readAdmin, blocked]) assert.equal((await request(endpoint('rails'), 'PUT', payload, actor)).status, 403);

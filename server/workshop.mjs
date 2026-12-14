@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {fail} from './security.mjs';
 import {audit} from './db.mjs';
 import {companyStorageBytes, companyStorageLimit} from './storage.mjs';
+import {busbarTable, isBusbarTable, standardBusbars} from '../platform/busbars.mjs';
 import {templateTools, railProfiles, parseWireColors, standardDocuments} from '../platform/workshop-model.mjs';
 
 const fileLimit = 10 * 1024 * 1024;
@@ -26,6 +27,7 @@ function list(value, max, parse, minimum = 0) {
   return result;
 }
 async function defaults(root, tool) {
+  if (isBusbarTable(tool)) return standardBusbars(tool);
   if (tool === 'rails') return railProfiles();
   if (tool === 'wireColors') return parseWireColors(await readFile(resolve(root, 'drahtfarben.txt'), 'utf8'));
   const manifest = JSON.parse(await readFile(resolve(root, tool === 'ew' ? 'ew-dateien.json' : 'aufbau-dateien.json'), 'utf8'));
@@ -33,6 +35,10 @@ async function defaults(root, tool) {
 }
 function validate(db, companyId, tool, value, standard) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail(400, 'Werkstattvorlage fehlt.');
+  if (isBusbarTable(tool)) {
+    try { return busbarTable(tool, value); }
+    catch (error) { fail(400, error.message); }
+  }
   if (tool === 'rails') {
     if (!Array.isArray(value.profiles)) fail(400, 'Bitte die Seite neu laden: Schienenregeln werden jetzt je Verteilungstiefe gespeichert.');
     const profiles = list(value.profiles, 50, p => {
