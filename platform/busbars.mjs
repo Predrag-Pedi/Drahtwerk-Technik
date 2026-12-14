@@ -66,7 +66,7 @@ const copper = [
   [50, 10, 852], [60, 5, 688], [60, 10, 985], [80, 5, 885],
   [80, 10, 1240], [100, 5, 1080], [100, 10, 1490], [120, 10, 1740],
   [160, 10, 2220], [200, 10, 2690],
-].map(([width, thickness, amps]) => ({id: 'cu-' + width + '-' + thickness, width, thickness, amps}));
+].map(([width, thickness, amps]) => ({id: 'cu-' + width + '-' + thickness, width, thickness, amps, visible: true}));
 
 export const isBusbarTable = tool => tool === 'smissline' || tool === 'copper';
 
@@ -113,11 +113,12 @@ function smisslineRow(row) {
   return result;
 }
 
-function copperRow({id, width, thickness, amps}) {
+function copperRow({id, width, thickness, amps, visible = true}) {
   if (![width, thickness, amps].every(validMeasure)) {
     throw Error('Breite, Dicke und Strombelastbarkeit müssen positive Zahlen sein.');
   }
-  return {id, width, thickness, amps};
+  if (typeof visible !== 'boolean') throw Error('Ungültige Sichtbarkeit der Kupferschiene.');
+  return {id, width, thickness, amps, visible};
 }
 
 // Shared by the editor, API and lookup. Reject ambiguous data before replacing a saved table.
@@ -154,9 +155,12 @@ export function selectSmissline(rows, units) {
   return rows.find(row => row.slots >= units);
 }
 
+// Company templates saved before visibility was introduced have no flag.
+export const copperVisible = row => row.visible !== false;
+
 export function selectCopper(rows, amps, selectedId) {
-  if (selectedId) return rows.find(row => row.id === selectedId);
+  if (selectedId) return rows.find(row => row.id === selectedId && copperVisible(row));
   if (!Number.isFinite(amps) || amps <= 0) return;
-  return rows.filter(row => row.amps >= amps)
+  return rows.filter(row => copperVisible(row) && row.amps >= amps)
     .sort((a, b) => a.width * a.thickness - b.width * b.thickness || a.amps - b.amps)[0];
 }
