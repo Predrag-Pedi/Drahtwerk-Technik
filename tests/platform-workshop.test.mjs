@@ -56,6 +56,7 @@ test('company workshop templates and documents are persistent, isolated and perm
         else {
           value.rows[0].amps = 105;
           value.rows[0].visible = false;
+          value.rows.push({id: 'round', shape: 'round', diameter: 10, amps: 120, visible: true});
         }
         const payload = {revision: 0, value};
         assert.equal((await request(path, 'PUT', payload, member)).status, 403);

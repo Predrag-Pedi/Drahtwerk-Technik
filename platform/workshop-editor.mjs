@@ -188,7 +188,7 @@ export function mountWorkshopEditor(root) {
         setDirty(); render();
         const position = root.querySelectorAll('.ws-position')[draft.rows.length - 1];
         position.open = true;
-        position.querySelector('input').focus();
+        position.querySelector('select, input').focus();
         return;
       }
       if (kind === 'position-remove') {

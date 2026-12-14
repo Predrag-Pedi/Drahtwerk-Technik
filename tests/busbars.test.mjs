@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {busbarTable, selectCopper, selectSmissline, standardBusbars} from '../platform/busbars.mjs';
+import {
+  busbarTable, copperArea, copperAreaLabel, copperDimensions, selectCopper, selectSmissline, standardBusbars,
+} from '../platform/busbars.mjs';
 
 test('ABB SMISSLINE TP 1.1/36 preserves all base combinations and measured lengths', () => {
   const {rows} = busbarTable('smissline', standardBusbars('smissline'));
@@ -74,4 +76,28 @@ test('copper visibility preserves legacy positions and excludes hidden sizes fro
   for (const visible of ['false', 0, null]) {
     assert.throws(() => busbarTable('copper', {rows: [{...legacy, visible}]}));
   }
+});
+
+test('round copper uses its diameter for display and area, and its stored current rating for lookup', () => {
+  const legacy = {id: 'flat', width: 10, thickness: 10, amps: 150};
+  const round = {id: 'round', shape: 'round', diameter: 10, amps: 120};
+  const small = {...round, id: 'small', diameter: 8.5, visible: false};
+  const {rows} = busbarTable('copper', {rows: [round, legacy, small]});
+  assert.deepEqual(rows.map(row => row.id), ['flat', 'small', 'round']);
+  assert.equal(copperDimensions(rows[0]), '10 × 10 mm');
+  assert.equal(copperDimensions(rows[1]), 'Ø 8.5 mm');
+  assert.equal(copperArea(rows[2]), 25 * Math.PI);
+  assert.equal(copperAreaLabel(rows[2]), '78.54 mm²');
+  assert.equal(selectCopper(rows, 120).id, 'round');
+  assert.equal(selectCopper(rows, 121).id, 'flat');
+  assert.equal(selectCopper(rows, NaN, 'round').diameter, 10);
+  assert.equal(selectCopper(rows, NaN, 'small'), undefined);
+  for (const invalid of [{shape: 'other'}, {diameter: undefined}, {diameter: 0}, {diameter: -1},
+    {diameter: '10'}, {amps: null}, {amps: 0}]) {
+    assert.throws(() => busbarTable('copper', {rows: [{...round, ...invalid}]}));
+  }
+  assert.throws(() => busbarTable('copper', {rows: [round, {...round, id: 'duplicate'}]}));
+  const switched = busbarTable('copper', {rows: [{...legacy, ...round}]}).rows[0];
+  assert.deepEqual(switched, {...round, visible: true});
+  assert.equal('diameter' in busbarTable('copper', {rows: [{...legacy, diameter: 10}]}).rows[0], false);
 });

@@ -1,11 +1,9 @@
 import {can, serverMode} from './client.mjs';
 import {loadWorkshop} from './workshop-client.mjs';
-import {copperVisible, selectCopper, selectSmissline} from './busbars.mjs';
+import {copperAreaLabel, copperDimensions, copperVisible, selectCopper, selectSmissline} from './busbars.mjs';
 
 const byId = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('de-CH', {maximumFractionDigits: 6});
-const dimensions = row => fmt(row.width) + ' × ' + fmt(row.thickness) + ' mm';
-const area = row => fmt(row.width * row.thickness) + ' mm²';
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -92,8 +90,12 @@ function copper(positions, result) {
     byId('cuRows').closest('.tablewrap').hidden = true;
     return;
   }
-  for (const row of rows) size.add(new Option(dimensions(row), row.id));
-  const highlight = showRows(byId('cuRows'), rows, r => [dimensions(r), area(r), fmt(r.amps) + ' A']);
+  if (rows.some(row => row.shape === 'round')) {
+    document.querySelector('#panel-kupfer .intro').textContent =
+      'Die Strombelastbarkeit je Abmessung ist in der Firmenvorlage hinterlegt.';
+  }
+  for (const row of rows) size.add(new Option(copperDimensions(row), row.id));
+  const highlight = showRows(byId('cuRows'), rows, r => [copperDimensions(r), copperAreaLabel(r), fmt(r.amps) + ' A']);
   function draw() {
     const invalid = !amps.validity.valid || amps.valueAsNumber <= 0;
     const row = invalid ? undefined : selectCopper(rows, amps.valueAsNumber, size.value);
@@ -106,7 +108,7 @@ function copper(positions, result) {
         'Strom eingeben oder Schienendimension auswählen.';
       return;
     }
-    result.replaceChildren(element('strong', dimensions(row) + ' · ' + area(row) + ' · ' + fmt(row.amps) + ' A'));
+    result.replaceChildren(element('strong', copperDimensions(row) + ' · ' + copperAreaLabel(row) + ' · ' + fmt(row.amps) + ' A'));
     if (amps.valueAsNumber > row.amps) result.append(element('span', 'Die gewählte Schiene liegt unter dem gesuchten Strom.'));
   }
   amps.oninput = size.onchange = draw;
