@@ -1,6 +1,6 @@
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {isBusbarTable} from './busbars.mjs';
-import {busbarEditor, newBusbar, updatePosition, checkPositions} from './busbar-editor.mjs';
+import {busbarEditor, newBusbar, updatePosition, checkPositions, syncCopperVisibility} from './busbar-editor.mjs';
 import {account, api} from './client.mjs';
 import {templateTools, railProfiles, cloneTemplate, templateId} from './workshop-model.mjs';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -100,6 +100,7 @@ export function mountWorkshopEditor(root) {
       <p class="muted">${esc(account.company.name)} · Anpassungen gelten für alle berechtigten Mitarbeitenden dieses Betriebs. Ohne eigene Vorlage wird der aktuelle Standard verwendet.</p>
       <p class="ws-message" data-ws-message role="status"></p><form data-ws-form ${technical ? 'novalidate' : ''}>${fields}
       <div class="ws-footer">${editable()?'<button class="primary" type="submit">Firmenvorlage speichern</button>'+btn('Auf Standard zurücksetzen','reset'): '<span>Du hast für dieses Werkzeug nur Leserechte.</span>'}${btn('Gespeicherten Stand neu laden','reload','','data-ws-view')}</div></form>`;
+    if (tool === 'copper') syncCopperVisibility(root, draft.rows);
     lock();
   }
   function at(path) {return path.split('.').reduce((o,k) => o[k], draft);}
@@ -110,6 +111,19 @@ export function mountWorkshopEditor(root) {
     if (isBusbarTable(tool)) updatePosition(e.target, tool, draft);
   };
   root.onchange = async e => {
+    if (tool === 'copper' && e.target.matches('[data-ws-visible], [data-ws-all-visible]')) {
+      if (!editable() || busy) return;
+      const {checked, dataset} = e.target;
+      if (e.target.hasAttribute('data-ws-all-visible')) {
+        for (const row of draft.rows) row.visible = checked;
+        for (const box of root.querySelectorAll('[data-ws-visible]')) box.checked = checked;
+      } else {
+        draft.rows[Number(dataset.wsVisible)].visible = checked;
+      }
+      syncCopperVisibility(root, draft.rows);
+      setDirty();
+      return;
+    }
     if (e.target.hasAttribute('data-ws-profile')) {profileIndex=Number(e.target.value); render(); return;}
     if (e.target.hasAttribute('data-ws-folder')) {folderIndex=Number(e.target.value); render(); return;}
     if (!e.target.hasAttribute('data-ws-upload') || !editable() || busy) return;
@@ -172,7 +186,7 @@ export function mountWorkshopEditor(root) {
         if (draft.rows.length >= 500) throw Error('Eine Tabelle muss zwischen 1 und 500 Positionen enthalten.');
         draft.rows.push(newBusbar(tool));
         setDirty(); render();
-        const position = root.querySelector('.ws-position:last-child');
+        const position = root.querySelectorAll('.ws-position')[draft.rows.length - 1];
         position.open = true;
         position.querySelector('input').focus();
         return;

@@ -1,11 +1,11 @@
-import {busbarTable} from './busbars.mjs';
+import {busbarTable, copperVisible} from './busbars.mjs';
 import {templateId} from './workshop-model.mjs';
 
 export function newBusbar(tool) {
   const id = templateId();
   return tool === 'smissline'
     ? {id, slots: null, e908: 0, e906: 0, length: null, rail: null, code100: '', code40: ''}
-    : {id, width: null, thickness: null, amps: null};
+    : {id, width: null, thickness: null, amps: null, visible: true};
 }
 
 function summary(tool, row) {
@@ -34,18 +34,34 @@ export function busbarEditor(tool, rows, editable, esc, btn) {
     </div>${article('100')}${article('40')}` : `<div class="ws-measures">
       ${field('width', 'Breite (mm)')}${field('thickness', 'Dicke (mm)')}${field('amps', 'Strombelastbarkeit (A)')}
     </div>`;
-    return `<details class="ws-position"><summary>
-      ${summary(tool, row).map(text => `<span translate="no">${text}</span>`).join('')}
+    const [size, ...values] = summary(tool, row);
+    const position = `<details class="ws-position"><summary>
+      <span id="ws-size-${index}" translate="no">${size}</span>
+      ${values.map(text => `<span translate="no">${text}</span>`).join('')}
       <span data-ui-text>${editable ? 'Bearbeiten' : 'Anzeigen'}</span>
     </summary><div class="ws-position-body">
       <p role="alert" class="ws-message ws-error"></p>${fields}
       ${editable ? btn('Position entfernen', 'position-remove', index) : ''}
     </div></details>`;
+    if (abb) return position;
+    return `<div class="ws-copper-row">
+      <label class="ws-visibility"><input type="checkbox" data-ws-visible="${index}"
+        aria-describedby="ws-size-${index}" ${copperVisible(row) ? 'checked' : ''}>Sichtbar</label>
+      ${position}
+    </div>`;
   });
   return `<div class="ws-table-heading">
+    ${abb ? '' : '<label class="ws-visibility"><input type="checkbox" data-ws-all-visible>Alle sichtbar</label>'}
     <a data-ui-text href="technik.html#${abb ? 'abb' : 'kupfer'}">Zur Tabelle</a>
     ${editable ? btn('Position hinzufügen', 'position-add') : ''}
   </div><div class="ws-positions">${positions.join('')}</div>`;
+}
+
+export function syncCopperVisibility(root, rows) {
+  const all = root.querySelector('[data-ws-all-visible]');
+  const count = rows.filter(copperVisible).length;
+  all.checked = count === rows.length;
+  all.indeterminate = count > 0 && count < rows.length;
 }
 
 export function updatePosition(input, tool, draft) {

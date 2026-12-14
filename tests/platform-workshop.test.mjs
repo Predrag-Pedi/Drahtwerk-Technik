@@ -53,7 +53,10 @@ test('company workshop templates and documents are persistent, isolated and perm
         const value = structuredClone(original.value);
         assert.equal(value.rows.length, tool === 'smissline' ? 51 : 26);
         if (tool === 'smissline') value.rows[0].rail = 102;
-        else value.rows[0].amps = 105;
+        else {
+          value.rows[0].amps = 105;
+          value.rows[0].visible = false;
+        }
         const payload = {revision: 0, value};
         assert.equal((await request(path, 'PUT', payload, member)).status, 403);
         assert.equal((await request(path, 'GET', undefined, blocked)).status, 403);

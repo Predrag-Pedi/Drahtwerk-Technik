@@ -57,3 +57,21 @@ test('copper lookup respects dimensions, minimum area and company current rating
   assert.throws(() => busbarTable('copper', {rows: [selected, {...selected, id: 'duplicate'}]}));
   assert.throws(() => busbarTable('copper', {rows: []}));
 });
+
+test('copper visibility preserves legacy positions and excludes hidden sizes from both searches', () => {
+  const legacy = {id: 'legacy', width: 40, thickness: 5, amps: 482};
+  const hidden = {id: 'hidden', width: 20, thickness: 10, amps: 427, visible: false};
+  const {rows} = busbarTable('copper', {rows: [legacy, hidden]});
+  assert.ok(standardBusbars('copper').rows.every(row => row.visible));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].visible, true);
+  assert.equal(selectCopper(rows, 400).id, legacy.id);
+  assert.equal(selectCopper(rows, NaN, hidden.id), undefined);
+  rows[1].visible = false;
+  assert.equal(selectCopper(rows, 400), undefined);
+  rows[0].visible = true;
+  assert.equal(selectCopper(rows, 400).id, hidden.id);
+  for (const visible of ['false', 0, null]) {
+    assert.throws(() => busbarTable('copper', {rows: [{...legacy, visible}]}));
+  }
+});

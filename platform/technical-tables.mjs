@@ -1,6 +1,6 @@
 import {can, serverMode} from './client.mjs';
 import {loadWorkshop} from './workshop-client.mjs';
-import {selectCopper, selectSmissline} from './busbars.mjs';
+import {copperVisible, selectCopper, selectSmissline} from './busbars.mjs';
 
 const byId = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('de-CH', {maximumFractionDigits: 6});
@@ -84,8 +84,14 @@ function smissline(rows, result) {
   draw();
 }
 
-function copper(rows, result) {
+function copper(positions, result) {
   const amps = byId('cuAmp'), size = byId('cuSize');
+  const rows = positions.filter(copperVisible);
+  if (!rows.length) {
+    result.textContent = 'In der Firmenvorlage sind alle Kupferschienen ausgeblendet.';
+    byId('cuRows').closest('.tablewrap').hidden = true;
+    return;
+  }
   for (const row of rows) size.add(new Option(dimensions(row), row.id));
   const highlight = showRows(byId('cuRows'), rows, r => [dimensions(r), area(r), fmt(r.amps) + ' A']);
   function draw() {
