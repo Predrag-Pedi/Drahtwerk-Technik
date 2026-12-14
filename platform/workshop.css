@@ -34,6 +34,7 @@
 .ws-position-body .ws-message { margin:0 0 16px; }
 .ws-measures, .ws-position-body fieldset { display:grid; gap:14px; align-items:end; }
 .ws-measures { grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr)); }
+.ws-measures [data-ws-shape]:not([hidden]) { display:contents; }
 .ws-position-body fieldset {
   min-width:0; margin:12px 0 0; padding:8px 0 4px; border:0;
   grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));

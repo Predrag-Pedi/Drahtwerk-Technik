@@ -66,7 +66,9 @@ const copper = [
   [50, 10, 852], [60, 5, 688], [60, 10, 985], [80, 5, 885],
   [80, 10, 1240], [100, 5, 1080], [100, 10, 1490], [120, 10, 1740],
   [160, 10, 2220], [200, 10, 2690],
-].map(([width, thickness, amps]) => ({id: 'cu-' + width + '-' + thickness, width, thickness, amps, visible: true}));
+].map(([width, thickness, amps]) => ({
+  id: 'cu-' + width + '-' + thickness, shape: 'rectangular', width, thickness, amps, visible: true,
+}));
 
 export const isBusbarTable = tool => tool === 'smissline' || tool === 'copper';
 
@@ -113,12 +115,49 @@ function smisslineRow(row) {
   return result;
 }
 
-function copperRow({id, width, thickness, amps, visible = true}) {
+// Older templates only contain rectangular bars. Keep only the active dimensions on save.
+function copperRow({id, shape = 'rectangular', width, thickness, diameter, amps, visible = true}) {
+  if (typeof visible !== 'boolean') throw Error('Ungültige Sichtbarkeit der Kupferschiene.');
+  if (shape === 'round') {
+    if (!validMeasure(diameter) || !validMeasure(amps)) {
+      throw Error('Durchmesser und Strombelastbarkeit müssen positive Zahlen sein.');
+    }
+    return {id, shape, diameter, amps, visible};
+  }
+  if (shape !== 'rectangular') throw Error('Ungültige Form der Kupferschiene.');
   if (![width, thickness, amps].every(validMeasure)) {
     throw Error('Breite, Dicke und Strombelastbarkeit müssen positive Zahlen sein.');
   }
-  if (typeof visible !== 'boolean') throw Error('Ungültige Sichtbarkeit der Kupferschiene.');
-  return {id, width, thickness, amps, visible};
+  return {id, shape, width, thickness, amps, visible};
+}
+
+function copperKey(row) {
+  return row.shape === 'round' ? 'd' + row.diameter : row.width + 'x' + row.thickness;
+}
+
+function compareCopper(a, b) {
+  if (a.shape !== b.shape) return a.shape === 'round' ? 1 : -1;
+  if (a.shape === 'round') return a.diameter - b.diameter;
+  return a.width - b.width || a.thickness - b.thickness;
+}
+
+export function copperArea(row) {
+  if (row.shape === 'round') return Math.PI * (row.diameter / 2) ** 2;
+  return row.width * row.thickness;
+}
+
+const formatMM = value => value == null ? '–' : value.toLocaleString('de-CH');
+
+export function copperDimensions(row) {
+  if (row.shape === 'round') return 'Ø ' + formatMM(row.diameter) + ' mm';
+  return formatMM(row.width) + ' × ' + formatMM(row.thickness) + ' mm';
+}
+
+export function copperAreaLabel(row) {
+  const area = copperArea(row);
+  if (!(area > 0)) return '– mm²';
+  const maximumFractionDigits = row.shape === 'round' && area >= 1 ? 2 : 6;
+  return area.toLocaleString('de-CH', {maximumFractionDigits}) + ' mm²';
 }
 
 // Shared by the editor, API and lookup. Reject ambiguous data before replacing a saved table.
@@ -134,7 +173,7 @@ export function busbarTable(tool, value) {
       }
       ids.add(entry.id);
       const row = tool === 'smissline' ? smisslineRow(entry) : copperRow(entry);
-      const key = tool === 'smissline' ? row.slots : row.width + 'x' + row.thickness;
+      const key = tool === 'smissline' ? row.slots : copperKey(row);
       if (keys.has(key)) throw Error(tool === 'smissline'
         ? 'Jede Anzahl Platzeinheiten darf nur einmal vorkommen.'
         : 'Jede Schienendimension darf nur einmal vorkommen.');
@@ -145,8 +184,7 @@ export function busbarTable(tool, value) {
       throw error;
     }
   });
-  rows.sort(tool === 'smissline' ? (a, b) => a.slots - b.slots :
-    (a, b) => a.width - b.width || a.thickness - b.thickness);
+  rows.sort(tool === 'smissline' ? (a, b) => a.slots - b.slots : compareCopper);
   return {rows};
 }
 
@@ -162,5 +200,5 @@ export function selectCopper(rows, amps, selectedId) {
   if (selectedId) return rows.find(row => row.id === selectedId && copperVisible(row));
   if (!Number.isFinite(amps) || amps <= 0) return;
   return rows.filter(row => copperVisible(row) && row.amps >= amps)
-    .sort((a, b) => a.width * a.thickness - b.width * b.thickness || a.amps - b.amps)[0];
+    .sort((a, b) => copperArea(a) - copperArea(b) || a.amps - b.amps)[0];
 }
