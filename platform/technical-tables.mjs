@@ -1,3 +1,4 @@
+import {selectWire, wireRows} from './workshop-model.mjs';
 import {can, serverMode} from './client.mjs';
 import {loadWorkshop} from './workshop-client.mjs';
 import {copperAreaLabel, copperDimensions, copperVisible, selectCopper, selectSmissline} from './busbars.mjs';
@@ -127,6 +128,25 @@ async function mount(tool, prefix, render) {
     result.hidden = true;
     console.error(error);
   }
+}
+
+function drawWire() {
+  const input = byId('litAmp'), type = byId('litType').value, amps = input.valueAsNumber;
+  const empty = !input.value && !input.validity.badInput;
+  const invalid = !empty && (!Number.isFinite(amps) || amps <= 0);
+  const pick = selectWire(type, amps), result = byId('litResult');
+  input.setAttribute('aria-invalid', String(invalid));
+  if (empty) result.textContent = 'Strom eingeben, um passende Tabellenwerte anzuzeigen.';
+  else if (invalid) result.textContent = 'Bitte einen positiven Strom eingeben.';
+  else if (!pick) result.textContent = 'Kein eindeutiger passender Tabellenwert vorhanden. Steuerstrom-Angaben separat prüfen.';
+  else result.replaceChildren(`Kleinster tabellierter Querschnitt für ${fmt(amps)} A`,
+    element('strong', pick[0] + ' mm²'), element('small', pick[type==='normal'?1:2] + ' · nur Tabellenvergleich'));
+  byId('litRows').innerHTML = wireRows.map(([area, normal, special], i) =>
+    `<tr class="${pick===wireRows[i]?'selected':''}"><td><b>${area} mm²</b></td><td class="${normal?'':'na'}">${normal||'–'}</td><td class="${special?'':'na'}">${special||'–'}</td></tr>`).join('');
+}
+if (can('wires')) {
+  byId('litType').onchange = byId('litAmp').oninput = drawWire;
+  drawWire();
 }
 
 void mount('smissline', 'abb', smissline);

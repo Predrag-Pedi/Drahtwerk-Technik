@@ -14,7 +14,7 @@ function fixture(id='quote'){const d=offer();Object.assign(d,{id,number:'AN-0000
 test('orders and numbering retain tenant-scoped permissions after retiring accounting',async t=>{
  const db=openDatabase(':memory:'),origin='http://localhost',auth={};
  for(const id of ['a','b'])saveObject(db,'companies',{id,name:id,planId:'komplett',startsOn:'2000-01-01',endsOn:'2099-12-31',enabled:true,seats:10,profile:{name:'Firma '+id,vat:'CHE-123.456.789 MWST'}});
- for(const [id,c,role,permissions] of [['admin','a','admin',{}],['writer','a','member',{offers:'write'}],['reader','a','member',{orders:'read'}],['book','a','member',{}],['other','b','admin',{}],['member','a','member',{accounting:'write'}],['dev',null,'developer',{}]]){
+ for(const [id,c,role,permissions] of [['admin','a','admin',{}],['writer','a','member',{offers:'write',reports:'write',cad:'read',heat:'read'}],['reporter','a','member',{reports:'write'}],['otherReporter','b','member',{reports:'write',orders:'read'}],['reader','a','member',{orders:'read'}],['book','a','member',{}],['other','b','admin',{}],['member','a','member',{accounting:'write'}],['dev',null,'developer',{}]]){
   db.prepare('INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,0,?)').run(id,c,id,id,role,JSON.stringify(permissions),'unused',new Date().toISOString());
   const sid=token();db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(sid),id,c,'csrf',Date.now()+3600000,Date.now());auth[id]={Cookie:'test-session='+sid,'X-CSRF-Token':'csrf','X-User-Id':id,'X-Company-Id':c||'developer-dev'};
  }
@@ -53,6 +53,37 @@ test('orders and numbering retain tenant-scoped permissions after retiring accou
    const retained=await request('/api/records/offers/offers');assert.equal(retained.status,200);assert.equal(retained.data.revision,1);assert.deepEqual(retained.data.value,quotes,'Creating an order preserves the approved source offer and its revision');
    const before=totals(order.value);quotes[0].plants[0].parts[0].items[0].price=999;store();const saved=(await request('/api/company/orders')).data;assert.equal(saved.length,1);assert.deepEqual(totals(saved[0].value),before);
    const html=offerHTML(order.value,'detail',false,order.value.companyProfile);assert.match(html,/Auftragsbestätigung PRO-/);assert.match(html,/Auftragstotal/);assert.doesNotMatch(html,/Angebotstotal|Gültig bis/);
+  });
+  await t.test('order links respect rights, scope, signed reports and exact project numbers',async()=>{
+   const root='/api/company/orders/', choices=root+'choices', links=root+order.id+'/links';
+   const report='/api/records/reports/linked';
+   const draft={version:1,status:'draft',number:'R-99',date:'2026-12-01',customer:'Test',location:'Baden',project:'UV',contact:'',customerAddress:'',employee:'A',km:0,travelHours:0,expenses:0,completed:true,notes:'',work:[{date:'2026-12-01',employee:'A',activity:'Montage',hours:1}],materials:[]};
+   const linked={...draft,orderId:order.id,orderNumber:'wrong'};
+   const put=(revision,value,actor)=>request(report,'PUT',{revision,value},actor);
+   const list=(await request(choices)).data;
+   assert.equal(list.length,1);assert.equal(list[0].number,order.value.number);assert.ok(!('plants' in list[0]));
+   for(const actor of ['reader','reporter'])assert.equal((await request(choices,'GET',undefined,actor)).status,403);
+   assert.equal((await request(links,'GET',undefined,'otherReporter')).status,404);
+   assert.equal((await put(0,linked,'reporter')).status,403);
+   assert.equal((await put(0,linked,'otherReporter')).status,400);
+   assert.equal((await put(0,draft,'reporter')).status,200);
+   assert.equal((await put(1,linked)).status,200);
+   const saved=(await request(report)).data.value;
+   assert.equal(saved.number,draft.number);assert.equal(saved.orderNumber,order.value.number);
+   assert.equal((await put(2,draft,'reporter')).status,200);
+   assert.equal((await request(report)).data.value.orderId,order.id);
+   assert.equal((await put(3,{...draft,orderId:''})).status,200);
+   assert.deepEqual((await request(links)).data.reports,[]);
+   const signature={name:'B',place:'Baden',paths:[[[0,0],[.3,.4],[.8,.9]]]};
+   assert.equal((await put(4,{...linked,status:'signed',signature})).status,200);
+   const signed=(await request(report)).data.value;
+   assert.equal((await put(5,{...signed,orderId:''})).status,409);
+   assert.equal((await put(5,{...signed,status:'invoiced'})).status,200);
+   for(const [company,area,id,number] of [['a','cad','C',order.value.number],['a','heat','H',order.value.number],['b','cad','B',order.value.number],['a','cad','C2',order.value.number+'0']]){
+    db.prepare("INSERT INTO records VALUES (?,?,?,?,1,'writer',?)").run(company,area,id,JSON.stringify({order:number,title:'Heat',name:'CAD'}),new Date().toISOString());
+   }
+   assert.deepEqual((await request(links)).data,{cad:[{id:'C',title:'CAD'}],heat:[{id:'H',title:'Heat'}],reports:[{id:'linked',number:'R-99',date:draft.date,status:'invoiced'}]});
+   assert.deepEqual((await request(links,'GET',undefined,'reader')).data,{});
   });
   await t.test('orders enforce read/write, tenant and session-context boundaries',async()=>{
    assert.equal((await request('/api/company/orders','GET',undefined,'other')).data.length,0);

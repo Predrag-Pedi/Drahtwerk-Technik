@@ -69,5 +69,41 @@ export function standardDocuments(tool, manifest) {
   }))};
 }
 
+// Empty rows are unused. Never round a fractional quantity into a different order.
+export function railQuantity(raw) {
+  if (raw == null || raw === '') return 0;
+  if (!/^[0-9]+$/.test(String(raw))) return null;
+  const count = Number(raw);
+  return Number.isSafeInteger(count) ? count : null;
+}
 export const railLength = (row, dimensions) => Math.max(0, (Number(dimensions[row.dimension]) || 0) - row.deduction);
 export const csvCell = value => '"' + String(value).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
+
+// Cross-section, normal wire label, short-circuit-proof label, normal ampacity.
+export const wireRows = [
+  ['0.75','bis Steuersicherung 8A',null,null],
+  ['1.0','Ab Steuersicherung 8A',null,null],
+  ['1.5','Ab Steuersicherung 10A',null,null],
+  ['1.5','13 A',null,13],
+  ['2.5','16 A','30 A',16],
+  ['4','20 A','41 A',20],
+  ['6','25 A','53 A',25],
+  ['10','32 / 40 A','63 A',40],
+  ['16','63 A','100 A',63],
+  ['25','80 A','125 A',80],
+  ['35','100 A','160 A',100],
+  ['50','125 A','200 A',125],
+  ['70','160 A','250 A',160],
+  ['95','200 A','300 A',200],
+  ['120','250 A','350 A',250],
+  ['150','280 A','400 A',280],
+  ['185','315 A','450 A',315],
+  ['240',null,'540 A',null],
+  ['300',null,'630 A',null],
+];
+export function selectWire(type, amps) {
+  if (!Number.isFinite(amps) || amps <= 0) return null;
+  if (type === 'normal') return wireRows.find(row => row[3] !== null && row[3] >= amps) ?? null;
+  if (type === 'short') return wireRows.find(row => row[2] && Number.parseInt(row[2], 10) >= amps) ?? null;
+  return null;
+}

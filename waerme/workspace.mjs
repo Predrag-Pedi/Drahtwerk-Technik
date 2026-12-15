@@ -39,4 +39,12 @@ document.addEventListener('heat-state',controls);
 window.addEventListener('beforeunload',e=>{if(editor.open&&(changed||working||calculationBusy())){e.preventDefault();e.returnValue='';}});
 // Native anchors also work without JS; avoid changing the overview URL while editing.
 editor.querySelectorAll('.heat-steps a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();editor.querySelector(a.hash)?.scrollIntoView({behavior:'auto',block:'start'});}));
-controls();await ready;controls();try{await refresh();}catch(e){$('heatListStatus').textContent='Speicher nicht verfügbar: '+e.message;}
+controls();await ready;controls();try{
+ await refresh();
+ const target=new URLSearchParams(location.search).get('id');
+ if(target){
+  if(records.some(r=>r.id===target))await open(target);
+  else $('heatListStatus').textContent='Diese Berechnung ist nicht mehr verfügbar.';
+  history.replaceState(null,'',location.pathname);
+ }
+}catch(e){$('heatListStatus').textContent='Speicher nicht verfügbar: '+e.message;}

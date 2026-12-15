@@ -30,13 +30,17 @@ function list(){
   $('customerList').innerHTML=`<div class="customer-empty"><h3>${empty?'Dein Kundenstamm beginnt hier.':'Keine passenden Kunden gefunden.'}</h3><p>${empty?'Erfasse eine Firma und ihre Kontaktpersonen. Dein Team kann die Angaben anschliessend in allen passenden Werkzeugen auswählen.':'Passe die Suche an oder zeige auch archivierte Kunden an.'}</p>${empty?(writable()?'<button type="button" class="customer-primary" data-new-customer>Ersten Kunden hinzufügen</button>':'<p>Mit Bearbeitungsrechten können hier Kunden erfasst werden.</p>'):'<button type="button" data-reset-search>Alle Kunden anzeigen</button>'}</div>`;
   return;
  }
- $('customerList').innerHTML=`<table class="customer-table"><caption class="customer-sr-only">Kunden mit Adressen, Kontaktpersonen und Kontaktdaten</caption><thead><tr><th scope="col">Firma / Kunde</th><th scope="col">Adresse</th><th scope="col">Kontaktpersonen</th><th scope="col">E-Mail / Telefon</th><th scope="col"><span class="customer-sr-only">Aktionen</span></th></tr></thead><tbody>${visible.map(({id,value:c})=>`<tr>
-  <th scope="row" class="customer-identity"><strong>${esc(c.name)}</strong><small>${c.number?'Kundennr. '+esc(c.number):'Ohne Kundennummer'}</small>${c.archived?'<span class="customer-badge">Archiviert</span>':''}</th>
-  <td class="customer-address" data-label="Adresse"><span>${esc([c.postcode,c.city].filter(Boolean).join(' '))||'Ort noch nicht erfasst'}</span><small>${esc([c.street,c.country].filter(Boolean).join(' · '))}</small></td>
-  <td class="customer-people" data-label="Kontaktpersonen">${c.contacts.length?c.contacts.slice(0,2).map(p=>`<div><span>${esc(p.name)}</span>${p.role?`<small>${esc(p.role)}</small>`:''}</div>`).join('')+(c.contacts.length>2?`<small>+ ${c.contacts.length-2} weitere</small>`:''):'<small>Noch keine Kontaktperson</small>'}</td>
-  <td class="customer-reach" data-label="E-Mail / Telefon">${c.email?`<span>${esc(c.email)}</span>`:''}${c.phone?`<span>${esc(c.phone)}</span>`:''}${!c.email&&!c.phone?'<small>Noch nicht erfasst</small>':''}</td>
-  <td class="customer-open-cell"><button type="button" data-customer="${esc(id)}" aria-label="${esc(c.name)} öffnen">Öffnen</button></td>
- </tr>`).join('')}</tbody></table>`;
+ $('customerList').innerHTML=visible.map(({id,value:c})=>`
+  <button type="button" class="customer-row" data-customer="${esc(id)}" aria-haspopup="dialog">
+   <strong translate="no">${esc(c.name)}</strong>
+   <span class="customer-details" translate="no">${esc([c.number,c.postcode,c.city].filter(Boolean).join(' '))}</span>
+   ${c.archived?'<span class="customer-badge">Archiviert</span>':''}
+   <span class="customer-contact-count"><span class="customer-sr-only">Kontaktpersonen</span>${c.contacts.length}
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="7" r="3.5"/><path d="M3 21v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 3q4 1 4 7"/></svg>
+   </span>
+   <span aria-hidden="true">›</span>
+  </button>`).join('');
+
 }
 
 function collect(){

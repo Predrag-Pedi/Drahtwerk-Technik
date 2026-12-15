@@ -12,7 +12,9 @@ if(serverMode){
   const dev=account.user.role==='developer';
   mountSupport();
   const style=document.createElement('link');style.rel='stylesheet';style.href='/platform/account.css';document.head.append(style);
-  for(const header of document.querySelectorAll(location.pathname==='/index.html'?'#unused-header':'.dw-header,#editor>.editor-heading')){const link=document.createElement('a');link.href='/index.html';link.textContent='Dashboard';link.className='home';link.style.cssText='font:600 13px Arial;padding:8px 12px;color:inherit;text-decoration:none;border:1px solid currentColor;border-radius:8px';header.append(link);}
+  for(const header of document.querySelectorAll(location.pathname==='/index.html'?'#unused-header':'.dw-header,#editor>.editor-heading')){const link=document.createElement('a');link.href='/index.html';link.setAttribute('aria-label','Dashboard');link.title='Dashboard';
+    link.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3Z"/></svg><span>Dashboard</span>';
+    link.className='home';link.style.cssText='font:600 13px Arial;padding:8px 12px;color:inherit;text-decoration:none;border:1px solid currentColor;border-radius:8px';header.append(link);}
   for(const el of document.querySelectorAll('[data-storage-info]'))el.textContent=account.company?.internalWorkspace?'In deinem eigenen Entwickler-Arbeitsplatz gespeichert. Firmendaten bleiben getrennt.':'Im Betrieb gespeichert. Berechtigte Mitarbeitende können die Projekte auch auf anderen Geräten öffnen. Exporte dienen als zusätzliche Sicherung.';
   for(const dock of document.querySelectorAll('.suite-sidebar-foot,#accountDock'))mountAccountMenu(dock);
   const sidebar=document.querySelector('.suite-sidebar nav');

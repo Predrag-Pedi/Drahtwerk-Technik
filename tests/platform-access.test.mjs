@@ -40,6 +40,18 @@ test('company platform enforces identity, tenant boundaries, licences and concur
   admin=await provision('admin@alpha.test','Alpha Admin','admin',c1.id);member=await provision('member@alpha.test','Alpha Member','member',c1.id);other=await provision('admin@beta.test','Beta Admin','admin',c2.id);
   assert.equal((await request('/api/admin/users','POST',{email:'fake@alpha.test'},admin)).status,403);assert.equal((await request('/api/admin','GET',undefined,member)).status,403);
  });
+ await t.test('new firms start and reset with empty spacing folders and retain the EW library',async()=>{
+  const path='/api/company/workshop/spacing';
+  const initial=(await request(path,'GET',undefined,admin)).data;
+  assert.deepEqual(initial.value.folders,[]);
+  assert.deepEqual(initial.standard.folders,[]);
+  assert.ok((await request('/api/company/workshop/ew','GET',undefined,admin)).data.value.folders.length>0);
+  const value={folders:[{id:'f1',name:'Eigene Masse',info:'',images:[]}]};
+  assert.equal((await request(path,'PUT',{revision:initial.revision,value},admin)).status,200);
+  assert.equal((await request('/api/admin/companies','POST',{...companyBody('Testbetrieb Alpha'),id:c1.id,spacingStartsEmpty:false},dev)).status,200);
+  assert.deepEqual((await request(path,'GET',undefined,member)).data.value,value);
+  assert.deepEqual((await request(path,'DELETE',{revision:1},admin)).data.value.folders,[]);
+ });
  await t.test('company profile is blank by default, accepts safe text and denies executable logos',async()=>{
   assert.equal((await request('/api/company','PUT',{name:'Alpha AG',city:'Baden'},admin)).status,200);assert.equal((await request('/api/company','GET',undefined,other)).data.profile.name,'');
   assert.equal((await request('/api/company','PUT',{name:'X'},member)).status,403);
