@@ -46,6 +46,37 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    requireArea(s,'offers',true);const b=await body(req,8192),current=freshSession(req,s);requireArea(current,'offers',true);const id=text(b.id,100);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail(400,'Ungültige Offerten-ID.');
    json(res,atomic(()=>({number:number(current,'offer',id),template:settings(current.company.id).value.offer})));return;
   }
+  if(path==='/api/company/orders/choices'&&method==='GET'){
+   requireArea(s,'orders');requireArea(s,'reports');
+   // Keep prices, stock, internal notes and the offer snapshots out of the picker.
+   const choices=db.prepare(`SELECT id, data ->> '$.number' AS number, data ->> '$.customer' AS customer,
+     data ->> '$.project' AS project, data ->> '$.address' AS location, data ->> '$.recipientAddress' AS customerAddress,
+     data ->> '$.customerNumber' AS customerNumber, data ->> '$.customerPhone' AS customerPhone,
+     data ->> '$.customerEmail' AS customerEmail, data ->> '$.contact' AS contact, data ->> '$.status' AS status
+     FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`).all(s.company.id);
+   json(res,choices);return;
+  }
+  const links=path.match(/^\/api\/company\/orders\/([^/]+)\/links$/);
+  if(links&&method==='GET'){
+   requireArea(s,'orders');
+   const company=s.company.id, order=read(company,'orders',links[1],null);
+   if(!order)fail(404,'Auftrag nicht gefunden.');
+   const result={};
+   const canRead=area=>['read','write'].includes(s.permissions[area]);
+   if(canRead('reports')){
+    result.reports=db.prepare(`SELECT id, data ->> '$.number' AS number, data ->> '$.date' AS date,
+      data ->> '$.status' AS status FROM records WHERE company_id=? AND area='reports'
+      AND data ->> '$.orderId'=? ORDER BY date DESC, updated_at DESC`).all(company,links[1]);
+   }
+   // CAD and heat projects already have a free-text order number. Only match the whole number.
+   for(const area of ['cad','heat']){
+    if(!canRead(area))continue;
+    result[area]=order.number?.trim()?db.prepare(`SELECT id, json_extract(data,?) AS title FROM records
+      WHERE company_id=? AND area=? AND trim(data ->> '$.order')=? ORDER BY updated_at DESC`)
+      .all(area==='cad'?'$.name':'$.title',company,area,order.number.trim()):[];
+   }
+   json(res,result);return;
+  }
   if(path==='/api/company/orders'&&method==='GET'){requireArea(s,'orders');json(res,orders(s.company.id));return;}
   if(path==='/api/company/orders'&&method==='POST'){
    requireArea(s,'orders',true);requireArea(s,'offers',true);const b=await body(req,10*1024*1024),current=freshSession(req,s);requireArea(current,'orders',true);requireArea(current,'offers',true);

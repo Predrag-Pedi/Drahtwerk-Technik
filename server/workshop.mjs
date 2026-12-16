@@ -102,13 +102,13 @@ function uploadedFile(tool, value) {
   const bytes = Buffer.from(value.base64, 'base64');
   if (!bytes.length || bytes.length > fileLimit || bytes.toString('base64') !== value.base64) fail(400, 'Datei ist leer, zu gross oder ungültig.');
   let mime;
-  if (tool === 'ew' && /\.pdf$/i.test(name) && bytes.subarray(0,5).toString() === '%PDF-') mime = 'application/pdf';
+  if (/\.pdf$/i.test(name) && bytes.subarray(0,5).toString() === '%PDF-') mime = 'application/pdf';
   if (tool === 'spacing') {
     if (/\.png$/i.test(name) && bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) mime = 'image/png';
     if (/\.jpe?g$/i.test(name) && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) mime = 'image/jpeg';
     if (/\.webp$/i.test(name) && bytes.toString('ascii',0,4) === 'RIFF' && bytes.toString('ascii',8,12) === 'WEBP') mime = 'image/webp';
   }
-  if (!mime) fail(400, tool === 'ew' ? 'Bitte eine PDF-Datei hochladen.' : 'Bitte eine PNG-, JPEG- oder WebP-Zeichnung hochladen.');
+  if (!mime) fail(400, tool === 'ew' ? 'Bitte eine PDF-Datei hochladen.' : 'Bitte eine PNG-, JPEG-, WebP- oder PDF-Datei hochladen.');
   return {name, mime, bytes};
 }
 
@@ -163,7 +163,9 @@ export function workshopHandler({db, root, body, json, freshSession, requireArea
       return true;
     }
     const b = ['PUT', 'DELETE'].includes(method) ? await body(req) : null;
-    const standard = await defaults(root, tool), current = freshSession(req, s);
+    // Legacy companies may rely on the shared drawings without a saved template.
+    const standard = tool === 'spacing' && s.company.spacingStartsEmpty ? {folders: []} : await defaults(root, tool);
+    const current = freshSession(req, s);
     requireArea(current, tool, method !== 'GET');
     if (method === 'GET') json(res, effective(db, current, tool, standard));
     else if (['PUT', 'DELETE'].includes(method)) {

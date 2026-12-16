@@ -12,7 +12,7 @@ export function signaturePaths(value){
  const paths=value.map(path=>{if(!Array.isArray(path)||path.length<1)error('Unterschrift ist ungültig.');points+=path.length;if(points>15000)error('Unterschrift ist zu gross. Bitte erneut zeichnen.');return path.map((p,i)=>{if(!Array.isArray(p)||p.length!==2||p.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>1))error('Unterschrift ist ungültig.');if(i)distance+=Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]);return [...p];});});
  if(points<3||distance<.04)error('Bitte auf der Unterschriftsfläche unterschreiben.');return paths;
 }
-export function validateReport(value,{previous=null,author='',company={},now=new Date().toISOString()}={}){
+export function validateReport(value,{previous=null,resolveOrder,author='',company={},now=new Date().toISOString()}={}){
  if(!value||typeof value!=='object'||Array.isArray(value))error('Rapport fehlt.');
  if(reportIsSigned(previous)){
   if(!reportIsSigned(value)||canonical({...value,status:previous.status})!==canonical(previous))error('Dieser Rapport ist unterschrieben. Für Änderungen eine neue Kopie erstellen und erneut unterschreiben lassen.',409);
@@ -22,6 +22,14 @@ export function validateReport(value,{previous=null,author='',company={},now=new
  if(typeof value.completed!=='boolean')error('Bitte den Stand der Arbeiten angeben.');
  const r={version:1,status:value.status,number:str(value.number,80),date:date(value.date),customer:str(value.customer),customerAddress:str(value.customerAddress,600),contact:str(value.contact),location:str(value.location,600),project:str(value.project),employee:str(value.employee),km:num(value.km,100000),travelHours:num(value.travelHours,1000),expenses:num(value.expenses,1000000),completed:value.completed===true,notes:str(value.notes,5000),work:list(value.work).map(x=>({date:date(x.date),employee:str(x.employee),activity:str(x.activity,4000),hours:num(x.hours,24)})),materials:list(value.materials).map(x=>({article:str(x.article,100),description:str(x.description,600),quantity:num(x.quantity,1000000),unit:str(x.unit,30)}))};
  for(const key of ['customerNumber','customerEmail','customerPhone'])if(value[key]!==undefined)r[key]=str(value[key]);
+ // Legacy clients omit the link. Only an explicit empty selection removes it.
+ const orderId=value.orderId===undefined ? previous?.orderId : str(value.orderId,100);
+ if(orderId!==undefined){
+  r.orderId=orderId;
+  if(orderId===previous?.orderId)r.orderNumber=previous.orderNumber;
+  else if(resolveOrder && (orderId || previous?.orderId))r.orderNumber=resolveOrder(orderId);
+  else r.orderNumber=orderId?str(value.orderNumber??'',100):'';
+ }
  if(r.status==='signed'){
   if(!r.number||!r.customer||!r.location)error('Rapportnummer, Kunde und Einsatzort sind für die Unterschrift erforderlich.');
   if(!r.work.length||r.work.some(x=>!x.activity||!x.employee||x.hours<=0))error('Bitte Tätigkeiten, Mitarbeitende und Arbeitsstunden vollständig eintragen.');

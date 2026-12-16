@@ -9,7 +9,23 @@ import {openDatabase, saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {digest} from '../server/security.mjs';
 import {companyStorageBytes, companyStorageLimit} from '../server/storage.mjs';
-import {standardRails, railLength, railProfiles, railProfileForDepth, csvCell} from '../platform/workshop-model.mjs';
+import {selectWire, railQuantity, standardRails, railLength, railProfiles, railProfileForDepth, csvCell} from '../platform/workshop-model.mjs';
+
+test('wire comparisons require positive finite amps and preserve table thresholds', () => {
+  for (const type of ['normal', 'short']) {
+    for (const amps of [NaN, -1, 0, Infinity, 99999]) assert.equal(selectWire(type, amps), null);
+  }
+  assert.equal(selectWire('normal', 16)[0], '2.5');
+  assert.equal(selectWire('normal', 16.5)[0], '4');
+  assert.equal(selectWire('short', 30)[0], '2.5');
+  assert.equal(selectWire('short', 31)[0], '4');
+});
+
+test('rail quantities are non-negative whole pieces, including restored values', () => {
+  for (const raw of [undefined, '', '0', 0]) assert.equal(railQuantity(raw), 0);
+  for (const raw of ['002', 2, '2']) assert.equal(railQuantity(raw), 2);
+  for (const raw of ['1.5', '0,5', -1, 0.5, '1e2', ' ', '9007199254740992']) assert.equal(railQuantity(raw), null);
+});
 
 test('company workshop templates and documents are persistent, isolated and permission checked', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'workshop-test-')), file = join(dir, 'test.sqlite'), db = openDatabase(file);
@@ -34,7 +50,7 @@ test('company workshop templates and documents are persistent, isolated and perm
   const endpoint = tool => '/api/company/workshop/' + tool;
   let rail, upload, ew, spacing;
   try {
-    await t.test('new companies get the existing shared defaults', async () => {
+    await t.test('legacy companies without a template keep their shared defaults', async () => {
       for (const tool of ['rails', 'wireColors', 'ew', 'spacing']) {
         const a = await request(endpoint(tool)), b = await request(endpoint(tool), 'GET', undefined, other);
         assert.equal(a.status, 200); assert.equal(a.data.source, 'standard'); assert.equal(a.data.revision, 0); assert.deepEqual(a.data.value, b.data.value);
@@ -42,6 +58,7 @@ test('company workshop templates and documents are persistent, isolated and perm
         if (tool === 'ew') ew = a.data;
         if (tool === 'spacing') spacing = a.data;
       }
+      assert.ok(spacing.value.folders.some(f => f.images.length > 0));
       assert.equal(rail.value.profiles[0].rows.length, 15);
       assert.equal(railLength(standardRails[0], {h: 1000}), 960);
       assert.equal(railLength({dimension: 'd', deduction: 50}, {d: 300}), 250);
@@ -118,8 +135,25 @@ test('company workshop templates and documents are persistent, isolated and perm
       const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9WQAAAAASUVORK5CYII=';
       const drawing = await request(endpoint('spacing') + '/files', 'POST', {name: 'Abstände.png', base64: image});
       assert.equal(drawing.status, 201);
-      spacing.value.folders.push({id: 'new', name: 'Eigene', info: 'Werkstattmasse', images: [{id: 'i', fileId: drawing.data.id, name: 'Zähleraufbau'}]});
+      const spacingFiles = endpoint('spacing') + '/files';
+      assert.equal((await request(spacingFiles, 'POST', {name: 'falsch.pdf', base64: image})).status, 400);
+      assert.equal((await request(spacingFiles, 'POST', {name: 'falsch.jpg', base64: pdf})).status, 400);
+      const plan = await request(spacingFiles, 'POST', {name: 'Abstand.PDF', base64: pdf});
+      assert.equal(plan.status, 201);
+      const original = structuredClone(spacing.value.folders);
+      spacing.value.folders.push({id: 'new', name: 'Eigene', info: 'Werkstattmasse', images: [
+        {id: 'i', fileId: drawing.data.id, name: 'Zähleraufbau'},
+        {id: 'p', fileId: plan.data.id, name: 'Montageplan'},
+      ]});
       assert.equal((await request(endpoint('spacing'), 'PUT', {revision: 0, value: spacing.value})).status, 200);
+      const saved = (await request(endpoint('spacing'), 'GET', undefined, member)).data.value.folders;
+      assert.deepEqual(saved.slice(0, -1), original);
+      const pdfPath = saved.at(-1).images[1].path;
+      const download = await request(pdfPath, 'GET', undefined, member);
+      assert.equal(download.headers.get('content-type'), 'application/pdf');
+      assert.equal(Buffer.from(download.data).toString('base64'), pdf);
+      assert.equal((await request(pdfPath, 'GET', undefined, other)).status, 404);
+      assert.equal((await request(spacingFiles + '/' + plan.data.id, 'DELETE', {})).status, 409);
       assert.equal((await request(endpoint('ew') + '/files', 'GET', undefined, other)).data.files.length, 0);
     });
     await t.test('a member with EW write access can upload and remove unreferenced documents', async () => {

@@ -224,6 +224,12 @@ async function loadOffers(){
  try{
   await offers.load();
   choose(offers.documents[0]||offer());renderOffers();updateStartupControls();
+  const target=new URLSearchParams(location.search).get('id');
+  if(target){
+   const button=[...$('offerList').querySelectorAll('[data-offer]')].find(b=>b.dataset.offer===target);
+   if(button)button.click();else notice('Diese Offerte ist nicht mehr verfügbar.');
+   history.replaceState(null,'',location.pathname);
+  }
  }catch(error){
   $('offerList').innerHTML='<div class="empty"><h3>Offerten konnten nicht geladen werden</h3><p role="alert">'+esc(error.message)+'</p><p>Bestehende Offerten bleiben erhalten. Bitte erneut laden, bevor du eine neue Offerte erstellst.</p><button type="button" id="retryOffers">Erneut laden</button></div>';
   $('retryOffers').onclick=loadOffers;

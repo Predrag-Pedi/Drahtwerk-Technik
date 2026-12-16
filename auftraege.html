@@ -10,7 +10,11 @@
 <p class="documents-note">Aus einer genehmigten Offerte entsteht ein Auftrag mit einer eigenen Nummer. Die bestätigten Positionen bleiben erhalten. Übersicht und Positionen lassen sich für die externe Rechnungsstellung exportieren.</p>
 </main>
 <dialog class="document-dialog" id="documentDialog" aria-labelledby="documentTitle"><div class="document-dialog-head"><div><p class="suite-kicker">SCHALTBASE / DOKUMENT</p><h2 id="documentTitle">Auftrag</h2></div><button id="closeDocument" type="button" autofocus>Schliessen</button></div><div class="document-dialog-body">
-<form class="document-form" id="orderForm"><label>Status<select id="orderState"></select></label><label>Lieferdatum<input id="deliveryDate" type="date"></label><label>Referenz des Kunden<input id="customerReference" maxlength="200"></label><label class="wide">Interne Notizen<textarea id="orderNotes" maxlength="5000"></textarea></label><section id="receivedMaterials" class="wide stock-customer-section"></section><div class="wide"><button class="document-primary" id="saveOrder" type="submit">Angaben speichern</button></div></form>
+<div class="order-overview"><form class="document-form" id="orderForm"><label>Status<select id="orderState"></select></label><label>Lieferdatum<input id="deliveryDate" type="date"></label><label>Referenz des Kunden<input id="customerReference" maxlength="200"></label><label class="wide">Interne Notizen<textarea id="orderNotes" maxlength="5000"></textarea></label><section id="receivedMaterials" class="wide stock-customer-section"></section><div class="wide"><button class="document-primary" id="saveOrder" type="submit">Angaben speichern</button></div></form>
+<aside class="order-links" id="orderLinks" aria-labelledby="orderLinksTitle" hidden>
+ <h3 id="orderLinksTitle">Zum Auftrag</h3>
+ <div id="orderLinksList"></div>
+</aside></div>
 <p id="documentError" class="documents-feedback" role="status"></p><p id="documentNotes" class="document-export-hint"></p>
 <div class="document-actions"><button id="exportPdf" class="document-primary">PDF herunterladen</button><button id="exportDocument">Dokument sichern (JSON)</button></div><section id="orderStock" class="inventory-list stock-customer-section"></section><div id="documentPreview" class="document-preview"></div></div></dialog>
 <script type="module" src="/platform/documents.mjs"></script><script src="/ui/navigation.js" defer></script></body></html>

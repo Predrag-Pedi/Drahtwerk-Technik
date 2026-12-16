@@ -1,7 +1,7 @@
-import {alertMessage as alert, confirmMessage as confirm} from '../ui/locale-text.mjs';
+import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {account, serverMode, localScope} from './client.mjs';
 import {loadWorkshop, templateNotice} from './workshop-client.mjs';
-import {railLength, railProfiles, railProfileForDepth, csvCell} from './workshop-model.mjs';
+import {railQuantity, railLength, railProfiles, railProfileForDepth, csvCell} from './workshop-model.mjs';
 const $ = id => document.getElementById(id);
 try {
   const {value, source} = await loadWorkshop('rails'), template = railProfiles(value);
@@ -23,16 +23,28 @@ try {
   let profile, specs = [];
   const dimensions = () => ({w: state.width, h: state.height, d: state.depth});
   const quantities = () => profile ? (state.qtyByProfile[profile.id] ||= {}) : {};
-  const qty = row => Math.max(0, Math.floor(Number(quantities()[row.id]) || 0));
+  const qty = row => railQuantity(quantities()[row.id]);
   const persist = () => {try {localStorage.setItem(storageKey, JSON.stringify(state));} catch {}};
   const basis = row => dimensions()[row.dimension];
   const valid = row => Number(basis(row)) > 0 && railLength(row, dimensions()) > 0;
   function updateTotals() {
-    let totalQ = 0, totalL = 0, active = 0;
+    let totalQ = 0, totalL = 0, active = 0, badQuantity = false, missingDimension = false;
     for (const [i, row] of specs.entries()) {
       const q = qty(row), len = railLength(row, dimensions());
+      const input = $('qty' + i);
+      input.setAttribute('aria-invalid', String(q === null));
+      if (q === null) badQuantity = true;
+      if (q && !valid(row)) missingDimension = true;
       if (q) {totalQ += q; active++; if (valid(row)) totalL += len * q;}
       $('sum' + i).textContent = q && valid(row) ? (len * q).toLocaleString('de-CH') : '–';
+    }
+    const error = badQuantity ? 'Stückzahlen müssen ganze Zahlen ab 0 sein.' :
+      missingDimension ? 'Für die gewählten Schienen fehlen gültige Masse. Bitte die Eingaben prüfen.' : '';
+    $('railError').textContent = error;
+    $('export').disabled = $('printRails').disabled = !profile || !!error;
+    if (error) {
+      for (const id of ['totalQty', 'totalLen', 'meters', 'active']) $(id).textContent = '–';
+      return;
     }
     $('totalQty').textContent = totalQ.toLocaleString('de-CH'); $('totalLen').textContent = totalL.toLocaleString('de-CH');
     $('meters').textContent = (totalL / 1000).toLocaleString('de-CH', {maximumFractionDigits: 3}) + ' m'; $('active').textContent = active;
@@ -41,7 +53,6 @@ try {
     profile = railProfileForDepth(template, state.depth); specs = profile?.rows || [];
     $('rows').replaceChildren();
     $('railProfileStatus').textContent = profile ? `Vorlage für ${profile.depth} mm · ${specs.length} ${specs.length===1?'Schiene':'Schienen'}` : state.depth === '' ? 'Bitte eine Verteilungstiefe eingeben.' : `Für ${state.depth} mm ist keine Schienenliste eingerichtet.`;
-    $('export').disabled = !profile; $('printRails').disabled = !profile;
     for (const button of $('depthChoices').children) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === profile?.depth));
     if (!profile) {
       const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 4; td.className = 'rails-empty';
@@ -53,7 +64,10 @@ try {
       const length = document.createElement('td'); length.className = 'num';
       length.textContent = basis(row) === '' ? '–' : valid(row) ? railLength(row, dimensions()).toLocaleString('de-CH') : 'Ungültig';
       const quantity = document.createElement('td'); quantity.className = 'qty';
-      const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.step = '1'; input.inputMode = 'numeric'; input.value = quantities()[row.id] || '';
+      const input = document.createElement('input'); input.id = 'qty' + i;
+      input.type = 'text'; input.inputMode = 'numeric'; input.pattern = '[0-9]*';
+      input.setAttribute('aria-describedby', 'railError');
+      input.value = quantities()[row.id] ?? '';
       input.setAttribute('aria-label', 'Stückzahl ' + row.label);
       input.oninput = () => {quantities()[row.id] = input.value; tr.className = qty(row) ? 'active' : 'inactive'; persist(); updateTotals();}; quantity.append(input);
       const sum = document.createElement('td'); sum.className = 'num'; sum.id = 'sum' + i;
@@ -72,10 +86,13 @@ try {
     state = empty(); for (const key of ['width', 'height', 'depth']) $(key).value = state[key]; persist(); render();
   };
   $('export').onclick = () => {
-    if (!profile) return;
-    if (specs.some(row => qty(row) && !valid(row))) {alert('Für die gewählten Schienen fehlen gültige Masse. Bitte die Eingaben prüfen.'); return;}
+    if ($('export').disabled) return;
     const lines = [['Schienenrechner', source === 'company' ? account.company.name : 'Standard'], ['Breite (mm)', state.width], ['Höhe (mm)', state.height], ['Tiefe / Vorlage (mm)', profile.depth], [], ['Schiene', 'Basis', 'Abzug (mm)', 'Länge (mm)', 'Stück', 'Gesamt (mm)']];
-    specs.forEach(row => {const len = railLength(row, dimensions()); lines.push([row.label, {w:'Breite',h:'Höhe',d:'Tiefe'}[row.dimension], row.deduction, valid(row) ? len : '', quantities()[row.id] || '', valid(row) ? len * qty(row) : '']);});
+    for (const row of specs) {
+      const count = qty(row), len = railLength(row, dimensions()), used = String(quantities()[row.id] ?? '') !== '';
+      lines.push([row.label, {w:'Breite',h:'Höhe',d:'Tiefe'}[row.dimension], row.deduction,
+        valid(row) ? len : '', used ? count : '', valid(row) ? len * count : '']);
+    }
     const csv = '\ufeff' + lines.map(r => r.map(csvCell).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
     const a = document.createElement('a'); a.href = url; a.download = `Schienenliste-${profile.depth}mm.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
