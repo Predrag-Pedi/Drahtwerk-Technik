@@ -1,4 +1,4 @@
-import {reserveNumber} from '../platform/project-leader-picker.mjs';
+import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
 import {orderStatuses} from '../platform/document-model.mjs';
@@ -82,6 +82,7 @@ function form(){
  <section class="report-section"><div class="report-section-title"><span>03</span><div><h2>Verwendetes Material</h2><p>Alle verbauten Artikel mit Menge und Einheit erfassen.</p></div></div>${r.materials.length?'':'<p class="report-help">Noch kein Material eingetragen.</p>'}<div class="report-rows">${r.materials.map((x,i)=>`<div class="report-material-row"><div class="report-row-head"><strong>Material ${i+1}</strong><button type="button" class="text-button" data-remove-material="${i}" aria-label="Material ${i+1} entfernen">Entfernen</button></div><div class="report-fields material">${field(`m${i}_description`,'Materialbezeichnung',x.description)}${field(`m${i}_article`,'Artikelnummer (optional)',x.article)}${field(`m${i}_quantity`,'Menge',x.quantity,'number')}${field(`m${i}_unit`,'Einheit',x.unit)}</div></div>`).join('')}</div><button type="button" id="addMaterial" class="secondary">Material hinzufügen</button></section>
  <section class="report-section"><div class="report-section-title"><span>04</span><div><h2>Anfahrt & Abschluss</h2><p>Fahrt und Spesen separat für die spätere Abrechnung festhalten.</p></div></div><div class="report-fields three">${field('km','Gefahrene Kilometer gesamt',r.km,'number')}${field('travelHours','Fahrzeit (h)',r.travelHours,'number')}${field('expenses','Spesen (CHF)',r.expenses,'number')}<label class="wide">Stand der Arbeiten<select name="completed"><option value="true" ${r.completed?'selected':''}>Arbeiten abgeschlossen</option><option value="false" ${!r.completed?'selected':''}>Weitere Arbeiten offen</option></select></label>${textField('notes','Bemerkungen / ausstehende Arbeiten',r.notes)}</div></section></fieldset>`;
  $('reportForm').elements.number.readOnly=Boolean(r.numberAssigned);
+ if(r.allocation)$('reportForm').elements.number.placeholder='Beim Speichern vergeben';
  $('reportForm').elements.orderId?.addEventListener('change',changeOrder);
  attachCustomerPicker({customer:$('reportForm').querySelector('[name=customer]'),contact:$('reportForm').querySelector('[name=contact]'),apply:s=>fillCustomerFields($('reportForm'),{customer:'[name=customer]',number:'[name=customerNumber]',contact:'[name=contact]',address:'[name=customerAddress]',email:'[name=customerEmail]',phone:'[name=customerPhone]'},s)});
  $('reportConfirmation').innerHTML=r.signature?`<div class="signed-confirmation"><span class="report-check" aria-hidden="true">✓</span><div><h2>Vom Kunden bestätigt</h2><p>${esc(r.signature.name)} · ${esc(r.signature.place)} · ${esc(new Date(r.signature.signedAt).toLocaleString('de-CH',{timeZone:'Europe/Zurich'}))}</p>${signatureSvg(r.signature.paths,r.signature.aspectRatio)}<small>Erfasst von ${esc(r.signature.recordedBy)}. Der unterschriebene Datenstand bleibt erhalten.</small></div></div>`:'<div class="confirmation-hint"><strong>Alles erfasst?</strong><p>Der Kunde kann den Rapport direkt auf dem Bildschirm mit Finger, Stift oder Maus unterschreiben.</p></div>';
@@ -98,7 +99,7 @@ async function fresh(order,source){
  if(busy||!writable()||!leave())return;
  try{
   await run(async()=>{
-   const newId=crypto.randomUUID(),result=await reserveNumber('report',newId);
+   const newId=crypto.randomUUID(),result=await pickLeader('report');
    if(!result)return;
    const base=newReport();
    if(source){
@@ -106,7 +107,8 @@ async function fresh(order,source){
     delete current.signature;delete current.company;delete current.numberAssigned;
     if(!can('orders')){delete current.orderId;delete current.orderNumber;}
    }else current=order?withOrder(base,order):base;
-   if(result.enabled){current.number=result.number;current.numberAssigned=true;}
+   delete current.allocation;
+   if(result.enabled){current.number='';current.numberAssigned=true;current.allocation=result;}
    id=newId;dirty=true;form();showEditor();
    message(source?'Neue Kopie erstellt. Änderungen benötigen eine neue Kundenunterschrift.':'Neuer Entwurf · noch nicht gespeichert.');
   });
@@ -114,7 +116,7 @@ async function fresh(order,source){
 }
 async function run(action){if(busy)return;busy=true;document.body.classList.add('report-busy');$('reportEditor').inert=true;$('signatureForm').inert=true;try{await action();}catch(e){message(e.message,true);throw e;}finally{busy=false;$('reportEditor').inert=false;$('signatureForm').inert=false;document.body.classList.remove('report-busy');}}
 async function save(value){
- await writeRecord('reports',id,value);current=await readRecord('reports',id);dirty=false;records=await listRecords('reports');form();list();message('Rapport im Betrieb gespeichert.');
+ await writeRecord('reports',id,value,current.allocation);current=await readRecord('reports',id);dirty=false;records=await listRecords('reports');form();list();message('Rapport im Betrieb gespeichert.');
 }
 $('newReport').onclick=$('newReportEmpty').onclick=()=>fresh();
 $('closeReport').onclick=closeEditor;
@@ -138,7 +140,13 @@ function makeSignature(canvas){let paths=[],active=null,pointer=null;const ctx=c
  const end=e=>{if(e.pointerId===pointer){active=null;pointer=null;}};canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
  const observer=new ResizeObserver(draw);observer.observe(canvas);draw();return {get paths(){return structuredClone(paths);},get aspectRatio(){const b=canvas.getBoundingClientRect();return b.width/b.height;},clear(){paths=[];draw();},undo(){paths.pop();draw();},dispose(){observer.disconnect();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;}};
 }
-$('signReport').onclick=()=>{if(busy||!editable())return;try{current={...validateReport(collect()),numberAssigned:current.numberAssigned};validateReport({...current,status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});$('signName').value=current.contact;$('signPlace').value=current.location;$('signError').textContent='';$('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'));}catch(e){message(e.message,true);}};
+$('signReport').onclick=async()=>{if(busy||!editable())return;try{
+ if(current.allocation){
+  const draft=validateReport(collect());
+  validateReport({...draft,number:'Vorschau',status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});
+  await run(()=>save(draft));
+ }
+ current={...validateReport(collect()),numberAssigned:current.numberAssigned};validateReport({...current,status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});$('signName').value=current.contact;$('signPlace').value=current.location;$('signError').textContent='';$('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'));}catch(e){message(e.message,true);}};
 $('clearSignature').onclick=()=>signaturePad?.clear();$('undoSignature').onclick=()=>signaturePad?.undo();$('cancelSignature').onclick=()=>{if(!busy)$('signatureDialog').close();};
 $('signatureDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('signatureDialog').addEventListener('close',()=>{signaturePad?.dispose();signaturePad=null;});
 $('signatureForm').onsubmit=async e=>{e.preventDefault();try{await run(async()=>{const r={...current,status:'signed',signature:{name:$('signName').value,place:$('signPlace').value,paths:signaturePad.paths,aspectRatio:signaturePad.aspectRatio}};validateReport(r);await save(r);$('signatureDialog').close();message('Kundenunterschrift und Rapport gespeichert.');});}catch(error){$('signError').textContent=error.message;}};

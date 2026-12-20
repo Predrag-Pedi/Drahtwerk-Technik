@@ -1,4 +1,5 @@
 import {checkAssignedNumbers} from './numbering.mjs';
+import {projectService} from './projects.mjs';
 import {projectRole} from './project-leaders.mjs';
 import {inventoryService} from './inventory.mjs';
 import {documentsHandler} from './documents.mjs';
@@ -53,7 +54,8 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!permission||permission==='none'||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
- const handleDocuments=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
+ const projects=projectService({db,body,json,freshSession,requireArea,requireRole,clock});
+ const {handle:handleDocuments,saveRecord}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
  const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea});
  return http.createServer(async(req,res)=>{
@@ -85,7 +87,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -119,6 +121,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     }
     if(path==='/api/company'&&method==='GET'){if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,s.company);}
     if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
+    if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team'||path==='/api/company/users/history')return await projects({req,res,s,path,method});
     if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,db.prepare('SELECT * FROM users WHERE company_id=? AND deleted_at IS NULL ORDER BY email').all(s.company.id).map(publicUser));}
     const statusRoute=path.match(/^\/api\/company\/users\/([^/]+)\/status$/);
     if(statusRoute&&method==='PATCH'){
@@ -145,6 +148,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      if(method==='GET'){if(!id)return json(res,db.prepare('SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area=?').all(s.company.id,area).map(r=>({id:r.id,value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at})));const r=db.prepare('SELECT data,revision,updated_at FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);return json(res,r?{value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at}:{value:null,revision:0});}
      if(id&&['PUT','DELETE'].includes(method)){const b=await body(req),writer=freshSession(req,s);requireArea(writer,area,true);if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');const old=db.prepare('SELECT revision,data,length(CAST(data AS BLOB)) bytes FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);if(!Number.isInteger(b.revision)||b.revision!==(old?.revision||0))fail(409,'Ein anderer Benutzer hat diese Daten geändert. Bitte sichern und neu laden.');
       if(method==='DELETE'){if(area==='reports'&&old&&reportIsSigned(JSON.parse(old.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(s.company.id,area,id);audit(db,s.user.id,s.company.id,'record.deleted',area+':'+id);return json(res,{ok:true,revision:0});}
+      return json(res,saveRecord(writer,area,id,b,old,()=>{
       if(b.value===undefined)fail(400,'Datensatz fehlt.');if(area==='customers')b.value=validateCustomer(b.value);
       if(area==='reports'){
        b.value=validateReport(b.value,{
@@ -159,7 +163,8 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
        });
       }
       checkAssignedNumbers(db,writer.company.id,area,id,b.value,old);
-      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date().toISOString());audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return json(res,{ok:true,revision});
+      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date().toISOString());audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return {ok:true,revision};
+      }));
      }
     }
     fail(404,'Schnittstelle nicht gefunden.');

@@ -56,7 +56,11 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
   if(prior)return prior.number;
   const config=settings(company).value,setting=config[kind];
   if(!setting.enabled)return null;
-  const leader=resolveLeader(db,company,setting,leaderId);
+  let leader=resolveLeader(db,company,setting,leaderId);
+  if(setting.mode==='plain'&&leaderId&&['offer','order'].includes(kind)){
+   leader=leadersFor(db,company).find(l=>l.id===leaderId);
+   if(!leader)fail(400,'Projektleiter ist nicht mehr verfügbar. Bitte neu wählen.');
+  }
   const {scope,results}=calculate(company,kind,setting,leader,1,setting.fromOffer?offer:null);
   if(!results.length)fail(409,'Nummernkreis ausgeschöpft. Bitte in den Dokumentvorlagen mehr Stellen wählen.');
   const {serial,number}=results[0];
@@ -87,7 +91,8 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
   requireArea(current,numberAreas[kind],true);
   if(method==='GET'){
    const choose=setting.enabled&&setting.mode!=='plain';
-   const leaders=choose?leadersFor(db,company).filter(l=>eligible(setting,l)):[];
+   const leaders=choose?leadersFor(db,company).filter(l=>eligible(setting,l)):
+    ['offer','order'].includes(kind)?leadersFor(db,company):[];
    return json(res,{enabled:setting.enabled,choose,leaders,fromOffer:setting.fromOffer});
   }
   if(method==='POST'&&['report','customer'].includes(kind)){

@@ -86,6 +86,10 @@ export async function mountDocumentSettings(root){
       if(!s.fromOffer)sample.textContent=data.next[0]||'–';
       const group=(label,values)=>`<div class="number-history"><strong>${label}</strong>${values.length?values.map(n=>`<span translate="no">${esc(n)}</span>`).join(''):'<span>Keine Nummer vergeben</span>'}</div>`;
       history.innerHTML=group('Zuletzt vergeben',data.last)+(!s.fromOffer&&data.next.length?group('Nächste freie Nummern',data.next):'');
+      if(!s.fromOffer&&s.mode!=='plain'&&data.next.length){
+       const left=10**s.digits-data.start;
+       if(left<=Math.min(50,Math.ceil(10**s.digits/10)))check.textContent='Noch höchstens '+left+' Nummern verfügbar. Bitte die Stellenzahl prüfen.';
+      }
       if(!s.fromOffer&&!data.next.length)check.textContent='Nummernkreis ausgeschöpft. Bitte in den Dokumentvorlagen mehr Stellen wählen.';
      }catch(error){if(seq===sequence){sample.textContent='–';check.textContent=error.message;}}
     },180);

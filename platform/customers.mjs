@@ -1,4 +1,4 @@
-import {reserveNumber} from './project-leader-picker.mjs';
+import {pickLeader} from './project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {can,account,listRecords,writeRecord} from './client.mjs';
 import {customerFields,contactFields,validateCustomer} from './customers-model.mjs';
@@ -65,6 +65,7 @@ function renderEditor(){
  <div class="customer-editor-actions"><p id="customerEditorStatus" role="status" aria-live="polite"></p><p class="customer-help">Bereits erstellte Dokumente behalten ihre Angaben. Archivierte Kunden bleiben erhalten.</p><div class="customer-action-buttons">${write?`<button class="customer-primary" type="submit">Kunde speichern</button>${rows.some(r=>r.id===current.id)?`<button type="button" id="archiveCustomer">${c.archived?'Kunde reaktivieren':'Kunde archivieren'}</button>`:''}`:''}</div></div>
  </form>`;
  $('customerForm').elements.company_number.readOnly=Boolean(c.numberAssigned);
+ if(current.allocation)$('customerForm').elements.company_number.placeholder='Beim Speichern vergeben';
  $('customerForm').oninput=changed;
  $('customerForm').onsubmit=async event=>{
   event.preventDefault();if(busy||!writable())return;collect();await save(current.value);
@@ -91,7 +92,8 @@ async function save(value){
  busy=true;$('customerEditorContent').inert=true;$('customerEditor').setAttribute('aria-busy','true');notice('Kunde wird gespeichert …');
  let saved=false;
  try{
-  await writeRecord('customers',current.id,candidate);
+  const savedRecord=await writeRecord('customers',current.id,candidate,current.allocation);
+  if(savedRecord.number){candidate.number=savedRecord.number;delete current.allocation;}
   if(current.value.numberAssigned)candidate.numberAssigned=true;
   current.value=candidate;dirty=false;
   const index=rows.findIndex(r=>r.id===current.id);
@@ -119,10 +121,10 @@ async function newCustomer(trigger){
  if(busy||!writable())return;
  busy=true;
  try{
-  const id=crypto.randomUUID(),result=await reserveNumber('customer',id);
+  const id=crypto.randomUUID(),result=await pickLeader('customer');
   if(!result)return;
   busy=false;
-  openCustomer({id,value:{name:'',number:result.number||'',numberAssigned:result.enabled,country:'Schweiz',contacts:[],archived:false}},trigger);
+  openCustomer({id,allocation:result.enabled?result:undefined,value:{name:'',number:'',numberAssigned:result.enabled,country:'Schweiz',contacts:[],archived:false}},trigger);
  }catch(e){notice(e.message,true);}finally{busy=false;}
 }
 

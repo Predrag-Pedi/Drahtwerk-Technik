@@ -42,7 +42,7 @@ Firmendaten gelten für alle Benutzer des Betriebs. Neue Betriebe starten ohne L
 
 1. Unter **Mitarbeitende → Mitarbeiter bearbeiten → Rechte bearbeiten** die Rolle **Projektleiter** auswählen. Kostenstelle und Projektleiternummer sind freiwillig und dürfen unabhängig voneinander bis zu 64 Zeichen lang sein. Beide beginnen mit einem Buchstaben oder einer Ziffer. Dazwischen sind auch Leerzeichen, Punkte, Bindestriche, Unterstriche, Pluszeichen und Schrägstriche möglich. Führende Nullen bleiben erhalten. Die Rechte je Werkzeug vergibt der Firmenadministrator separat.
 2. Unter **Dokumente & Nummernkreise → Auftrag** die Variante **Kostenstelle + Projektleiter** wählen. Für das Beispiel das Präfix `A.`, den Punkt als Trennzeichen, drei Laufziffern, Startwert `0` und **Ohne Jahr** wählen. Projektleiter für die Vorschau wechseln und dann **Vorlagen speichern**. Die Vorschau zeigt bis zu drei zuletzt vergebene und drei freie Nummern, ohne eine Nummer zu reservieren.
-3. Beim Umwandeln einer genehmigten Offerte den Projektleiter bestätigen oder wechseln. Wer selbst als aktiver Projektleiter mit den erforderlichen Nummern angemeldet ist, ist vorausgewählt. Der Abbruch des Auswahldialogs verbraucht keine Nummer. Nach der Vergabe bleibt eine Nummer auch dann reserviert, wenn ein Entwurf verworfen wird.
+3. Beim Umwandeln einer genehmigten Offerte den Projektleiter bestätigen oder wechseln. Wer selbst als aktiver Projektleiter mit den erforderlichen Nummern angemeldet ist, ist vorausgewählt. Der Abbruch des Auswahldialogs verbraucht keine Nummer. Neue Kunden und Regierapporte mit betrieblicher Nummerierung erhalten ihre Nummer beim ersten Speichern. Beim direkten Unterschreiben wird der gültige Entwurf vor der Unterschrift gespeichert. Bereits vergebene Nummern bleiben reserviert.
 
 | Kostenstelle | Projektleiternummer | Erster Auftrag | Zweiter Auftrag |
 | --- | --- | --- | --- |
@@ -59,6 +59,19 @@ Jeder Betrieb konfiguriert Offerten, Aufträge, Regierapporte und Kundennummern 
 - **Firmenweit** führt einen gemeinsamen Zähler pro Dokumenttyp. **Projektleiternummer** setzt eine firmenweit eindeutige Nummer voraus. **Kostenstelle + Projektleiter** erlaubt dieselbe Nummer in verschiedenen Kostenstellen. Der Zähler gehört zur jeweiligen Zahlenkombination und bleibt bei einem Personalwechsel erhalten.
 - Der Startwert gilt für neue Nummernkreise. Bei drei Laufziffern endet ein Projektleiter-Nummernkreis nach `999`. Für weitere Nummern die Stellenzahl erhöhen. Bei eingeblendeter Jahreszahl ist der jährliche Neustart zum 1. Januar nach Schweizer Zeit wählbar.
 - **Laufnummer der Offerte übernehmen** ersetzt den eigenen Auftragszähler durch die Laufnummer der jeweiligen Offerte. Das Auftragsformat und der gewählte Projektleiter gelten weiterhin. Bei einer Kollision oder einer unklaren alten Laufnummer bricht die Umwandlung ab. Bereits gespeicherte Dokumente behalten ihre Nummer.
+
+### Projektleitung im Alltag
+
+- In **Offerten** und **Aufträge** beginnt die Liste für Personen mit aktiver Projektleiternummer bei **Meine**. **Alle** zeigt auch unzugeordnete Einträge. Ein Direktlink öffnet ein berechtigtes Dokument unabhängig vom Filter. Die Auswahl einschliesslich Kostenstelle wird je Firma, Benutzer und Werkzeug auf dem Server gespeichert. Die Textsuche und Datumsfelder gelten für die aktuelle Ansicht.
+- Ohne aktive Projektleiternummern im Betrieb entfallen die Filter. Die Werkzeugrechte bestimmen wie bisher den Zugang. Bei firmenweiten Nummern bleibt die Zuordnung freiwillig.
+- Zur Übergabe im Dokument die **Projektleitung** wechseln und **Zuordnung speichern** wählen. Schreibrechte im Werkzeug sind erforderlich. Die Nummer, der ursprüngliche Zähler und die Offertenkopie im Auftrag bleiben erhalten. Alte Dokumente ohne Zuordnung finden sich unter **Alle** oder **Ohne aktive Projektleitung**.
+- **Mitarbeitende → Stellvertretung** hinterlegt je Projektleiter einen Zeitraum einschliesslich beider Tage nach Schweizer Zeit. Eine Vertretung sieht unter **Meine** zusätzlich die betreffenden Projekte. Berechtigungen bleiben unverändert. Wer die Liste bereits geöffnet hatte, lädt sie neu.
+- Bei knappen Nummernkreisen warnt die Nummernvorschau und die Seite **Mitarbeitende**. Vor dem Sperren oder Umteilen des letzten geeigneten Projektleiters erscheint ein Hinweis. Bei einem Austritt kann der Administrator den Zugang sofort sperren. Für neue Nummern muss er anschliessend einen Ersatz einrichten oder den Nummernkreis umstellen.
+- Unter **Änderungsprotokoll** sehen Firmenadministratoren Verwaltungsaktionen und für sie freigegebene Werkzeugereignisse aus den letzten 100 Einträgen des Betriebs. Das Protokoll enthält Zeit, Person, Aktion und Ziel. Frühere Dokumentfassungen werden damit nicht wiederhergestellt.
+
+### Schema und Dispo
+
+Der Editor öffnet die Seitenübersicht mit Vorschauen. Am PC blendet ein zweiter Klick auf den aktiven Bereich die Bibliothek aus. Das Symbol rechts der Blatttitel schaltet die Eigenschaften um. Die Lineale beziehen sich beim Schema auf das Papier, bei der Disposition auf den Massstab des Schaltschranks. Die Lupe oder **Ctrl + K** sucht Blätter und verfügbare Befehle. Mit den Pfeiltasten auswählen und mit Enter öffnen. Auf kleineren Geräten öffnen die Schaltflächen oberhalb des Blatts die Seitenleisten.
 
 **Update auf Infomaniak** – Vor dem Update die SQLite-Datenbank sichern, den zusammengeführten Stand von GitHub holen und die Node.js-Anwendung neu starten. Beim Start ergänzt SchaltBase die Spalten für die neue Rolle und die Tabellen für Zähler und vergebene Nummern automatisch. Bestehende Benutzer behalten ihre Berechtigungen.
 
@@ -100,7 +113,25 @@ npm start
 
 Die Umgebungsvariablen in der Prozessverwaltung des Servers hinterlegen; eine `.env` wird nicht automatisch eingelesen. Der spätere eigene Proxy muss den öffentlichen `Host` unverändert weitergeben, mindestens 64 MB Request-Grösse erlauben und HTTPS terminieren. Node bleibt auf Loopback. `APP_ORIGIN` enthält nur Schema und Host, ohne abschliessenden Schrägstrich. Nur in einem anhand der GitHub-Umgebung erkannten Codespace wird zusätzlich dessen Loopback-Tunnel akzeptiert: interner Host mit passendem Port, exakt passender `X-Forwarded-Host` und `X-Forwarded-Proto: https`. Fremde Hosts, Proxyketten und entfernte Clients werden abgewiesen. Mit einer Prozessverwaltung starten; keine SQLite-Datei über mehrere Serverinstanzen oder ein Netzwerk-Dateisystem teilen. Bei späterem horizontalem Ausbau kann die Datenzugriffsschicht auf PostgreSQL umgestellt werden.
 
-Sicherungen nutzen die SQLite-Backup-API und funktionieren auch während des Betriebs:
+### Sicherungen und Datenübergabe
+
+Für SSH-Kommandos und die Node-Anwendung dieselbe Datenbank über `DATABASE_PATH` verwenden. Ohne diese Variable gilt `runtime/platform.sqlite` unter dem Projektverzeichnis. Eine im Infomaniak Manager gesetzte Variable gilt möglicherweise nur für die Anwendung. Vor einem Update zuerst den Pfad vergleichen.
+
+**Automatische Sicherung** wird über die Umgebungsvariable `SCHALTBASE_BACKUP_DIR` in der Node-Anwendung aktiviert. Als Wert einen eigenen absoluten, beschreibbaren Ordner ausserhalb der Website wählen, der nur für den Betreiber lesbar ist. Nach dem Neustart prüft die Anwendung beim Start und danach halbstündlich, ob die Tagessicherung für das Schweizer Datum vorliegt. Bei gestoppter Node-Anwendung erfolgt keine Sicherung. Der Zielordner muss lokale Dateiverknüpfungen (Hardlinks) unterstützen. Der Dienst behält 14 geprüfte Sicherungen mit dem Namen `schaltbase-daily-JJJJ-MM-TT.sqlite`. Manuelle Kopien anders benennen. Ein separates externes Backup beim Hoster schützt zusätzlich vor einem Ausfall des Servers.
+
+Jede Tagessicherung wird in einer eigenen Datei erstellt und auf Datenbankintegrität sowie gültige Referenzen geprüft. Sie enthält keine aktiven Anmeldesitzungen. Das Startprotokoll meldet Fehler. Nach der ersten Sicherung und nach Updates eine Testwiederherstellung starten. Der Test verwendet eine temporäre Kopie einschliesslich der beim Start ausgeführten Datenbankmigrationen. Die laufende Datenbank wird dabei nicht ersetzt.
+
+```sh
+npm run db:check -- /privater/pfad/schaltbase-daily-2026-12-20.sqlite
+```
+
+**Export eines Betriebs** führt der Betreiber über die SSH-Konsole mit der internen Betriebs-ID aus. Der Zielordner darf nicht öffentlich erreichbar sein. Ohne Zielangabe wird ein neuer Unterordner in `runtime/exports` erstellt. Das Verzeichnis enthält ein Inhaltsverzeichnis mit Anzahlen, die Firmendaten, Mitarbeitende, Datensätze, Vorlagen, Nummernkreise, Zuordnungen, den aktiven Katalog und die Werkstattdateien. JSONL enthält einen JSON-Datensatz pro Zeile. Das Paket enthält Personendaten. Passwörter, Sitzungen und laufende Katalogimporte sind ausgeschlossen. Nur an eine berechtigte Person übergeben. Ein Betriebs-Export ist für die Datenübergabe vorgesehen. Für eine vollständige Wiederherstellung die SQLite-Sicherung verwenden.
+
+```sh
+npm run company:export -- BETRIEBS_ID /privater/pfad/exporte
+```
+
+**Manuelle Sicherungen** nutzen die SQLite-Backup-API. Anschliessend läuft eine Testwiederherstellung.
 
 ```sh
 npm run db:backup
