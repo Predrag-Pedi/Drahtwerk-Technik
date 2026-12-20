@@ -4018,7 +4018,6 @@
   "Projektleiter · Online": "Chef de projet · En ligne",
   "Kostenstelle (optional)": "Centre de coûts (facultatif)",
   "Projektleiternummer (optional)": "Numéro de chef de projet (facultatif)",
-  "Führende Nullen bleiben erhalten. Die Rolle vergibt keine zusätzlichen Werkzeugrechte.": "Les zéros initiaux sont conservés. Ce rôle ne donne aucun droit supplémentaire sur les outils.",
   "Lege fest, wie die Firma neue Dokumente und Kunden nummeriert.": "Définissez la numérotation des nouveaux documents et clients de l’entreprise.",
   "Dokumenttyp": "Type de document",
   "Firmenweit": "Toute l’entreprise",
@@ -4076,7 +4075,6 @@
   "Bitte die aktuellen Dokumentvorlagen neu laden.": "Rechargez les modèles de documents actuels.",
   "Bitte einen Projektleiter mit vollständigen Nummern wählen.": "Choisissez un chef de projet avec les numéros complets.",
   "Ungültige Benutzerrolle.": "Rôle utilisateur non valide.",
-  "Kostenstelle und Projektleiternummer dürfen jeweils bis zu 12 Ziffern enthalten.": "Le centre de coûts et le numéro de chef de projet peuvent avoir chacun jusqu’à 12 chiffres.",
   "Diese Projektleiternummer ist in dieser Kostenstelle bereits vergeben.": "Ce numéro de chef de projet est déjà attribué dans ce centre de coûts.",
   "Projektleiternummer mehrfach vergeben. Bitte die Kostenstelle in den Nummernkreis einbeziehen oder eindeutige Projektleiternummern verwenden.": "Numéro de chef de projet en double. Incluez le centre de coûts dans la série ou utilisez des numéros de chef de projet uniques.",
   "Gespeicherte Offerten konnten nicht gelesen werden.": "Impossible de lire les offres enregistrées.",
@@ -4091,5 +4089,9 @@
   "Die Offertennummer stimmt nicht mit der Vergabe überein.": "Le numéro d’offre ne correspond pas au numéro attribué.",
   "Diese Nummer ist bereits vergeben.": "Ce numéro est déjà attribué.",
   "Die Nummer wird vom Betrieb vergeben. Bitte den Eintrag neu öffnen.": "L’entreprise attribue le numéro. Rouvrez l’entrée.",
-  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "Vous ne pouvez pas gérer ces modèles de documents."
+  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "Vous ne pouvez pas gérer ces modèles de documents.",
+  "Beide Kennungen sind frei wählbar. Je Feld sind bis zu 64 Zeichen erlaubt, auch Buchstaben und Trennzeichen. Führende Nullen bleiben erhalten.": "Les deux codes sont libres. Chaque champ accepte jusqu’à 64 caractères, y compris des lettres et des séparateurs. Les zéros initiaux sont conservés.",
+  "Die Rechte legst du pro Werkzeug fest.": "Définissez les droits pour chaque outil.",
+  "Pro Feld sind bis zu 64 Zeichen möglich. Mit Buchstabe oder Ziffer beginnen. Erlaubte Trennzeichen sind Leerzeichen, Punkt, Bindestrich, Unterstrich, Plus und Schrägstrich.": "Chaque champ accepte jusqu’à 64 caractères. Commencez par une lettre ou un chiffre. Les séparateurs autorisés sont les espaces, les points, les traits d’union, les tirets bas, les signes plus et les barres obliques.",
+  "Zwei Kombinationen aus Kostenstelle und Projektleiternummer ergeben dieselbe Nummer. Bitte die Kennungen oder das Trennzeichen ändern.": "Deux combinaisons de centre de coûts et de numéro de chef de projet donnent le même numéro. Modifiez les codes ou le séparateur."
 }

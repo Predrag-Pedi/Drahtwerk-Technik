@@ -5,6 +5,8 @@ import {resolve} from 'node:path';
 import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {token,digest} from '../server/security.mjs';
+import {renderOfferPages} from '../offerten/offer-pdf.mjs';
+import {validateReport} from '../regie/model.mjs';
 import {offer} from '../offerten/core.mjs';
 import {documentDefaults,formatDocumentNumber,validateNumberSetting} from '../platform/number-format.mjs';
 
@@ -63,8 +65,10 @@ test('Admins can assign project leaders with individual rights and optional numb
  assert.equal((await configure({offer:quoteSetup})).status,400);
  assert.equal((await role('member','811','1324','writer')).status,403);
  assert.equal((await role('admin','811')).status,403);
- assert.equal((await role('member','ABC')).status,400);
- assert.equal((await role('member','811.5')).status,400);
+ for(const invalid of ['AB<CD','ABC\\nD','A'.repeat(65),811.5,null]){
+  assert.equal((await role('member',invalid)).status,400);
+  assert.equal((await role('member','ABC',invalid)).status,400);
+ }
  assert.equal((await role('member','811','-1')).status,400);
  const {data:user}=await role('member','001','01324');
  assert.equal(user.role,'projectLeader');
@@ -211,4 +215,63 @@ test('Opt-in customer numbering leaves existing customers intact and skips exist
  assert.equal((await configure({customer:{enabled:false}})).status,200);
  assert.equal((await assign('manual')).data.number,null);
  assert.equal((await request('/api/records/customers/manual','PUT',{revision:0,value:{...client,number:'KD-001'}})).status,409);
+});
+
+test('Free-form identifiers retain leading zeroes and case without splitting counters on a case change',async t=>{
+ const {role,configure,allocate,order,request}=await setup(t);
+ const center='Zürich-Nord 00/007',code='Pl_09.A+2';
+ const user=await role('member',code,center);
+ assert.equal(user.status,200);
+ assert.equal(user.data.costCenter,center);
+ assert.equal(user.data.leaderNumber,code);
+ assert.equal((await role('book',code.toLowerCase(),center.toUpperCase())).status,409);
+ assert.equal((await role('book','7','4')).status,200);
+ assert.equal((await configure({offer:quoteSetup,order:byLeader})).status,200);
+ const preview=await request('/api/company/numbering/order/preview','POST',{setting:byLeader,leaderId:'member'},'admin');
+ assert.equal(preview.data.next[0],'A.Zürich-Nord 00/007.Pl_09.A+2000');
+ assert.equal((await order()).data.value.number,preview.data.next[0]);
+ assert.equal((await allocate('a','book')).data.number,'OF.4.7000');
+ assert.equal((await allocate('b')).data.number,'OF.Zürich-Nord 00/007.Pl_09.A+2000');
+ assert.equal((await role('member',code.toLowerCase(),center)).status,200);
+ assert.equal((await allocate('c')).data.number,'OF.Zürich-Nord 00/007.pl_09.a+2001');
+});
+
+test('Overlapping codes cannot create visually identical series, with or without a separator',async t=>{
+ const {role,configure,allocate}=await setup(t);
+ assert.equal((await role('member','234','1')).status,200);
+ assert.equal((await role('book','34','12')).status,200);
+ assert.equal((await configure({order:{...byLeader,separator:''}})).status,409);
+ assert.equal((await configure({offer:quoteSetup})).status,200);
+ assert.equal((await allocate('a')).data.number,'OF.1.234000');
+ assert.equal((await allocate('b','book')).data.number,'OF.12.34000');
+ assert.equal((await role('member','West.7','ZH')).status,200);
+ assert.equal((await role('book','7','ZH.West')).status,409);
+});
+
+test('Long digit sequences survive allocation, order links, report signing and PDF page headers',async t=>{
+ const {role,configure,order,request}=await setup(t);
+ const costCenter='0012345678901234'.repeat(4),code='0'+'8'.repeat(63);
+ const settings={...byLeader,enabled:true,prefix:'W'.repeat(20),includeYear:true,digits:10};
+ const expected=settings.prefix+'2026.'+costCenter+'.'+code+'0000000000';
+ assert.equal((await role('member',code,costCenter)).status,200);
+ assert.equal((await configure({order:settings,report:settings,customer:settings})).status,200);
+ const result=await order();
+ assert.equal(result.data.value.number,expected);
+ for(const kind of ['customer','report']){
+  const assigned=await request('/api/company/numbering/'+kind,'POST',{id:'long',leaderId:'member'});
+  assert.equal(assigned.data.number,expected);
+ }
+ const report=validateReport({...draft(),number:expected,orderId:result.data.id,orderNumber:expected,customerNumber:expected,status:'signed',signature:signature()});
+ const path='/api/records/reports/long';
+ assert.equal((await request(path,'PUT',{value:report,revision:0})).status,200);
+ const saved=(await request(path)).data.value;
+ for(const key of ['number','orderNumber','customerNumber'])assert.equal(saved[key],expected);
+ const pages=await renderOfferPages(result.data.value,'detail',{profile:{name:'Firma'},createCanvas:()=>{
+  const header=[],ctx={scale(){},fillRect(){},drawImage(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},
+   measureText(s){return {width:s.length*8};},
+   fillText(s,x,y){if(x===320&&y<96){assert.ok(x+this.measureText(s).width<=559);header.push(s);}}};
+  return {header,getContext:()=>ctx};
+ }});
+ assert.ok(pages.length);
+ for(const page of pages)assert.equal(page.header.join('').replace(/^Auftrag\s*/,''),expected);
 });

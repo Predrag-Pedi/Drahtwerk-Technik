@@ -4039,7 +4039,6 @@
   "Projektleiter · Online": "Capoprogetto · Online",
   "Kostenstelle (optional)": "Centro di costo (facoltativo)",
   "Projektleiternummer (optional)": "Numero di capoprogetto (facoltativo)",
-  "Führende Nullen bleiben erhalten. Die Rolle vergibt keine zusätzlichen Werkzeugrechte.": "Gli zeri iniziali vengono mantenuti. Il ruolo non concede diritti aggiuntivi per gli strumenti.",
   "Lege fest, wie die Firma neue Dokumente und Kunden nummeriert.": "Scegli come numerare i nuovi documenti e clienti dell’azienda.",
   "Dokumenttyp": "Tipo di documento",
   "Firmenweit": "Tutta l’azienda",
@@ -4097,7 +4096,6 @@
   "Bitte die aktuellen Dokumentvorlagen neu laden.": "Ricarica i modelli di documento attuali.",
   "Bitte einen Projektleiter mit vollständigen Nummern wählen.": "Scegli un capoprogetto con numeri completi.",
   "Ungültige Benutzerrolle.": "Ruolo utente non valido.",
-  "Kostenstelle und Projektleiternummer dürfen jeweils bis zu 12 Ziffern enthalten.": "Il centro di costo e il numero di capoprogetto possono avere fino a 12 cifre ciascuno.",
   "Diese Projektleiternummer ist in dieser Kostenstelle bereits vergeben.": "Questo numero di capoprogetto è già assegnato in questo centro di costo.",
   "Projektleiternummer mehrfach vergeben. Bitte die Kostenstelle in den Nummernkreis einbeziehen oder eindeutige Projektleiternummern verwenden.": "Numero di capoprogetto duplicato. Includi il centro di costo nella serie oppure usa numeri di capoprogetto univoci.",
   "Gespeicherte Offerten konnten nicht gelesen werden.": "Impossibile leggere le offerte salvate.",
@@ -4112,5 +4110,9 @@
   "Die Offertennummer stimmt nicht mit der Vergabe überein.": "Il numero dell’offerta non corrisponde a quello assegnato.",
   "Diese Nummer ist bereits vergeben.": "Questo numero è già assegnato.",
   "Die Nummer wird vom Betrieb vergeben. Bitte den Eintrag neu öffnen.": "L’azienda assegna il numero. Riapri la voce.",
-  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "Non disponi dei diritti per gestire questi modelli di documento."
+  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "Non disponi dei diritti per gestire questi modelli di documento.",
+  "Beide Kennungen sind frei wählbar. Je Feld sind bis zu 64 Zeichen erlaubt, auch Buchstaben und Trennzeichen. Führende Nullen bleiben erhalten.": "Puoi scegliere entrambi i codici. Ogni campo ammette fino a 64 caratteri, comprese lettere e separatori. Gli zeri iniziali vengono mantenuti.",
+  "Die Rechte legst du pro Werkzeug fest.": "Imposta i diritti per ogni strumento.",
+  "Pro Feld sind bis zu 64 Zeichen möglich. Mit Buchstabe oder Ziffer beginnen. Erlaubte Trennzeichen sind Leerzeichen, Punkt, Bindestrich, Unterstrich, Plus und Schrägstrich.": "Usa fino a 64 caratteri per campo. Inizia con una lettera o una cifra. Puoi usare spazi, punti, trattini, trattini bassi, segni più e barre come separatori.",
+  "Zwei Kombinationen aus Kostenstelle und Projektleiternummer ergeben dieselbe Nummer. Bitte die Kennungen oder das Trennzeichen ändern.": "Due combinazioni di centro di costo e numero di capoprogetto generano lo stesso numero. Cambia i codici o il separatore."
 }

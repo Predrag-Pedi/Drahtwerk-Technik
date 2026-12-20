@@ -17,6 +17,7 @@ export async function pickLeader(kind){
  dialog.innerHTML='<form method="dialog"><h2 id="leaderPickerTitle">Projektleiter wählen</h2>'+
   '<p><span></span> · <span>Kostenstelle und Projektleiternummer</span></p>'+
   '<label>Projektleiter<select name="leaderId" required><option value="">Bitte auswählen …</option></select></label>'+
+  '<p class="leader-selected" translate="no" aria-live="polite"></p>'+
   '<div class="leader-actions"><button type="button">Abbrechen</button><button type="submit" value="ok">Übernehmen</button></div></form>';
  dialog.querySelector('p span').textContent=numberTitles[kind];
  const select=dialog.querySelector('select');
@@ -25,6 +26,12 @@ export async function pickLeader(kind){
   opt.translate=false;
   select.add(opt);
  }
+ const showSelected=()=>{
+  const leader=state.leaders.find(l=>l.id===select.value);
+  dialog.querySelector('.leader-selected').textContent=leader?[leader.costCenter,leader.leaderNumber].filter(Boolean).join(' · '):'';
+ };
+ select.onchange=showSelected;
+ showSelected();
  dialog.querySelector('[type=button]').onclick=()=>dialog.close();
  document.body.append(dialog);
  return new Promise(resolve=>{

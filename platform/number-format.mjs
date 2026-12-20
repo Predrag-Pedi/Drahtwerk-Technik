@@ -15,6 +15,15 @@ export function settingsWithDefaults(saved){
 }
 
 const invalid=message=>{throw Object.assign(Error(message),{status:400});};
+// Identifiers are text throughout, including numeric codes longer than safe JS integers.
+export function projectCode(raw){
+ const code=typeof raw==='string'?raw.trim().normalize('NFC'):null;
+ if(code===null||code.length>64||(code&&!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._+/-]*$/u.test(code))){
+  invalid('Pro Feld sind bis zu 64 Zeichen möglich. Mit Buchstabe oder Ziffer beginnen. Erlaubte Trennzeichen sind Leerzeichen, Punkt, Bindestrich, Unterstrich, Plus und Schrägstrich.');
+ }
+ return code;
+}
+
 export function validateNumberSetting(kind,raw){
  const s={...documentDefaults()[kind],...raw};
  if(!raw||typeof raw!=='object'||typeof s.prefix!=='string'||s.prefix.length>20||!/^[\p{L}\p{N} _./-]*$/u.test(s.prefix))invalid('Präfix mit maximal 20 Zeichen eingeben.');
@@ -44,13 +53,16 @@ export const eligible=(s,leader)=>Boolean(leader?.leaderNumber&&(s.mode!=='cente
 export function numberScope(s,year,leader){
  // Never use the display separator or the user's name as a counter key.
  if(!scoped(s))return '';
- return JSON.stringify([s.annual?year:'',s.mode==='centerLeader'?leader.costCenter:'',s.mode==='plain'?'':leader.leaderNumber]);
+ return JSON.stringify([s.annual?year:'',s.mode==='centerLeader'?leader.costCenter.toLowerCase():'',s.mode==='plain'?'':leader.leaderNumber.toLowerCase()]);
+}
+export function leaderPart(setting,leader){
+ if(!setting.mode||setting.mode==='plain')return '';
+ if(!eligible(setting,leader))invalid('Bitte einen Projektleiter mit vollständigen Nummern wählen.');
+ const center=setting.mode==='centerLeader'?leader.costCenter+(setting.separator??'-'):'';
+ return center+leader.leaderNumber;
 }
 export function formatDocumentNumber(setting,year,leader,serial=setting.next){
- const {mode='plain',separator='-',yearDigits=4}=setting;
+ const {separator='-',yearDigits=4}=setting;
  const date=setting.includeYear?String(year).slice(-yearDigits)+separator:'';
- if(mode!=='plain'&&!eligible(setting,leader))invalid('Bitte einen Projektleiter mit vollständigen Nummern wählen.');
- const center=mode==='centerLeader'?leader.costCenter+separator:'';
- const code=mode==='plain'?'':leader.leaderNumber;
- return setting.prefix+date+center+code+String(serial).padStart(setting.digits,'0');
+ return setting.prefix+date+leaderPart(setting,leader)+String(serial).padStart(setting.digits,'0');
 }

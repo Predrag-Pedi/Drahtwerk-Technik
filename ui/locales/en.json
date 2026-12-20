@@ -3996,7 +3996,6 @@
   "Projektleiter · Online": "Project manager · Online",
   "Kostenstelle (optional)": "Cost center (optional)",
   "Projektleiternummer (optional)": "Project manager number (optional)",
-  "Führende Nullen bleiben erhalten. Die Rolle vergibt keine zusätzlichen Werkzeugrechte.": "Leading zeros are preserved. This role grants no additional tool permissions.",
   "Lege fest, wie die Firma neue Dokumente und Kunden nummeriert.": "Choose how the company numbers new documents and customers.",
   "Dokumenttyp": "Document type",
   "Firmenweit": "Company-wide",
@@ -4054,7 +4053,6 @@
   "Bitte die aktuellen Dokumentvorlagen neu laden.": "Reload the current document templates.",
   "Bitte einen Projektleiter mit vollständigen Nummern wählen.": "Choose a project manager with complete numbers.",
   "Ungültige Benutzerrolle.": "Invalid user role.",
-  "Kostenstelle und Projektleiternummer dürfen jeweils bis zu 12 Ziffern enthalten.": "Cost center and project manager numbers can each have up to 12 digits.",
   "Diese Projektleiternummer ist in dieser Kostenstelle bereits vergeben.": "This project manager number is already in use in this cost center.",
   "Projektleiternummer mehrfach vergeben. Bitte die Kostenstelle in den Nummernkreis einbeziehen oder eindeutige Projektleiternummern verwenden.": "Duplicate project manager number. Include the cost center in the series or use unique project manager numbers.",
   "Gespeicherte Offerten konnten nicht gelesen werden.": "Saved quotes could not be read.",
@@ -4069,5 +4067,9 @@
   "Die Offertennummer stimmt nicht mit der Vergabe überein.": "The quote number does not match the assigned number.",
   "Diese Nummer ist bereits vergeben.": "This number is already taken.",
   "Die Nummer wird vom Betrieb vergeben. Bitte den Eintrag neu öffnen.": "The company assigns the number. Reopen the record.",
-  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "You don’t have permission to manage these templates."
+  "Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.": "You don’t have permission to manage these templates.",
+  "Beide Kennungen sind frei wählbar. Je Feld sind bis zu 64 Zeichen erlaubt, auch Buchstaben und Trennzeichen. Führende Nullen bleiben erhalten.": "Choose both codes freely. Each field allows up to 64 characters, including letters and separators. Leading zeros are preserved.",
+  "Die Rechte legst du pro Werkzeug fest.": "Set permissions for each tool individually.",
+  "Pro Feld sind bis zu 64 Zeichen möglich. Mit Buchstabe oder Ziffer beginnen. Erlaubte Trennzeichen sind Leerzeichen, Punkt, Bindestrich, Unterstrich, Plus und Schrägstrich.": "Use up to 64 characters per field. Start with a letter or digit. Spaces, dots, hyphens, underscores, plus signs and slashes are allowed as separators.",
+  "Zwei Kombinationen aus Kostenstelle und Projektleiternummer ergeben dieselbe Nummer. Bitte die Kennungen oder das Trennzeichen ändern.": "Two cost center and project manager combinations produce the same number. Change the codes or the separator."
 }

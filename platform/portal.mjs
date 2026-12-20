@@ -1,3 +1,4 @@
+import {projectCode} from './number-format.mjs';
 import {mountDocumentSettings} from './document-settings.mjs';
 import {mountSupportPanel} from './support.mjs';
 import {managedCompany} from './session-context.mjs';
@@ -84,11 +85,12 @@ function roleFields(u={role:'member'}){
  if(!developer()&&u.role==='admin')return '<input type="hidden" name="role" value="admin"><p>Firmenadministrator</p>';
  const roles=[['member','Mitarbeiter'],['projectLeader','Projektleiter']];
  if(developer())roles.push(['admin','Firmenadministrator']);
- const input=(key,label,example)=>`<label>${label}<input name="${key}" type="text" inputmode="numeric" pattern="[0-9]{0,12}" maxlength="12" placeholder="${example}" value="${esc(u[key])}"></label>`;
+ const input=(key,label,example)=>`<label>${label}<input name="${key}" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="leaderHelp" placeholder="${example}" value="${esc(u[key])}"></label>`;
  return select('role','Rolle',roles,u.role)+`<fieldset class="full leader-fields" data-ui-text hidden>
  <legend>Projektleitung</legend><div class="grid">
- ${input('costCenter','Kostenstelle (optional)','1324')}${input('leaderNumber','Projektleiternummer (optional)','811')}</div>
- <p class="muted small">Führende Nullen bleiben erhalten. Die Rolle vergibt keine zusätzlichen Werkzeugrechte.</p></fieldset>`;
+ ${input('costCenter','Kostenstelle (optional)','ZH-0042')}${input('leaderNumber','Projektleiternummer (optional)','PL-07')}</div>
+ <p class="muted small" id="leaderHelp">Beide Kennungen sind frei wählbar. Je Feld sind bis zu 64 Zeichen erlaubt, auch Buchstaben und Trennzeichen. Führende Nullen bleiben erhalten.</p>
+ <p class="muted small">Die Rechte legst du pro Werkzeug fest.</p></fieldset>`;
 }
 function wireRole(){
  const form=$('editForm'),group=form.querySelector('.leader-fields');
@@ -96,7 +98,7 @@ function wireRole(){
  const update=()=>{group.hidden=group.disabled=form.elements.role.value!=='projectLeader';};
  form.elements.role.addEventListener('change',update);update();
 }
-const roleData=f=>({role:f.get('role'),costCenter:f.get('costCenter')||'',leaderNumber:f.get('leaderNumber')||''});
+const roleData=f=>({role:f.get('role'),costCenter:projectCode(f.get('costCenter')||''),leaderNumber:projectCode(f.get('leaderNumber')||'')});
 const userStatus=u=>`<span class="badge ${u.enabled?'':'off'}">${u.enabled?'Aktiv':'Deaktiviert'}</span>`;
 function manageUser(id){
  const u=users.find(u=>u.id===id)||(developer()?admin.users.find(u=>u.id===id):null);
