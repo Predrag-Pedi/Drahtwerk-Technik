@@ -1,23 +1,8 @@
 import {totals,line,round} from '../offerten/core.mjs';
 
 export const orderStatuses={open:'Offen',progress:'In Bearbeitung',completed:'Abgeschlossen',cancelled:'Storniert'};
-export const documentDefaults=()=>({
- offer:{prefix:'AN-',digits:5,includeYear:false,next:1,intro:'Wir offerieren Ihnen die nachfolgend beschriebenen Schaltanlagen.',closing:''},
- order:{prefix:'AU-',digits:5,includeYear:false,next:1,intro:'Vielen Dank für Ihren Auftrag. Wir bestätigen Ihnen die folgenden Leistungen gemäss Ihrer Bestellung.',closing:''}
-});
-export const formatDocumentNumber=(setting,year)=>setting.prefix+(setting.includeYear?year+'-':'')+String(setting.next).padStart(setting.digits,'0');
+export {documentDefaults,formatDocumentNumber,validateDocumentSettings} from './number-format.mjs';
 const invalid=message=>{throw Object.assign(Error(message),{status:400});};
-export function validateDocumentSettings(value){
- const result={};
- for(const kind of ['offer','order']){
-  const s=value?.[kind];
-  if(!s||typeof s.prefix!=='string'||s.prefix.length>20||!/^[\p{L}\p{N} _./-]*$/u.test(s.prefix))invalid('Präfix: maximal 20 Buchstaben, Zahlen, Leerzeichen oder . / - _.');
-  if(!Number.isInteger(s.digits)||s.digits<1||s.digits>10||!Number.isSafeInteger(s.next)||s.next<1||s.next>9999999999||typeof s.includeYear!=='boolean')invalid('Nummernkreis prüfen: 1–10 Stellen und eine positive nächste Nummer.');
-  for(const key of ['intro','closing'])if(typeof s[key]!=='string'||s[key].length>10000)invalid('Vorlagentexte dürfen höchstens 10’000 Zeichen enthalten.');
-  result[kind]={prefix:s.prefix,digits:s.digits,includeYear:s.includeYear,next:s.next,intro:s.intro,closing:s.closing};
- }
- return result;
-}
 export function validateOrderUpdate(value,old){
  if(!Object.hasOwn(orderStatuses,value?.status))invalid('Auftragsstatus auswählen.');
  const result={...old,status:value.status};

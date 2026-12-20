@@ -12,6 +12,9 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),company_id TEXT REFERENCES companies(id),csrf TEXT NOT NULL,expires INTEGER NOT NULL,last_seen INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS records(company_id TEXT NOT NULL REFERENCES companies(id),area TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,area,id));
  CREATE TABLE IF NOT EXISTS document_numbers(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,number TEXT NOT NULL COLLATE NOCASE,document_id TEXT NOT NULL,PRIMARY KEY(company_id,kind,number),UNIQUE(company_id,kind,document_id));
+ CREATE TABLE IF NOT EXISTS document_series(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,scope TEXT NOT NULL,next INTEGER NOT NULL,PRIMARY KEY(company_id,kind,scope));
+ CREATE TABLE IF NOT EXISTS number_details(company_id TEXT NOT NULL,kind TEXT NOT NULL,document_id TEXT NOT NULL,scope TEXT NOT NULL,serial INTEGER NOT NULL,leader_id TEXT,PRIMARY KEY(company_id,kind,document_id),FOREIGN KEY(company_id,kind,document_id) REFERENCES document_numbers(company_id,kind,document_id));
+ CREATE INDEX IF NOT EXISTS number_details_scope ON number_details(company_id,kind,scope);
  CREATE TABLE IF NOT EXISTS order_sources(company_id TEXT NOT NULL REFERENCES companies(id),offer_id TEXT NOT NULL,order_id TEXT NOT NULL,PRIMARY KEY(company_id,offer_id),UNIQUE(company_id,order_id));
  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at TEXT NOT NULL,actor TEXT,company_id TEXT,action TEXT NOT NULL,target TEXT);
  CREATE TABLE IF NOT EXISTS login_attempts(key TEXT PRIMARY KEY,count INTEGER NOT NULL,until INTEGER NOT NULL);
@@ -31,6 +34,13 @@ export function openDatabase(path){
  `);
  // Keep author references when removing an account; existing installations migrate on startup.
  if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='deleted_at'))db.exec('ALTER TABLE users ADD COLUMN deleted_at TEXT');
+
+ // Additive, restart-safe migration. Existing users keep their roles and rights.
+ const columns=new Set(db.prepare('PRAGMA table_info(users)').all().map(c=>c.name));
+ if(!columns.has('project_leader'))db.exec('ALTER TABLE users ADD COLUMN project_leader INTEGER NOT NULL DEFAULT 0');
+ if(!columns.has('cost_center'))db.exec("ALTER TABLE users ADD COLUMN cost_center TEXT NOT NULL DEFAULT ''");
+ if(!columns.has('leader_number'))db.exec("ALTER TABLE users ADD COLUMN leader_number TEXT NOT NULL DEFAULT ''");
+ db.exec("CREATE UNIQUE INDEX IF NOT EXISTS project_leader_code ON users(company_id,cost_center,leader_number) WHERE project_leader=1 AND leader_number!='' AND deleted_at IS NULL");
 
  for(const p of initialPlans)db.prepare('INSERT OR IGNORE INTO plans VALUES (?,?)').run(p.id,JSON.stringify(p));
  // One-time addition to built-in packages. Existing users still need explicit report rights.
@@ -60,7 +70,8 @@ export function openDatabase(path){
 export const rows=(db,table)=>db.prepare(`SELECT * FROM ${table}`).all(); // table is internal, never request data
 export const object=(db,table,id)=>{const r=db.prepare(`SELECT data FROM ${table} WHERE id=?`).get(id);return r?JSON.parse(r.data):null;};
 export const saveObject=(db,table,value)=>db.prepare(`INSERT INTO ${table}(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`).run(value.id,JSON.stringify(value));
-export const publicUser=u=>u&&({id:u.id,companyId:u.company_id,login:u.email,username:u.email.includes('@')?'':u.email,email:u.email.includes('@')?u.email:'',name:u.name,role:u.role,permissions:JSON.parse(u.permissions),enabled:Boolean(u.enabled),mustChangePassword:Boolean(u.must_change),createdAt:u.created_at});
+export const publicRole=u=>u.role==='member'&&u.project_leader?'projectLeader':u.role;
+export const publicUser=u=>u&&({id:u.id,companyId:u.company_id,login:u.email,username:u.email.includes('@')?'':u.email,email:u.email.includes('@')?u.email:'',name:u.name,role:publicRole(u),...(publicRole(u)==='projectLeader'?{costCenter:u.cost_center,leaderNumber:u.leader_number}:{}),permissions:JSON.parse(u.permissions),enabled:Boolean(u.enabled),mustChangePassword:Boolean(u.must_change),createdAt:u.created_at});
 export function audit(db,actor,company,action,target=''){db.prepare('INSERT INTO audit(at,actor,company_id,action,target) VALUES (?,?,?,?,?)').run(new Date().toISOString(),actor,company,action,target);}
 
 // A separate tenant lets a developer use every tool immediately without choosing a customer.

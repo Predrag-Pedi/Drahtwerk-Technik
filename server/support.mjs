@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {audit,object} from './db.mjs';
+import {audit,object,publicRole} from './db.mjs';
 import {fail,text} from './security.mjs';
 import {licenseActive,permissionKeys,swissDay} from '../platform/model.mjs';
 
@@ -41,8 +41,9 @@ export function supportService({db,clock}){
   if(!r||r.status!=='approved'||r.session_hash!==login.hash||r.developer_id!==actor.id)return null;
   return {request:r,company:object(db,'companies',r.company_id),permissions:JSON.parse(r.permissions)};
  }
+ const recipient=u=>({id:u.id,name:u.name,role:publicRole(u)});
  function describe(r,viewer){
-  const recipients=db.prepare('SELECT u.id,u.name,u.role FROM support_recipients a JOIN users u ON u.id=a.user_id WHERE a.request_id=?').all(r.id);
+  const recipients=db.prepare('SELECT u.id,u.name,u.role,u.project_leader FROM support_recipients a JOIN users u ON u.id=a.user_id WHERE a.request_id=?').all(r.id).map(recipient);
   const permissions=r.permissions?JSON.parse(r.permissions):fullScope(r.mode);
   return {id:r.id,companyId:r.company_id,companyName:object(db,'companies',r.company_id)?.name||'Betrieb',developerName:user(r.developer_id)?.name||'Entwickler',reason:r.reason,mode:r.mode,durationMinutes:r.duration_minutes,status:r.status,createdAt:r.created_at,requestExpiresAt:r.request_expires,approvedAt:r.approved_at,expiresAt:r.expires_at,approvedByName:r.approved_by?user(r.approved_by)?.name:null,permissions,recipients,canRevoke:r.status==='approved'&&(viewer.id===r.approved_by||viewer.role==='admin'),endReason:r.end_reason};
  }
@@ -72,7 +73,7 @@ export function supportService({db,clock}){
   }
   if(path==='/api/support/recipients'&&method==='GET'){
    if(s.user.role!=='developer'||!s.managementCompany)fail(403,'Zuerst einen Betrieb öffnen.');
-   json(res,online(s.managementCompany).map(u=>({id:u.id,name:u.name,role:u.role})));return true;
+   json(res,online(s.managementCompany).map(recipient));return true;
   }
   if(path==='/api/support/requests'&&method==='POST'){
    const b=await body(req,8192),current=freshSession(req,s),company=current.managementCompany;

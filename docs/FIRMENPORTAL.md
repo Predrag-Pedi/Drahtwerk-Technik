@@ -23,6 +23,7 @@ GitHub Pages kann weiterhin die bisherige lokale Einzelplatzversion anzeigen. Ei
 | --- | --- |
 | Entwickler | Betriebe, Benutzer, Pakete, Laufzeiten und Änderungen verwalten; eigener Arbeitsbereich mit allen Werkzeugen; Firmenwerkzeuge nur nach ausdrücklicher Supportfreigabe öffnen |
 | Firmenadministrator | Logo/Adresse und Werkzeugrechte der eigenen Mitarbeitenden verwalten; Administratorrollen bestimmt der Entwickler |
+| Projektleiter | Individuell freigegebene Werkzeuge verwenden und optional für die Nummernvergabe ausgewählt werden |
 | Mitarbeiter | Werkzeuge gemäss Paket und persönlicher Freigabe verwenden |
 
 Das Kontomenü unten links zeigt Name und Betrieb beziehungsweise «Entwickler». Firmenadministratoren öffnen dort Firmeneinstellungen und Mitarbeitende. Benutzer melden sich wahlweise mit einem vom Betreiber vergebenen Benutzernamen (3–64 Zeichen, Buchstaben/Ziffern/Punkt/Unterstrich/Bindestrich) oder einer E-Mail-Adresse an. Anmeldenamen werden ohne Beachtung der Gross-/Kleinschreibung eindeutig geprüft. Eine E-Mail ist bei Benutzername-Anmeldung nicht erforderlich. Aus einer E-Mail-Adresse allein werden niemals Entwicklerrechte abgeleitet. Aus Kompatibilitätsgründen speichert die bisherige SQLite-Spalte `users.email` den normalisierten Anmeldenamen; die API gibt `login`, `username` und gegebenenfalls `email` getrennt aus.
@@ -36,6 +37,26 @@ CAD-Projekte, Offerten, eigene Artikel, Regierapporte und Wärmeprojekte/Vorlage
 Bestehende Browserprojekte werden nicht automatisch einem neuen Betrieb zugeordnet. Vorhandene Export-/Importfunktionen können zur bewussten Übernahme verwendet werden. Im Serverbetrieb gibt es keinen automatischen Rückfall auf den alten lokalen Projektspeicher. Browsercache und Offline-Serviceworker werden für diese Betriebsart deaktiviert.
 
 Firmendaten gelten für alle Benutzer des Betriebs. Neue Betriebe starten ohne Logo und Absender. Schema-/Dispositionsrahmen und Offerten übernehmen die hinterlegten Daten; leere Felder bleiben leer. Importierte freie Texte und eigene Excel-/PDF-Vorlagen werden nicht pauschal umgeschrieben. Für kundenspezifische Wärmeberechnungsformulare die passende eigene Excel-Vorlage hinterlegen. Interne Importkennungen und ursprüngliche Quelldaten bleiben aus Kompatibilitätsgründen bestehen; sie sind kein sichtbarer Herstelleraufdruck.
+
+## Projektleiter und Nummernkreise
+
+1. Unter **Mitarbeitende → Mitarbeiter bearbeiten → Rechte bearbeiten** die Rolle **Projektleiter** auswählen. Pro Person lassen sich eine Kostenstelle und eine Projektleiternummer mit jeweils bis zu zwölf Ziffern hinterlegen. Die Felder sind freiwillig. Führende Nullen bleiben erhalten. Die Rechte je Werkzeug vergibt der Firmenadministrator separat.
+2. Unter **Dokumente & Nummernkreise → Auftrag** die Variante **Kostenstelle + Projektleiter** wählen. Für das Beispiel das Präfix `A.`, den Punkt als Trennzeichen, drei Laufziffern, Startwert `0` und **Ohne Jahr** wählen. Projektleiter für die Vorschau wechseln und dann **Vorlagen speichern**. Die Vorschau zeigt bis zu drei zuletzt vergebene und drei freie Nummern, ohne eine Nummer zu reservieren.
+3. Beim Umwandeln einer genehmigten Offerte den Projektleiter bestätigen oder wechseln. Wer selbst als aktiver Projektleiter mit den erforderlichen Nummern angemeldet ist, ist vorausgewählt. Der Abbruch des Auswahldialogs verbraucht keine Nummer. Nach der Vergabe bleibt eine Nummer auch dann reserviert, wenn ein Entwurf verworfen wird.
+
+| Kostenstelle | Projektleiternummer | Erster Auftrag | Zweiter Auftrag |
+| --- | --- | --- | --- |
+| 1324 | 811 | `A.1324.811000` | `A.1324.811001` |
+| 1324 | 812 | `A.1324.812000` | `A.1324.812001` |
+| 1325 | 811 | `A.1325.811000` | `A.1325.811001` |
+
+Jeder Betrieb konfiguriert Offerten, Aufträge, Regierapporte und Kundennummern separat. Die bisherigen Einstellungen gelten weiter. Bei Rapporten und Kunden ist die laufende Nummerierung zunächst aus. Die Zuordnung eines Rapports zu einem Auftrag bleibt freiwillig.
+
+- **Firmenweit** führt einen gemeinsamen Zähler pro Dokumenttyp. **Projektleiternummer** setzt eine firmenweit eindeutige Nummer voraus. **Kostenstelle + Projektleiter** erlaubt dieselbe Nummer in verschiedenen Kostenstellen. Der Zähler gehört zur jeweiligen Zahlenkombination und bleibt bei einem Personalwechsel erhalten.
+- Der Startwert gilt für neue Nummernkreise. Bei drei Laufziffern endet ein Projektleiter-Nummernkreis nach `999`. Für weitere Nummern die Stellenzahl erhöhen. Bei eingeblendeter Jahreszahl ist der jährliche Neustart zum 1. Januar nach Schweizer Zeit wählbar.
+- **Laufnummer der Offerte übernehmen** ersetzt den eigenen Auftragszähler durch die Laufnummer der jeweiligen Offerte. Das Auftragsformat und der gewählte Projektleiter gelten weiterhin. Bei einer Kollision oder einer unklaren alten Laufnummer bricht die Umwandlung ab. Bereits gespeicherte Dokumente behalten ihre Nummer.
+
+**Update auf Infomaniak** – Vor dem Update die SQLite-Datenbank sichern, den zusammengeführten Stand von GitHub holen und die Node.js-Anwendung neu starten. Beim Start ergänzt SchaltBase die Spalten für die neue Rolle und die Tabellen für Zähler und vergebene Nummern automatisch. Bestehende Benutzer behalten ihre Berechtigungen.
 
 ## Supportzugriff auf einen Betrieb
 

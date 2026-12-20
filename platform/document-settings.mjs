@@ -1,20 +1,132 @@
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {api} from './client.mjs';
-import {formatDocumentNumber} from './document-model.mjs';
+import {numberTitles,documentDefaults,eligible,formatDocumentNumber,scoped,validateNumberSetting} from './number-format.mjs';
+import {leaderText} from './project-leader-picker.mjs';
 import {swissDay} from './model.mjs';
+
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const check=(name,label,on)=>`<label class="check"><input type="checkbox" name="${name}" ${on?'checked':''}><span>${label}</span></label>`;
+const pick=(name,label,choices,value)=>`<label>${label}<select name="${name}">${choices.map(([k,t])=>`<option value="${esc(k)}" ${String(k)===String(value)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const modes=[['plain','Firmenweit'],['leader','Projektleiternummer'],['centerLeader','Kostenstelle + Projektleiter']];
+const titles={...numberTitles,customer:'Kundennummer'};
+const separators=[['.','Punkt (.)'],['-','Bindestrich (-)'],['/','Schrägstrich (/)'],['_','Unterstrich (_)'],[' ','Leerzeichen'],['','Kein Trennzeichen']];
+const examples={order:'A.',offer:'OF.',report:'RR.',customer:'KD.'};
+const defaults=documentDefaults();
+
 export async function mountDocumentSettings(root){
+ root.dataset.uiText='';
  root.textContent='Dokumentvorlagen werden geladen …';
  try{
-  let saved=await api('/company/document-settings');if(!root.isConnected)return;
+  let saved=await api('/company/document-settings');
+  if(!root.isConnected)return;
+  let kind=saved.editable[0],draft=structuredClone(saved.value),selected='',timer,sequence=0,dirty=false;
+  const inactive=()=>!root.isConnected;
   const render=()=>{
-   root.innerHTML=`<form id="documentSettingsForm"><div class="cards">${[['offer','Offerte'],['order','Auftrag / Auftragsbestätigung']].map(([kind,label])=>{const s=saved.value[kind];return `<section class="card"><h2>${label}</h2><label>Präfix<input name="${kind}_prefix" value="${esc(s.prefix)}" maxlength="20"></label><div class="grid"><label>Stellen der Laufnummer<input name="${kind}_digits" type="number" min="1" max="10" required value="${s.digits}"></label><label>Nächste Laufnummer<input name="${kind}_next" type="number" min="1" max="9999999999" required value="${s.next}"></label></div><label class="check"><input name="${kind}_includeYear" type="checkbox" ${s.includeYear?'checked':''}>Jahr vor der Laufnummer anzeigen</label><p class="muted">Vorschau: <strong data-number="${kind}"></strong></p><label>Einleitung<textarea name="${kind}_intro" rows="4" maxlength="10000">${esc(s.intro)}</textarea></label><label>Schlusstext / Bedingungen<textarea name="${kind}_closing" rows="4" maxlength="10000">${esc(s.closing)}</textarea></label></section>`;}).join('')}</div><p class="muted">Gilt für neue Dokumente dieser Firma. Bestehende Nummern und Texte bleiben erhalten. Vergebene Nummern werden übersprungen. Das Jahr ändert die Darstellung; die Laufnummer läuft weiter. Aufträge übernehmen vorhandene Bedingungen der genehmigten Offerte.</p><button class="primary">Vorlagen speichern</button> <button type="button" data-reload>Neu laden</button><p role="status" data-status></p></form>`;
+   const s=draft[kind],optional=['report','customer'].includes(kind);
+   const leaders=saved.leaders.filter(l=>eligible(s,l));
+   if(!leaders.some(l=>l.id===selected))selected=leaders[0]?.id||'';
+   const active=s.enabled;
+   root.innerHTML=`<div role="group" class="number-tabs" aria-label="Dokumenttyp">${saved.editable.map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${titles[k]}</button>`).join('')}</div>
+   <form id="documentSettingsForm">
+   <div class="number-layout">
+    <section class="card number-config">
+     <h2>${kind==='order'?'Auftrag / Auftragsbestätigung':titles[kind]}</h2>
+     ${optional?check('enabled','Automatische Laufnummer verwenden',active):''}
+     ${!active?`<p class="muted">${kind==='report'?'Die bisherige Rapportnummer aus Datum und Zufallscode bleibt aktiv.':'Die Kundennummer kann weiterhin von Hand eingetragen werden.'}</p>`:`
+     <div class="grid">
+      ${pick('mode','Nummernkreis',modes,s.mode)}
+      <label>Stellen der Laufnummer<input name="digits" type="number" min="1" max="10" step="1" required value="${s.digits}"></label>
+      ${s.fromOffer?'':`<label>${scoped(s)?'Startwert je neuem Nummernkreis':'Nächste Laufnummer'}<input name="next" type="number" min="0" step="1" max="9999999999" required value="${s.next}"></label>`}
+      <label>Präfix<input type="text" name="prefix" maxlength="20" placeholder="A." value="${esc(s.prefix)}"></label>
+      ${pick('year','Jahreszahl',[[0,'Ohne Jahr'],[2,'Zweistellig'],[4,'Vierstellig']],s.includeYear?s.yearDigits:0)}
+      ${s.includeYear||s.mode==='centerLeader'?pick('separator','Trennzeichen nach Jahr oder Kostenstelle',separators,s.separator):''}
+     </div>
+     ${s.includeYear&&!s.fromOffer?check('annual','Zum Jahreswechsel neu starten',s.annual):''}
+     ${kind==='order'?check('fromOffer','Laufnummer der Offerte übernehmen',s.fromOffer):''}
+     <p class="number-help">${s.fromOffer?'Die Laufnummer stammt aus der genehmigten Offerte. Bei einer bereits vergebenen Auftragsnummer wird kein Auftrag erstellt.':s.mode!=='plain'?'Jeder Nummernkreis zählt separat. Bei voller Stellenzahl wird die Vergabe gestoppt. Bestehende Zähler laufen weiter.':s.annual?'Am 1. Januar beginnt ein neuer Zähler mit dem gewählten Startwert.':'Die Laufnummer zählt über den Jahreswechsel hinaus weiter.'}</p>
+     ${optional?'':`<details class="number-texts"><summary>Einleitung und Schlusstext</summary>
+      <label>Einleitung<textarea translate="no" name="intro" maxlength="10000" rows="4">${esc(s.intro)}</textarea></label>
+      <label>Schlusstext / Bedingungen<textarea translate="no" name="closing" maxlength="10000" rows="4">${esc(s.closing)}</textarea></label>
+      ${kind==='order'?'<p class="muted">Aufträge übernehmen vorhandene Bedingungen der genehmigten Offerte.</p>':''}
+     </details>`}`}
+    </section>
+    <section class="card number-preview" aria-live="polite">
+     <h2>Vorschau</h2>
+     ${active&&s.mode!=='plain'?leaders.length?pick('previewLeader','Projektleiter für die Vorschau',leaders.map(l=>[l.id,leaderText(l)]),selected):'<p class="number-warning">Bitte zuerst unter Mitarbeitende einen aktiven Projektleiter mit den erforderlichen Nummern einrichten.</p>':''}
+     <div class="number-sample" translate="no" data-number="${kind}"></div>
+     <p class="number-help" data-format></p>
+     <div data-history></div>
+     <p class="number-help" data-check></p>
+    </section>
+   </div>
+   <div class="number-actions"><button class="primary" type="submit">Vorlagen speichern</button>
+    <button type="button" data-reload>Neu laden</button><span role="status" data-status>${dirty?'Ungespeicherte Änderungen':''}</span></div>
+   <p class="number-help">Bestehende Nummern und Texte bleiben erhalten. Die Vorschau reserviert keine Nummer.</p></form>`;
    const form=root.querySelector('form'),status=root.querySelector('[data-status]');
-   const value=()=>Object.fromEntries(['offer','order'].map(kind=>[kind,Object.fromEntries(['prefix','digits','next','includeYear','intro','closing'].map(key=>{const input=form.elements[kind+'_'+key];return [key,key==='includeYear'?input.checked:['digits','next'].includes(key)?Number(input.value):input.value];}))]));
-   const preview=()=>{const v=value();for(const kind of ['offer','order'])root.querySelector(`[data-number="${kind}"]`).textContent=formatDocumentNumber(v[kind],swissDay().slice(0,4));};
-   form.oninput=preview;preview();
-   form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('.primary');button.disabled=true;try{saved=await api('/company/document-settings',{method:'PUT',body:{value:value(),revision:saved.revision}});render();root.querySelector('[data-status]').textContent='Dokumentvorlagen gespeichert.';}catch(error){status.textContent=error.message;}finally{button.disabled=false;}};
-   root.querySelector('[data-reload]').onclick=async()=>{if(!confirm('Ungespeicherte Änderungen verwerfen und Vorlagen neu laden?'))return;await mountDocumentSettings(root);};
-  };render();
+   const el=name=>form.elements.namedItem(name);
+   if(el('previewLeader'))el('previewLeader').translate=false;
+   const preview=()=>{
+    const seq=++sequence;
+    clearTimeout(timer);
+    const sample=root.querySelector('[data-number]'),hint=root.querySelector('[data-format]'),history=root.querySelector('[data-history]'),check=root.querySelector('[data-check]');
+    sample.textContent='';history.replaceChildren();check.textContent='';hint.textContent='';
+    if(!s.enabled){hint.textContent='Automatische Laufnummer ausgeschaltet.';return;}
+    const leader=leaders.find(l=>l.id===selected);
+    if(s.mode!=='plain'&&!leader)return;
+    try{
+     validateNumberSetting(kind,s);
+     sample.textContent=formatDocumentNumber(s,swissDay().slice(0,4),leader,s.fromOffer?1:s.next);
+    }catch(e){check.textContent=e.message;return;}
+    hint.textContent=s.fromOffer?'Beispiel mit Laufnummer 1':s.mode==='centerLeader'?'Kostenstelle · Projektleiternummer + Laufnummer':s.mode==='leader'?'Projektleiternummer + Laufnummer':'Nächste freie Nummer';
+    timer=setTimeout(async()=>{
+     if(inactive()||seq!==sequence)return;
+     try{
+      const data=await api('/company/numbering/'+kind+'/preview',{method:'POST',body:{setting:s,leaderId:selected}});
+      if(inactive()||seq!==sequence)return;
+      if(!s.fromOffer)sample.textContent=data.next[0]||'–';
+      const group=(label,values)=>`<div class="number-history"><strong>${label}</strong>${values.length?values.map(n=>`<span translate="no">${esc(n)}</span>`).join(''):'<span>Keine Nummer vergeben</span>'}</div>`;
+      history.innerHTML=group('Zuletzt vergeben',data.last)+(!s.fromOffer&&data.next.length?group('Nächste freie Nummern',data.next):'');
+      if(!s.fromOffer&&!data.next.length)check.textContent='Nummernkreis ausgeschöpft. Bitte in den Dokumentvorlagen mehr Stellen wählen.';
+     }catch(error){if(seq===sequence){sample.textContent='–';check.textContent=error.message;}}
+    },180);
+   };
+   preview();
+   root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render();});
+   form.oninput=event=>{
+    const input=event.target,key=input.name;
+    if(!key)return;
+    if(key==='previewLeader'){selected=input.value;preview();return;}
+    dirty=true;status.textContent='Ungespeicherte Änderungen';
+    if(key==='mode'){
+     if(s.mode==='plain'&&input.value!=='plain'){
+      if(s.prefix===defaults[kind].prefix)s.prefix=examples[kind];
+      s.separator='.';s.digits=3;s.next=0;
+     }else if(input.value==='plain'&&s.mode!=='plain'){
+      const old=saved.value[kind];
+      Object.assign(s,{next:old.next,digits:old.digits,prefix:old.prefix,separator:old.separator});
+     }
+    }
+    if(key==='year'){
+     s.includeYear=Boolean(Number(input.value));s.yearDigits=Number(input.value)||4;
+     if(!s.includeYear)s.annual=false;
+    }else s[key]=input.type==='number'?(input.value===''?NaN:Number(input.value)):input.type==='checkbox'?input.checked:input.value;
+    if(key==='fromOffer'&&s.fromOffer)s.annual=false;
+    if(['enabled','mode','year','annual','fromOffer'].includes(key)){
+     render();root.querySelector(`[name="${key}"]`)?.focus({preventScroll:true});
+    }else if(!['intro','closing'].includes(key))preview();
+   };
+   form.onsubmit=async event=>{
+    event.preventDefault();root.inert=true;
+    try{
+     const result=await api('/company/document-settings',{method:'PUT',body:{value:draft,revision:saved.revision}});
+     if(inactive())return;
+     saved={...saved,...result};draft=structuredClone(saved.value);dirty=false;render();
+     root.querySelector('[data-status]').textContent='Dokumentvorlagen gespeichert.';
+    }catch(error){status.textContent=error.message;}
+    finally{root.inert=false;}
+   };
+   root.querySelector('[data-reload]').onclick=()=>{if(!dirty||confirm('Ungespeicherte Änderungen verwerfen und Vorlagen neu laden?')){++sequence;mountDocumentSettings(root);}};
+  };
+  render();
  }catch(error){root.textContent=error.message;}
 }

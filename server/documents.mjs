@@ -6,12 +6,15 @@ import {fail,text} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 import {swissDay} from '../platform/model.mjs';
 import {validateOffer,totals} from '../offerten/core.mjs';
-import {documentDefaults,validateDocumentSettings,formatDocumentNumber,validateOrderUpdate} from '../platform/document-model.mjs';
+import {validateOrderUpdate} from '../platform/document-model.mjs';
+import {numberAreas,settingsWithDefaults,validateDocumentSettings} from '../platform/number-format.mjs';
+import {numberingService} from './numbering.mjs';
+import {checkLeaderNumbers,leadersFor} from './project-leaders.mjs';
 
 export function documentsHandler({db,body,json,freshSession,requireArea,clock,inventory}){
  const record=(company,area,id)=>db.prepare('SELECT data,revision,updated_at FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
  const read=(company,area,id,fallback)=>{const r=record(company,area,id);return r?JSON.parse(r.data):fallback;};
- const settings=c=>({value:read(c,'documentSettings','settings',documentDefaults()),revision:record(c,'documentSettings','settings')?.revision||0});
+ const settings=c=>({value:settingsWithDefaults(read(c,'documentSettings','settings',null)),revision:record(c,'documentSettings','settings')?.revision||0});
  function write(s,area,id,value){
   const old=record(s.company.id,area,id),data=JSON.stringify(value);
   if(companyStorageBytes(db,s.company.id)-(old?Buffer.byteLength(old.data):0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');
@@ -20,31 +23,47 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   return {value,revision};
  }
  function atomic(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
- function number(s,kind,id){
-  const existing=db.prepare('SELECT number FROM document_numbers WHERE company_id=? AND kind=? AND document_id=?').get(s.company.id,kind,id);if(existing)return existing.number;
-  const config=settings(s.company.id).value,setting=config[kind],year=swissDay(new Date(clock())).slice(0,4);
-  const used=new Set((kind==='offer'?read(s.company.id,'offers','offers',[]):db.prepare("SELECT data FROM records WHERE company_id=? AND area='orders'").all(s.company.id).map(r=>JSON.parse(r.data))).map(d=>String(d.number||'').toLocaleLowerCase()));
-  let result;
-  for(let attempt=0;attempt<100000;attempt++){
-   if(setting.next>9999999999)fail(409,'Nummernkreis ausgeschöpft. Bitte die Dokumentvorlagen prüfen.');
-   result=formatDocumentNumber(setting,year);setting.next++;
-   if(!used.has(result.toLocaleLowerCase())&&!db.prepare('SELECT 1 FROM document_numbers WHERE company_id=? AND kind=? AND number=? COLLATE NOCASE').get(s.company.id,kind,result))break;
-   result=null;
-  }
-  if(!result)fail(409,'Bitte eine freie nächste Nummer in den Dokumentvorlagen festlegen.');
-  db.prepare('INSERT INTO document_numbers(company_id,kind,number,document_id) VALUES (?,?,?,?)').run(s.company.id,kind,result,id);
-  write(s,'documentSettings','settings',config);return result;
- }
  const orders=c=>db.prepare("SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC").all(c).map(r=>({id:r.id,value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at}));
- const manager=s=>{if(!['admin','developer'].includes(s.user.role))fail(403,'Nur Firmenadministratoren können Dokumentvorlagen ändern.');requireArea(s,'orders',true);};
+ const allowed=(s,kind)=>s.permissions[numberAreas[kind]]==='write'||(kind==='offer'&&s.permissions.orders==='write');
+ const manager=(s,kind)=>{
+  const key=kind||Object.keys(numberAreas).find(k=>allowed(s,k));
+  if(!['admin','developer'].includes(s.user.role)||!key||!allowed(s,key))fail(403,'Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.');
+  requireArea(s,key==='offer'&&s.permissions.orders==='write'?'orders':numberAreas[key],true);
+ };
+ const numbering=numberingService({db,clock,settings,write,atomic,body,json,requireArea,freshSession,manager});
  return async function handle({req,res,path,method,s}){
+  if(path.startsWith('/api/company/numbering/'))return numbering.handle({req,res,path,method,s});
   if(path==='/api/company/document-settings'){
-   if(method==='GET'){if(!['read','write'].includes(s.permissions.offers))requireArea(s,'orders');else requireArea(s,'offers');json(res,settings(s.company.id));return;}
-   if(method==='PUT'){manager(s);const b=await body(req,65536),current=freshSession(req,s);manager(current);const value=validateDocumentSettings(b.value);json(res,atomic(()=>{if(b.revision!==settings(current.company.id).revision)fail(409,'Vorlagen oder Nummernkreis wurden inzwischen geändert. Bitte neu laden.');const result=write(current,'documentSettings','settings',value);audit(db,current.user.id,current.company.id,'document.settings');return result;}));return;}
+   if(method==='GET'){
+    const info=settings(s.company.id);
+    if(['admin','developer'].includes(s.user.role)){
+     manager(s);
+     info.editable=Object.keys(numberAreas).filter(k=>allowed(s,k));
+     info.leaders=leadersFor(db,s.company.id);
+    }else if(!['read','write'].includes(s.permissions.offers))requireArea(s,'orders');else requireArea(s,'offers');
+    json(res,info);return;
+   }
+   if(method==='PUT'){
+    manager(s);const b=await body(req,196608),current=freshSession(req,s);manager(current);
+    json(res,atomic(()=>{
+     const prior=settings(current.company.id);
+     if(b.revision!==prior.revision)fail(409,'Vorlagen oder Nummernkreis wurden inzwischen geändert. Bitte neu laden.');
+     const value=validateDocumentSettings(b.value,prior.value);
+     for(const kind of Object.keys(numberAreas)){
+      if(isDeepStrictEqual(value[kind],prior.value[kind]))continue;
+      manager(current,kind);
+      checkLeaderNumbers(db,current.company.id,value[kind]);
+      if(value[kind].enabled&&value[kind].mode!=='plain'&&!leadersFor(db,current.company.id).some(l=>value[kind].mode==='leader'||l.costCenter)){
+       fail(400,'Bitte zuerst unter Mitarbeitende einen aktiven Projektleiter mit den erforderlichen Nummern einrichten.');
+      }
+     }
+     const result=write(current,'documentSettings','settings',value);audit(db,current.user.id,current.company.id,'document.settings');return result;
+    }));return;
+   }
   }
   if(path==='/api/company/offer-number'&&method==='POST'){
    requireArea(s,'offers',true);const b=await body(req,8192),current=freshSession(req,s);requireArea(current,'offers',true);const id=text(b.id,100);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail(400,'Ungültige Offerten-ID.');
-   json(res,atomic(()=>({number:number(current,'offer',id),template:settings(current.company.id).value.offer})));return;
+   json(res,atomic(()=>({number:numbering.allocate(current,'offer',id,b.leaderId),template:settings(current.company.id).value.offer})));return;
   }
   if(path==='/api/company/orders/choices'&&method==='GET'){
    requireArea(s,'orders');requireArea(s,'reports');
@@ -90,7 +109,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     let snapshot;try{snapshot=validateOffer(source);totals(snapshot);}catch(e){fail(400,e.message);}
     if(!snapshot.customer.trim()||!snapshot.number.trim()||!snapshot.plants.some(p=>p.parts.some(t=>t.items.some(i=>i.qty>0))))fail(400,'Kunde, Offertennummer und mindestens eine Position mit Menge ausfüllen.');
     const id=randomUUID(),config=settings(current.company.id).value.order;
-    const value={...snapshot,id,documentType:'order',status:'open',number:number(current,'order',id),date:swissDay(new Date(clock())),validUntil:'',sourceOfferId:sourceId,sourceOfferNumber:source.number,sourceOfferDate:source.date,sourceOfferSnapshot:structuredClone(source),companyProfile:structuredClone(current.company.profile||{}),intro:config.intro,closing:source.closing||config.closing,deliveryDate:'',reference:'',internalNotes:'',createdAt:new Date(clock()).toISOString()};
+    const value={...snapshot,id,documentType:'order',status:'open',number:numbering.allocate(current,'order',id,b.leaderId,source),date:swissDay(new Date(clock())),validUntil:'',sourceOfferId:sourceId,sourceOfferNumber:source.number,sourceOfferDate:source.date,sourceOfferSnapshot:structuredClone(source),companyProfile:structuredClone(current.company.profile||{}),intro:config.intro,closing:source.closing||config.closing,deliveryDate:'',reference:'',internalNotes:'',createdAt:new Date(clock()).toISOString()};
     value.inventory=inventory.bookOrder(current,value);
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
