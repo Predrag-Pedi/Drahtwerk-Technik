@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cloneTemplate, templateId, railProfiles, railProfileForDepth} from '../platform/workshop-model.mjs';
+import {cloneTemplate, templateId, railProfiles, railProfileForDepth, railQuantity, railRowVisible} from '../platform/workshop-model.mjs';
 import {licenseModule} from '../platform/model.mjs';
 import {requestJSON} from '../platform/request.mjs';
 import {api, refreshAccount} from '../platform/client.mjs';
@@ -107,4 +107,15 @@ test('workshop API requests use the current server session and preserve permissi
   assert.equal(options.headers['X-CSRF-Token'], 'csrf-second');
   status = 403;
   await assert.rejects(api('/company/workshop/rails', {method:'PUT',body:{},timeoutMs:1000}), {status:403,message:'Kein Schreibrecht.'});
+});
+
+test('rail filters combine search and usage without concealing errors', () => {
+  assert.equal(railRowVisible('Schiene Oben', 2, true, ' oBEN ', true), true);
+  assert.equal(railRowVisible('Schiene Unten', 3, true, 'oben', true), false);
+  assert.equal(railRowVisible('Schiene Oben', 0, true, 'oben', true), false);
+  assert.equal(railRowVisible('Schiene Oben', 0, false, 'oben', false), true);
+  assert.equal(railRowVisible('Schiene Oben', 2, false, 'unten', true), true);
+  for (const q of ['1.5', '1,5', '-1']) {
+    assert.equal(railRowVisible('Schiene Oben', railQuantity(q), true, 'unten', true), true);
+  }
 });

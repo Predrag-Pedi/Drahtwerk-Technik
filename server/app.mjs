@@ -1,3 +1,4 @@
+import {workspaceHandler} from './workspace.mjs';
 import {checkAssignedNumbers} from './numbering.mjs';
 import {projectService} from './projects.mjs';
 import {projectRole} from './project-leaders.mjs';
@@ -54,6 +55,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!permission||permission==='none'||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
+ const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
  const projects=projectService({db,body,json,freshSession,requireArea,requireRole,clock});
  const {handle:handleDocuments,saveRecord}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
@@ -87,7 +89,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -121,6 +123,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     }
     if(path==='/api/company'&&method==='GET'){if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,s.company);}
     if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
+    if(path==='/api/company/workspace'||path.startsWith('/api/company/workspace/'))return await workspace({req,res,s,method,path,url});
     if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team'||path==='/api/company/users/history')return await projects({req,res,s,path,method});
     if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,db.prepare('SELECT * FROM users WHERE company_id=? AND deleted_at IS NULL ORDER BY email').all(s.company.id).map(publicUser));}
     const statusRoute=path.match(/^\/api\/company\/users\/([^/]+)\/status$/);

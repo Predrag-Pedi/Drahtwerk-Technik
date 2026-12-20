@@ -2,7 +2,7 @@ import {projectView} from './project-view.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {materialStatus,materialLabel} from './material-model.mjs';
 import {inventoryLines} from './inventory-view.mjs';
-import {api,can,companyProfile,serverMode} from './client.mjs';
+import {rememberDocument,api,can,companyProfile,serverMode} from './client.mjs';
 import {orderStatuses,summaryCSV,positionsCSV} from './document-model.mjs';
 import {offerHTML} from '../offerten/offer-document.mjs';
 import {exportOfferPdf} from '../offerten/offer-pdf.mjs';
@@ -60,6 +60,7 @@ async function showLinks(d){
  }
 }
 function openDocument(d,button){
+ rememberDocument('orders',d.id);
  selected=d;dirty=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
  projects.edit(d.id);
  showLinks(d);

@@ -18,6 +18,10 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS project_owners(
   company_id TEXT NOT NULL REFERENCES companies(id), kind TEXT NOT NULL, document_id TEXT NOT NULL,
   leader_id TEXT REFERENCES users(id), revision INTEGER NOT NULL, PRIMARY KEY(company_id,kind,document_id));
+ CREATE TABLE IF NOT EXISTS workspaces(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  favourites TEXT, recent TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(company_id,user_id));
  CREATE TABLE IF NOT EXISTS project_views(
   company_id TEXT NOT NULL REFERENCES companies(id), user_id TEXT NOT NULL REFERENCES users(id), area TEXT NOT NULL,
   scope TEXT NOT NULL, cost_center TEXT NOT NULL, PRIMARY KEY(company_id,user_id,area));

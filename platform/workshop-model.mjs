@@ -76,6 +76,12 @@ export function railQuantity(raw) {
   const count = Number(raw);
   return Number.isSafeInteger(count) ? count : null;
 }
+// Invalid quantities and missing dimensions must remain correctable under any filter.
+export function railRowVisible(label, count, validDimensions, term, usedOnly) {
+  if (count === null || (count > 0 && !validDimensions)) return true;
+  return (!usedOnly || count > 0) && label.toLowerCase().includes(term.trim().toLowerCase());
+}
+
 export const railLength = (row, dimensions) => Math.max(0, (Number(dimensions[row.dimension]) || 0) - row.deduction);
 export const csvCell = value => '"' + String(value).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""') + '"';
 
