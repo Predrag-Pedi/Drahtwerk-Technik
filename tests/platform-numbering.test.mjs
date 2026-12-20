@@ -41,7 +41,12 @@ async function setup(t){
   assert.equal((await role('book','812')).status,200);
   assert.equal((await role('reader','811','1325')).status,200);
  };
- return {request,role,configure,leaders,allocate,order,add,db,newYear:()=>{now+=240000;}};
+ const loginAgain=id=>{
+  const sid=token();
+  db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(sid),id,'a','csrf',now+3600000,now);
+  auth[id].Cookie='test-session='+sid;
+ };
+ return {request,role,configure,leaders,allocate,order,add,db,loginAgain,newYear:()=>{now+=240000;}};
 }
 const byLeader={mode:'centerLeader',next:0,digits:3,prefix:'A.',separator:'.'};
 const quoteSetup={...byLeader,prefix:'OF.'};
@@ -274,4 +279,101 @@ test('Long digit sequences survive allocation, order links, report signing and P
  }});
  assert.ok(pages.length);
  for(const page of pages)assert.equal(page.header.join('').replace(/^Auftrag\s*/,''),expected);
+});
+
+test('Project views are personal, independent for offers/orders and fall back to all without numbers',async t=>{
+ const {request,role,db,loginAgain}=await setup(t);
+ const offers='/api/company/project-view/offers',orders='/api/company/project-view/orders';
+ const view=(path,actor='writer')=>request(path,'GET',undefined,actor);
+ assert.equal((await view(offers)).data.scope,'all');
+ assert.equal((await view(offers,'reporter')).status,403);
+ await role('writer','ZH-001','AG 01','admin',{offers:'write',orders:'write'});
+ await role('member','011','ZH-02','admin',{offers:'read'});
+ loginAgain('writer');loginAgain('member');
+ assert.equal((await view(offers)).data.scope,'mine');
+ assert.equal((await request(offers,'PUT',{scope:'all',center:''})).status,200);
+ assert.equal((await view(offers)).data.scope,'all');
+ assert.equal((await view(orders)).data.scope,'mine');
+ assert.equal((await view(offers,'member')).data.scope,'mine');
+ assert.equal((await request(orders,'PUT',{scope:'all',center:'AG 01'})).status,200);
+ assert.equal((await view(orders)).data.center,'AG 01');
+ assert.equal((await request(orders,'PUT',{scope:'leader:other',center:''})).status,400);
+ assert.deepEqual((await view(orders,'otherReporter')).data.leaders,[]);
+ assert.equal((await request(offers,'PATCH',{id:'quote',previous:null,revision:0,leaderId:'writer'},'member')).status,403);
+ db.exec("UPDATE users SET leader_number='' WHERE company_id='a'");
+ const data=(await view(orders)).data;
+ assert.equal(data.scope,'all');assert.equal(data.center,'');assert.deepEqual(data.leaders,[]);
+});
+
+test('Reassigning ownership keeps the original number, sequence and snapshot, detects stale updates',async t=>{
+ const {request,leaders,configure,allocate,order,add,db}=await setup(t);
+ await leaders();await configure({offer:quoteSetup,order:byLeader});
+ const first=add({...fixture('offer1'),number:(await allocate('offer1')).data.number});
+ const path='/api/company/project-view/';
+ const original=await order(first);
+ assert.equal(original.data.value.number,'A.1324.811000');
+ for(const [kind,id] of [['offers','offer1'],['orders',original.data.id]]){
+  const url=path+kind;
+  const change={id,previous:'member',leaderId:'book',revision:0};
+  assert.equal((await request(url,'PATCH',{...change,leaderId:'otherReporter'})).status,400);
+  assert.equal((await request(url,'PATCH',change)).status,200);
+  assert.equal((await request(url,'PATCH',change)).status,409);
+  assert.equal((await request(url)).data.owners.find(o=>o.id===id).leaderId,'book');
+ }
+ const doc=(await request('/api/company/orders')).data[0].value;
+ assert.deepEqual(doc,original.data.value);
+ assert.equal(db.prepare("SELECT leader_id FROM number_details WHERE kind='order'").get().leader_id,'member');
+ assert.equal((await allocate('next')).data.number,'OF.1324.811001');
+ assert.equal((await request('/api/company/users/history')).status,403);
+ // Admin has order rights, no offer rights in this fixture.
+ assert.deepEqual((await request('/api/company/users/history','GET',undefined,'admin')).data.filter(a=>a.action.endsWith('.leader')).map(a=>a.action),['orders.leader']);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action LIKE '%.leader'").get().n,2);
+ assert.deepEqual((await request('/api/company/users/history','GET',undefined,'other')).data,[]);
+});
+
+test('Deputies apply on inclusive Swiss dates without granting tool access or changing the numbering mode',async t=>{
+ const {request,role,newYear,allocate,loginAgain}=await setup(t);
+ const url='/api/company/users/project-team',path='/api/company/project-view/offers';
+ await role('member','811');await role('writer','812','1324','admin',{offers:'write'});
+ loginAgain('writer');loginAgain('member');
+ const delegation={leaderId:'member',deputyId:'writer',start:'2026-12-31',end:'2026-12-31'};
+ assert.equal((await request(url,'PUT',delegation)).status,403);
+ assert.equal((await request(url,'PUT',{...delegation,deputyId:'otherReporter'},'admin')).status,400);
+ assert.equal((await request(url,'PUT',{...delegation,start:'2026-02-30'},'admin')).status,400);
+ assert.equal((await request(url,'PUT',delegation,'admin')).status,200);
+ assert.deepEqual((await request(path)).data.cover,['member']);
+ assert.equal((await request(path,'GET',undefined,'member')).status,403);
+ assert.equal((await allocate('xy')).data.number,'AN-00002');
+ assert.equal((await request(path)).data.owners[0].leaderId,'member');
+ newYear();
+ assert.deepEqual((await request(path)).data.cover,[]);
+});
+
+test('Deferred numbering commits only with a valid first save, including rollback on validation failure',async t=>{
+ const {request,role,configure,db}=await setup(t);
+ await role('member','811');
+ await configure({report:{...byLeader,prefix:'R.',enabled:true},customer:{...byLeader,prefix:'K.',enabled:true}});
+ const create=(path,value)=>request('/api/records/'+path,'PUT',{value,revision:0,allocation:{leaderId:'member'}});
+ assert.equal((await create('customers/bad',{name:'',number:''})).status,400);
+ assert.equal((await create('reports/bad',{...draft(),number:'',km:-1})).status,400);
+ assert.equal(db.prepare('SELECT count(*) AS n FROM document_numbers').get().n,0);
+ assert.equal((await create('reports/a',{...draft(),number:''})).data.number,'R.1324.811000');
+ assert.equal((await create('customers/a',{name:'Firma',number:'',contacts:[]})).data.number,'K.1324.811000');
+ assert.equal((await create('customers/a',{name:'Firma',number:'',contacts:[]})).status,409);
+ assert.equal((await request('/api/records/reports/a')).data.value.numberAssigned,true);
+ assert.equal((await request('/api/records/customers/a')).data.value.numberAssigned,true);
+});
+
+test('Company admins see a low series and the effect of losing their only eligible leader',async t=>{
+ const {role,configure,request,allocate}=await setup(t);
+ await role('member','811');
+ await configure({offer:{...quoteSetup,next:949}});
+ const team=()=>request('/api/company/users/project-team','GET',undefined,'admin');
+ assert.deepEqual((await team()).data.warnings,[]);
+ assert.equal((await allocate('top')).data.number,'OF.1324.811949');
+ assert.match((await team()).data.warnings[0],/50 Nummern/);
+ assert.deepEqual((await team()).data.requirements,[{title:'Offerte',center:true}]);
+ await request('/api/company/users/member/status','PATCH',{enabled:false},'admin');
+ assert.match((await team()).data.warnings[0],/Kein aktiver Projektleiter/);
+ assert.equal((await request('/api/company/project-view/offers')).data.scope,'all');
 });

@@ -4,9 +4,9 @@ import {managementRequest,managedCompany} from './session-context.mjs';
 export const serverMode=globalThis.__companyMode===true;
 export let account=null;
 export const publicPage=()=>typeof location!=='undefined'&&(['/','/home.html','/login.html'].includes(location.pathname)||location.pathname.startsWith('/produkte/'));
-export async function api(path,{method='GET',body,timeoutMs=0,signal}={}){
+export async function api(path,{method='GET',body,timeoutMs=0,signal,keepalive=false}={}){
  const company=managementRequest(path)?managedCompany(account):account?.company;
- const {response,result}=await requestJSON('/api'+path,{method,credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(account?{'X-CSRF-Token':account.csrf,'X-Company-Id':company?.id||'','X-User-Id':account.user.id,'X-Support-Id':account.support?.id||''}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})},{timeoutMs,signal});
+ const {response,result}=await requestJSON('/api'+path,{method,keepalive,credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(account?{'X-CSRF-Token':account.csrf,'X-Company-Id':company?.id||'','X-User-Id':account.user.id,'X-Support-Id':account.support?.id||''}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})},{timeoutMs,signal});
  if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){document.dispatchEvent(new CustomEvent('account-expired'));location.replace('/login.html');}throw e;}return result;
 }
 function validAccount(value){
@@ -40,5 +40,5 @@ let pendingWrites=0;
 if(serverMode&&typeof window!=='undefined')window.addEventListener('beforeunload',event=>{if(pendingWrites||unsaved.size){event.preventDefault();event.returnValue='';}});
 export async function listRecords(area){const result=await api('/records/'+area);for(const r of result)revisions.set(key(area,r.id),r.revision);return result.map(r=>({id:r.id,value:unpack(r.value)}));}
 export async function readRecord(area,id,options){const r=await api('/records/'+area+'/'+encodeURIComponent(id),options);revisions.set(key(area,id),r.revision);return r.value===null?undefined:unpack(r.value);}
-export async function writeRecord(area,id,value){const k=key(area,id);pendingWrites++;unsaved.add(k);try{const r=await api('/records/'+area+'/'+encodeURIComponent(id),{method:'PUT',body:{value:await pack(value),revision:revisions.get(k)||0}});revisions.set(k,r.revision);unsaved.delete(k);}finally{pendingWrites--;}}
+export async function writeRecord(area,id,value,allocation){const k=key(area,id);pendingWrites++;unsaved.add(k);try{const r=await api('/records/'+area+'/'+encodeURIComponent(id),{method:'PUT',body:{value:await pack(value),allocation,revision:revisions.get(k)||0}});revisions.set(k,r.revision);unsaved.delete(k);return r;}finally{pendingWrites--;}}
 export async function deleteRecord(area,id){const k=key(area,id);pendingWrites++;try{await api('/records/'+area+'/'+encodeURIComponent(id),{method:'DELETE',body:{revision:revisions.get(k)||0}});revisions.delete(k);unsaved.delete(k);}finally{pendingWrites--;}}

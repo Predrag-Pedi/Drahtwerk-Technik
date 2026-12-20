@@ -15,6 +15,16 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS document_series(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,scope TEXT NOT NULL,next INTEGER NOT NULL,PRIMARY KEY(company_id,kind,scope));
  CREATE TABLE IF NOT EXISTS number_details(company_id TEXT NOT NULL,kind TEXT NOT NULL,document_id TEXT NOT NULL,scope TEXT NOT NULL,serial INTEGER NOT NULL,leader_id TEXT,PRIMARY KEY(company_id,kind,document_id),FOREIGN KEY(company_id,kind,document_id) REFERENCES document_numbers(company_id,kind,document_id));
  CREATE INDEX IF NOT EXISTS number_details_scope ON number_details(company_id,kind,scope);
+ CREATE TABLE IF NOT EXISTS project_owners(
+  company_id TEXT NOT NULL REFERENCES companies(id), kind TEXT NOT NULL, document_id TEXT NOT NULL,
+  leader_id TEXT REFERENCES users(id), revision INTEGER NOT NULL, PRIMARY KEY(company_id,kind,document_id));
+ CREATE TABLE IF NOT EXISTS project_views(
+  company_id TEXT NOT NULL REFERENCES companies(id), user_id TEXT NOT NULL REFERENCES users(id), area TEXT NOT NULL,
+  scope TEXT NOT NULL, cost_center TEXT NOT NULL, PRIMARY KEY(company_id,user_id,area));
+ CREATE TABLE IF NOT EXISTS project_deputies(
+  company_id TEXT NOT NULL REFERENCES companies(id), leader_id TEXT NOT NULL REFERENCES users(id),
+  deputy_id TEXT NOT NULL REFERENCES users(id), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL,
+  PRIMARY KEY(company_id,leader_id));
  CREATE TABLE IF NOT EXISTS order_sources(company_id TEXT NOT NULL REFERENCES companies(id),offer_id TEXT NOT NULL,order_id TEXT NOT NULL,PRIMARY KEY(company_id,offer_id),UNIQUE(company_id,order_id));
  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at TEXT NOT NULL,actor TEXT,company_id TEXT,action TEXT NOT NULL,target TEXT);
  CREATE TABLE IF NOT EXISTS login_attempts(key TEXT PRIMARY KEY,count INTEGER NOT NULL,until INTEGER NOT NULL);

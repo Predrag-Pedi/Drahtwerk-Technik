@@ -157,3 +157,11 @@
 @media(max-width:1280px){.number-layout{gap:12px;grid-template-columns:minmax(0,1.35fr) minmax(230px,1fr)}}
 @media(max-width:870px),(min-width:1101px) and (max-width:1199px){.number-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.portal-page .number-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.portal-page .number-tabs button{padding:8px 3px;font-size:13px;overflow-wrap:anywhere}.portal-page .number-actions button{flex:1 1 120px}}
+
+#companyTeam{margin-block:16px}
+.deputy-settings summary{cursor:pointer;font-weight:650}
+.deputy-settings p{max-width:84ch;font-size:14px}
+.deputy-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));align-items:end;gap:12px;margin-top:12px}
+.deputy-form :is(input,select,label){min-width:0;width:100%;max-width:100%}
+.deputy-entry{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #d1ddec}
+#companyHistory td{overflow-wrap:anywhere;max-width:28rem}

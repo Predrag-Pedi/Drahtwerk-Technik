@@ -31,7 +31,19 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   requireArea(s,key==='offer'&&s.permissions.orders==='write'?'orders':numberAreas[key],true);
  };
  const numbering=numberingService({db,clock,settings,write,atomic,body,json,requireArea,freshSession,manager});
- return async function handle({req,res,path,method,s}){
+ // Allocate new customer/report numbers and write the document in one transaction.
+ function saveRecord(current,area,id,b,old,save){
+  if(!b.allocation)return save();
+  if(old||!['customers','reports'].includes(area)||!b.value||typeof b.value!=='object'||b.value.number)fail(400,'Ungültige Nummernanforderung.');
+  return atomic(()=>{
+   const kind=area==='reports'?'report':'customer';
+   const number=numbering.allocate(current,kind,id,b.allocation.leaderId);
+   if(!number)fail(409,'Nummernkreis wurde deaktiviert. Bitte neu öffnen.');
+   b.value.number=number;
+   return {...save(),number};
+  });
+ }
+ async function handle({req,res,path,method,s}){
   if(path.startsWith('/api/company/numbering/'))return numbering.handle({req,res,path,method,s});
   if(path==='/api/company/document-settings'){
    if(method==='GET'){
@@ -120,5 +132,6 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    json(res,atomic(()=>{const old=record(current.company.id,'orders',order[1]);if(!old)fail(404,'Auftrag nicht gefunden.');if(b.revision!==old.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');const before=JSON.parse(old.data),next=validateOrderUpdate(b.value,before);if(b.value.received!==undefined)next.materialReceipts=receiveMaterials(before,b.value.received,current.user.name,new Date(clock()).toISOString());const saved=write(current,'orders',order[1],next);audit(db,current.user.id,current.company.id,'order.updated',order[1]);return {id:order[1],...saved};}));return;
   }
   fail(405,'Methode nicht erlaubt.');
- };
+ }
+ return {handle,saveRecord};
 }
