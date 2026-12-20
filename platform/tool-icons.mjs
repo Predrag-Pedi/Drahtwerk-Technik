@@ -1,0 +1,30 @@
+const paths={
+ heat:'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 8v10',
+ shop:'M3 20V9l6 3V9l6 3V4h4l2 16zM7 16h1m3 0h1m3 0h1',
+ colors:'M3 16a4 4 0 0 0 8 0V3H3zM7 16h.1M11 9l5-5 5 5-11 10M7 20h14v-7h-4',
+ wires:'M3 4h18v16H3zM3 9h18M3 15h18M10 9v11M16 9v11',
+ copper:'M2 9l13-7 7 4-13 7zM2 9v5l7 5 13-8V6M9 13v6',
+ abb:'M2 6h20v12H2zM5 10v4m4-4v4m5-4v4m4-4v4',
+ uni:'M2 5h20v14H2zM8 5v14m8-14v14M11 8h2m-2 4h2m-2 4h2',
+ stock:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5v4',
+
+ logo:'M18 3H4v9h16v9H6M17 3a2 2 0 1 0 4 0a2 2 0 1 0-4 0M3 21a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+ home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ orders:'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6',
+ quotes:'M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6',
+ cad:'M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4',
+ rail:'M3 4h18v16H3zM3 9h18M9 4v16m6-11v11M3 14h18',
+ reports:'M17 5V3H4v18h13v-4M8 8h5m-5 4h3m2 5 1-4 6-6 2 2-6 6-3 2Z',
+ clients:'M4 21v-3a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v3M10 3a4 4 0 1 0 .01 8A4 4 0 1 0 10 3M17 4a4 4 0 0 1 0 7m2 3q3 1 3 6',
+ ew:'M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16',
+ dims:'M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3',
+ pen:'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+ menu:'M3 6h18M3 12h18M3 18h18', x:'M5 5l14 14M5 19 19 5',
+ next:'M9 5l7 7-7 7', up:'M5 19 19 5M6 5h13v13',back:'M19 12H4m6-6-6 6 6 6',
+ search:'M10 3a7 7 0 1 1 0 14 7 7 0 1 1 0-14zm5 12 6 6',
+ star:'m12 2 3 6.3 7 .9-5 5 .9 7-5.9-3.3-6 3.3 1-7-5-5 7-.9z',
+ filter:'M3 6h4m4 0h10M3 17h10m4 0h4M7 4h4v4H7zM13 15h4v4h-4z',
+ check:'m4 12 5 5L20 6',down:'m5 9 7 7 7-7',folder:'M2 6a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v10H2zM2 10h20',
+ file:'M5 2h9l5 5v15H5zM14 2v6h5M8 13h8m-8 4h5'
+ };
+ export const icon=(id,fill=false)=>'<svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[id]+'"'+(fill?' fill="currentColor"':'')+'/></svg>';

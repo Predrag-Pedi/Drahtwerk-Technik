@@ -2,7 +2,7 @@ import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
 import {orderStatuses} from '../platform/document-model.mjs';
-import {api,account,serverMode,can,listRecords,readRecord,writeRecord,deleteRecord,companyProfile} from '../platform/client.mjs';
+import {rememberDocument,api,account,serverMode,can,listRecords,readRecord,writeRecord,deleteRecord,companyProfile} from '../platform/client.mjs';
 import {swissDay} from '../platform/model.mjs';
 import {validateReport,reportIsSigned,reportTotals} from './model.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -94,7 +94,7 @@ function signatureSvg(paths,aspectRatio=700/220){const height=700/aspectRatio;re
 function leave(){return !dirty||confirm('Ungespeicherte Änderungen verwerfen?');}
 function showEditor(){if(!$('reportEditor').open)$('reportEditor').showModal();$('reportEditor').scrollTop=0;}
 function closeEditor(){if(busy||!leave())return;const previous=id;current=null;id=null;dirty=false;$('reportEditor').close();message('');const opener=[...document.querySelectorAll('[data-open]')].find(b=>b.dataset.open===previous);(opener||$('newReport')).focus();}
-async function open(idToOpen){if(busy||!leave())return;try{await run(async()=>{const r=await readRecord('reports',idToOpen);if(!r)throw Error('Dieser Rapport wurde inzwischen entfernt.');current=r;id=idToOpen;dirty=false;form();message('');});showEditor();}catch{}}
+async function open(idToOpen){if(busy||!leave())return;try{await run(async()=>{const r=await readRecord('reports',idToOpen);if(!r)throw Error('Dieser Rapport wurde inzwischen entfernt.');current=r;id=idToOpen;dirty=false;form();rememberDocument('reports',id);message('');});showEditor();}catch{}}
 async function fresh(order,source){
  if(busy||!writable()||!leave())return;
  try{
@@ -116,7 +116,7 @@ async function fresh(order,source){
 }
 async function run(action){if(busy)return;busy=true;document.body.classList.add('report-busy');$('reportEditor').inert=true;$('signatureForm').inert=true;try{await action();}catch(e){message(e.message,true);throw e;}finally{busy=false;$('reportEditor').inert=false;$('signatureForm').inert=false;document.body.classList.remove('report-busy');}}
 async function save(value){
- await writeRecord('reports',id,value,current.allocation);current=await readRecord('reports',id);dirty=false;records=await listRecords('reports');form();list();message('Rapport im Betrieb gespeichert.');
+ await writeRecord('reports',id,value,current.allocation);current=await readRecord('reports',id);rememberDocument('reports',id);dirty=false;records=await listRecords('reports');form();list();message('Rapport im Betrieb gespeichert.');
 }
 $('newReport').onclick=$('newReportEmpty').onclick=()=>fresh();
 $('closeReport').onclick=closeEditor;

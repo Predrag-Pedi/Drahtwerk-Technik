@@ -1,3 +1,4 @@
+import {icon} from './tool-icons.mjs';
 import {account,api,can,serverMode} from './client.mjs';
 import {leaderText} from './project-leader-picker.mjs';
 
@@ -24,6 +25,23 @@ export function projectView(area,render){
  let state,active=new Map(),owners=new Map(),pending=Promise.resolve();
  const mine=()=>active.has(account.user.id);
  const filters=document.getElementById('projectFilters');
+ let expanded;
+ const list=document.getElementById(area==='orders'?'documentList':'offerList');
+ list.addEventListener('click',event=>{
+  if(event.target.closest('button,a,input,label')||window.getSelection()?.toString())return;
+  event.target.closest('tbody tr')?.querySelector('.document-open,.offer-open')?.click();
+ });
+ const extraFields=['dateFrom','dateTo','documentStatus'].map(id=>document.getElementById(id)).filter(Boolean);
+ const extraActive=()=>Boolean(state.center||!['all','mine'].includes(state.scope)||extraFields.some(field=>field.value));
+ function updateToggle(){
+  const button=filters.querySelector('.project-more');
+  if(!button)return;
+  button.setAttribute('aria-expanded',String(expanded));
+  button.classList.toggle('is-filtered',extraActive());
+  filters.dataset.expanded=String(expanded);
+  button.querySelector('span').textContent=extraActive()&&!expanded?'Filter aktiv':'Filter';
+ }
+ for(const field of extraFields)field.addEventListener('input',updateToggle);
  filters.dataset.uiText='';
  const editor=document.getElementById('projectOwner');
  editor.dataset.uiText='';
@@ -63,7 +81,13 @@ export function projectView(area,render){
   };
   if(mine())reset('mine','Meine');
   reset('all','Alle');
-  filters.append(quick);
+  const more=el('button',null,'project-more');
+  more.type='button';
+  more.innerHTML=icon('filter')+'<span></span>';
+  more.onclick=()=>{expanded=!expanded;updateToggle();};
+  filters.append(quick,more);
+  expanded??=extraActive();
+  updateToggle();
   const leaders=state.leaders.map(l=>['leader:'+l.id,leaderText(l)]);
   const scope=dropdown('Projektleiter',[['all','Alle Projektleiter'],...(mine()?[['mine','Meine Projekte']]:[]),...leaders,['unassigned','Ohne aktive Projektleitung']],state.scope);
   scope.onchange=()=>{

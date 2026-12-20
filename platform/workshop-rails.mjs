@@ -1,7 +1,7 @@
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {account, serverMode, localScope} from './client.mjs';
 import {loadWorkshop, templateNotice} from './workshop-client.mjs';
-import {railQuantity, railLength, railProfiles, railProfileForDepth, csvCell} from './workshop-model.mjs';
+import {railQuantity, railRowVisible, railLength, railProfiles, railProfileForDepth, csvCell} from './workshop-model.mjs';
 const $ = id => document.getElementById(id);
 try {
   const {value, source} = await loadWorkshop('rails'), template = railProfiles(value);
@@ -27,6 +27,24 @@ try {
   const persist = () => {try {localStorage.setItem(storageKey, JSON.stringify(state));} catch {}};
   const basis = row => dimensions()[row.dimension];
   const valid = row => Number(basis(row)) > 0 && railLength(row, dimensions()) > 0;
+  // Filters change the screen only. Totals, validation, CSV and printing use all rows.
+  function filterRows() {
+    const term = $('railSearch').value, usedOnly = $('railUsed').checked;
+    let visible = 0;
+    specs.forEach((row, i) => {
+      const input = $('qty' + i);
+      const show = document.activeElement === input || railRowVisible(row.label, qty(row), valid(row), term, usedOnly);
+      input.closest('tr').classList.toggle('rail-filtered', !show);
+      if (show) visible++;
+    });
+    $('railFilterNote').hidden = !specs.length || visible > 0;
+    $('railAll').hidden = !specs.length || visible === specs.length;
+  }
+  $('railSearch').oninput = $('railUsed').onchange = filterRows;
+  function clearFilters() {
+    $('railSearch').value = '';
+    $('railUsed').checked = false;
+  }
   function updateTotals() {
     let totalQ = 0, totalL = 0, active = 0, badQuantity = false, missingDimension = false;
     for (const [i, row] of specs.entries()) {
@@ -41,6 +59,7 @@ try {
     const error = badQuantity ? 'Stückzahlen müssen ganze Zahlen ab 0 sein.' :
       missingDimension ? 'Für die gewählten Schienen fehlen gültige Masse. Bitte die Eingaben prüfen.' : '';
     $('railError').textContent = error;
+    filterRows();
     $('export').disabled = $('printRails').disabled = !profile || !!error;
     if (error) {
       for (const id of ['totalQty', 'totalLen', 'meters', 'active']) $(id).textContent = '–';
@@ -50,10 +69,13 @@ try {
     $('meters').textContent = (totalL / 1000).toLocaleString('de-CH', {maximumFractionDigits: 3}) + ' m'; $('active').textContent = active;
   }
   function render() {
-    profile = railProfileForDepth(template, state.depth); specs = profile?.rows || [];
+    // Width and height edits reuse the existing profile, including large templates.
+    if (!profile || profile.depth !== Number(state.depth)) profile = railProfileForDepth(template, state.depth);
+    specs = profile?.rows || [];
     $('rows').replaceChildren();
     $('railProfileStatus').textContent = profile ? `Vorlage für ${profile.depth} mm · ${specs.length} ${specs.length===1?'Schiene':'Schienen'}` : state.depth === '' ? 'Bitte eine Verteilungstiefe eingeben.' : `Für ${state.depth} mm ist keine Schienenliste eingerichtet.`;
-    for (const button of $('depthChoices').children) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === profile?.depth));
+    if (picker) picker.value = profile ? String(profile.depth) : '';
+    for (const button of $('depthChoices').querySelectorAll('button')) button.setAttribute('aria-pressed', String(Number(button.dataset.depth) === profile?.depth));
     if (!profile) {
       const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 4; td.className = 'rails-empty';
       td.textContent = 'Wähle eine eingerichtete Tiefe. Mitarbeitende mit Schreibrecht können weitere Schienenlisten unter «Firmenvorlage bearbeiten» ergänzen.'; tr.append(td); $('rows').append(tr);
@@ -69,21 +91,40 @@ try {
       input.setAttribute('aria-describedby', 'railError');
       input.value = quantities()[row.id] ?? '';
       input.setAttribute('aria-label', 'Stückzahl ' + row.label);
+      input.onblur = () => {
+        if ($('railUsed').checked && !qty(row)) requestAnimationFrame(filterRows);
+      };
       input.oninput = () => {quantities()[row.id] = input.value; tr.className = qty(row) ? 'active' : 'inactive'; persist(); updateTotals();}; quantity.append(input);
       const sum = document.createElement('td'); sum.className = 'num'; sum.id = 'sum' + i;
       tr.append(name, length, quantity, sum); $('rows').append(tr);
     }); updateTotals();
   }
-  for (const p of [...template.profiles].sort((a, b) => a.depth - b.depth)) {
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary'; button.dataset.depth = p.depth; button.textContent = p.depth + ' mm';
-    button.onclick = () => {state.depth = String(p.depth); $('depth').value = state.depth; persist(); render();}; $('depthChoices').append(button);
+  const depths = [...template.profiles].sort((a, b) => a.depth - b.depth);
+  function chooseDepth(value) {
+    state.depth = $('depth').value = String(value);
+    clearFilters(); persist(); render();
+  }
+  const picker = depths.length > 4 ? document.createElement('select') : null;
+  if (picker) {
+    picker.setAttribute('aria-label', 'Eingerichtete Verteilungstiefen');
+    picker.add(new Option('Vorlage wählen', ''));
+    picker.options[0].disabled = true;
+    for (const p of depths) picker.add(new Option(p.depth + ' mm', String(p.depth)));
+    picker.onchange = () => chooseDepth(picker.value);
+    $('depthChoices').append(picker);
+  } else {
+    for (const p of depths) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary';
+      button.dataset.depth = p.depth; button.textContent = p.depth + ' mm';
+      button.onclick = () => chooseDepth(p.depth); $('depthChoices').append(button);
+    }
   }
   for (const key of ['width', 'height', 'depth']) {
-    $(key).value = state[key]; $(key).oninput = () => {state[key] = $(key).value; persist(); render();};
+    $(key).value = state[key]; $(key).oninput = () => {if (key === 'depth') clearFilters(); state[key] = $(key).value; persist(); render();};
   }
   $('reset').onclick = () => {
     if (!confirm('Masse und Stückzahlen aller Tiefen in dieser persönlichen Berechnung leeren? Die Firmenvorlagen bleiben erhalten.')) return;
-    state = empty(); for (const key of ['width', 'height', 'depth']) $(key).value = state[key]; persist(); render();
+    clearFilters(); state = empty(); for (const key of ['width', 'height', 'depth']) $(key).value = state[key]; persist(); render();
   };
   $('export').onclick = () => {
     if ($('export').disabled) return;
@@ -101,6 +142,6 @@ try {
 } catch (error) {
   templateNotice('rails', null, error.message);
   $('rows').replaceChildren();
-  for (const key of ['width', 'height', 'depth', 'export', 'reset', 'printRails']) $(key).disabled = true;
+  for (const key of ['width', 'height', 'depth', 'export', 'reset', 'printRails', 'railSearch', 'railUsed']) $(key).disabled = true;
   console.error(error);
 }

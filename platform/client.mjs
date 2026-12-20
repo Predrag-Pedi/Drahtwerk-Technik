@@ -42,3 +42,10 @@ export async function listRecords(area){const result=await api('/records/'+area)
 export async function readRecord(area,id,options){const r=await api('/records/'+area+'/'+encodeURIComponent(id),options);revisions.set(key(area,id),r.revision);return r.value===null?undefined:unpack(r.value);}
 export async function writeRecord(area,id,value,allocation){const k=key(area,id);pendingWrites++;unsaved.add(k);try{const r=await api('/records/'+area+'/'+encodeURIComponent(id),{method:'PUT',body:{value:await pack(value),allocation,revision:revisions.get(k)||0}});revisions.set(k,r.revision);unsaved.delete(k);return r;}finally{pendingWrites--;}}
 export async function deleteRecord(area,id){const k=key(area,id);pendingWrites++;try{await api('/records/'+area+'/'+encodeURIComponent(id),{method:'DELETE',body:{revision:revisions.get(k)||0}});revisions.delete(k);unsaved.delete(k);}finally{pendingWrites--;}}
+
+// Opening a project must still work if the personal history is unavailable.
+export function rememberDocument(area,id) {
+ if(serverMode&&account?.company&&id) api('/company/workspace/recent',{
+  method:'POST',body:{area,id},keepalive:true,timeoutMs:8000
+ }).catch(()=>{});
+}
