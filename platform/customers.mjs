@@ -1,3 +1,4 @@
+import {reserveNumber} from './project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {can,account,listRecords,writeRecord} from './client.mjs';
 import {customerFields,contactFields,validateCustomer} from './customers-model.mjs';
@@ -63,6 +64,7 @@ function renderEditor(){
  </fieldset>
  <div class="customer-editor-actions"><p id="customerEditorStatus" role="status" aria-live="polite"></p><p class="customer-help">Bereits erstellte Dokumente behalten ihre Angaben. Archivierte Kunden bleiben erhalten.</p><div class="customer-action-buttons">${write?`<button class="customer-primary" type="submit">Kunde speichern</button>${rows.some(r=>r.id===current.id)?`<button type="button" id="archiveCustomer">${c.archived?'Kunde reaktivieren':'Kunde archivieren'}</button>`:''}`:''}</div></div>
  </form>`;
+ $('customerForm').elements.company_number.readOnly=Boolean(c.numberAssigned);
  $('customerForm').oninput=changed;
  $('customerForm').onsubmit=async event=>{
   event.preventDefault();if(busy||!writable())return;collect();await save(current.value);
@@ -90,6 +92,7 @@ async function save(value){
  let saved=false;
  try{
   await writeRecord('customers',current.id,candidate);
+  if(current.value.numberAssigned)candidate.numberAssigned=true;
   current.value=candidate;dirty=false;
   const index=rows.findIndex(r=>r.id===current.id);
   if(index<0)rows.push(structuredClone(current));else rows[index]=structuredClone(current);
@@ -112,7 +115,16 @@ function closeCustomer(){
  const target=returnFocus?.isConnected?returnFocus:[...$('customerList').querySelectorAll('[data-customer]')].find(el=>el.dataset.customer===id);
  (target||$('newCustomer').hidden&&$('customerSearch')||$('newCustomer')).focus();
 }
-function newCustomer(trigger){if(!writable())return;openCustomer({id:crypto.randomUUID(),value:{name:'',country:'Schweiz',contacts:[],archived:false}},trigger);}
+async function newCustomer(trigger){
+ if(busy||!writable())return;
+ busy=true;
+ try{
+  const id=crypto.randomUUID(),result=await reserveNumber('customer',id);
+  if(!result)return;
+  busy=false;
+  openCustomer({id,value:{name:'',number:result.number||'',numberAssigned:result.enabled,country:'Schweiz',contacts:[],archived:false}},trigger);
+ }catch(e){notice(e.message,true);}finally{busy=false;}
+}
 
 async function load(){
  if(busy)return;busy=true;$('refreshCustomers').disabled=true;$('newCustomer').disabled=true;$('customerList').setAttribute('aria-busy','true');

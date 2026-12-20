@@ -20,7 +20,7 @@ export function validateReport(value,{previous=null,resolveOrder,author='',compa
  }
  if(!['draft','signed'].includes(value.status))error('Ungültiger Rapportstatus.');
  if(typeof value.completed!=='boolean')error('Bitte den Stand der Arbeiten angeben.');
- const r={version:1,status:value.status,number:str(value.number,80),date:date(value.date),customer:str(value.customer),customerAddress:str(value.customerAddress,600),contact:str(value.contact),location:str(value.location,600),project:str(value.project),employee:str(value.employee),km:num(value.km,100000),travelHours:num(value.travelHours,1000),expenses:num(value.expenses,1000000),completed:value.completed===true,notes:str(value.notes,5000),work:list(value.work).map(x=>({date:date(x.date),employee:str(x.employee),activity:str(x.activity,4000),hours:num(x.hours,24)})),materials:list(value.materials).map(x=>({article:str(x.article,100),description:str(x.description,600),quantity:num(x.quantity,1000000),unit:str(x.unit,30)}))};
+ const r={version:1,status:value.status,number:str(value.number),date:date(value.date),customer:str(value.customer),customerAddress:str(value.customerAddress,600),contact:str(value.contact),location:str(value.location,600),project:str(value.project),employee:str(value.employee),km:num(value.km,100000),travelHours:num(value.travelHours,1000),expenses:num(value.expenses,1000000),completed:value.completed===true,notes:str(value.notes,5000),work:list(value.work).map(x=>({date:date(x.date),employee:str(x.employee),activity:str(x.activity,4000),hours:num(x.hours,24)})),materials:list(value.materials).map(x=>({article:str(x.article,100),description:str(x.description,600),quantity:num(x.quantity,1000000),unit:str(x.unit,30)}))};
  for(const key of ['customerNumber','customerEmail','customerPhone'])if(value[key]!==undefined)r[key]=str(value[key]);
  // Legacy clients omit the link. Only an explicit empty selection removes it.
  const orderId=value.orderId===undefined ? previous?.orderId : str(value.orderId,100);
@@ -28,7 +28,7 @@ export function validateReport(value,{previous=null,resolveOrder,author='',compa
   r.orderId=orderId;
   if(orderId===previous?.orderId)r.orderNumber=previous.orderNumber;
   else if(resolveOrder && (orderId || previous?.orderId))r.orderNumber=resolveOrder(orderId);
-  else r.orderNumber=orderId?str(value.orderNumber??'',100):'';
+  else r.orderNumber=orderId?str(value.orderNumber??''):'';
  }
  if(r.status==='signed'){
   if(!r.number||!r.customer||!r.location)error('Rapportnummer, Kunde und Einsatzort sind für die Unterschrift erforderlich.');

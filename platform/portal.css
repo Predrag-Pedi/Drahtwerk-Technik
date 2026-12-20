@@ -129,3 +129,31 @@
   .portal-page .ws-actions { white-space: normal; }
   .portal-page .ws-actions button { margin-block: 4px; }
 }
+
+.portal-page .leader-fields{min-width:0;margin:14px 0;padding:12px 16px;border:1px solid #cad9eb;border-radius:12px;background:#f6faff}
+.portal-page .leader-fields[hidden]{display:none}
+.leader-fields legend{font-weight:700;padding:0 6px}
+.portal-page .number-tabs,.portal-page .number-actions{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;align-items:center}
+.portal-page .number-tabs button{font-size:14px;padding:10px 16px;min-width:0}
+.portal-page .number-config .grid label:first-child,.portal-page .number-config .grid label:last-child:nth-child(even){grid-column:1 / -1}
+.portal-page .number-tabs button[aria-pressed=true]{background:#183e68;color:white;border-color:#183e68}
+.number-layout{display:grid;align-items:start;gap:20px;grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr)}
+.portal-page .number-layout .card{margin:0;padding:clamp(16px,2vw,26px)}
+.number-layout h2{font-size:19px;line-height:1.25;margin:0 0 16px}
+.number-layout select{width:100%;text-overflow:ellipsis}
+.number-layout .number-preview{background:#f7faff;border:1px solid #c9dbee}
+.number-sample{margin-top:16px;font-weight:720;font-size:clamp(23px,2.05vw,32px);font-variant-numeric:tabular-nums;color:#124f9d;line-height:1.25;letter-spacing:-.6px;overflow-wrap:anywhere}
+.number-help,.number-warning,.number-actions [role=status]{margin:8px 0 0;font-size:14px;color:#516a81;line-height:1.55;overflow-wrap:anywhere}
+.number-help:empty{display:none}
+.number-warning,.number-help[data-check]{color:#94420d}
+.number-actions [role=status]{margin:0 0 0 6px;flex:1 1 175px}
+.number-history{border-top:1px solid #d9e4ef;margin-top:16px;padding-top:14px;display:flex;gap:6px;flex-wrap:wrap}
+.number-history strong{width:100%;font-size:13px;color:#425d76;margin-bottom:2px}
+.number-history span{padding:5px 8px;font-size:13px;border-radius:6px;overflow-wrap:anywhere;background:#e6eff9;color:#174572;font-variant-numeric:tabular-nums}
+.number-texts{margin-top:18px;border-top:1px solid #e0e7ef}
+.number-texts summary{padding:15px 0 4px;font-weight:650;cursor:pointer;color:#1a4c81}
+.number-texts textarea{min-height:110px}
+.portal-page #documentSettingsForm .check input{width:19px;height:19px;min-height:0;flex-shrink:0}
+@media(max-width:1280px){.number-layout{gap:12px;grid-template-columns:minmax(0,1.35fr) minmax(230px,1fr)}}
+@media(max-width:870px),(min-width:1101px) and (max-width:1199px){.number-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.portal-page .number-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.portal-page .number-tabs button{padding:8px 3px;font-size:13px;overflow-wrap:anywhere}.portal-page .number-actions button{flex:1 1 120px}}

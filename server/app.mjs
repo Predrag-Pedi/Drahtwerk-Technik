@@ -1,3 +1,5 @@
+import {checkAssignedNumbers} from './numbering.mjs';
+import {projectRole} from './project-leaders.mjs';
 import {inventoryService} from './inventory.mjs';
 import {documentsHandler} from './documents.mjs';
 import {supportService} from './support.mjs';
@@ -83,7 +85,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -92,8 +94,9 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req),old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');const p=object(db,'plans',b.planId);if(!p)fail(400,'Paket wählen.');const c={id:old?.id||randomUUID(),name:text(b.name,200),planId:p.id,startsOn:day(b.startsOn),endsOn:day(b.endsOn),enabled:b.enabled===true,seats:b.seats??p.seats,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};if(!c.name||c.startsOn>c.endsOn||!Number.isInteger(c.seats)||c.seats<1||c.seats>10000)fail(400,'Name, Laufzeit und Benutzerplätze prüfen.');const used=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1').get(c.id).n;if(c.seats<used)fail(409,'Zuerst Benutzer deaktivieren, bevor Plätze reduziert werden.');saveObject(db,'companies',c);audit(db,s.user.id,c.id,'company.saved',c.id);return json(res,c);}
     if(path==='/api/admin/users'&&method==='POST'){
-     requireRole(s,'developer');const b=await body(req);seatCheck(b.companyId);const e=loginIdentifier(b.identifier??b.username??b.email),name=text(b.name,160);if(!name||!['admin','member'].includes(b.role))fail(400,'Name und Rolle angeben.');if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');const perms=validPermissions(b.permissions),{password,hash}=await temporaryCredentials(b),id=randomUUID();requireRole(freshSession(req,s),'developer');seatCheck(b.companyId);if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');
-     db.prepare('INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,1,?)').run(id,b.companyId,e,name,b.role,JSON.stringify(perms),hash,new Date().toISOString());audit(db,s.user.id,b.companyId,'user.created',id);return json(res,{user:publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)),temporaryPassword:password},201);
+     requireRole(s,'developer');const b=await body(req);seatCheck(b.companyId);const e=loginIdentifier(b.identifier??b.username??b.email),name=text(b.name,160);if(!name||!['admin','member','projectLeader'].includes(b.role))fail(400,'Name und Rolle angeben.');if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');const perms=validPermissions(b.permissions),{password,hash}=await temporaryCredentials(b),id=randomUUID();requireRole(freshSession(req,s),'developer');seatCheck(b.companyId);if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');
+     const roleFields=projectRole(db,b.companyId,b);
+     db.prepare('INSERT INTO users(id,company_id,email,name,role,project_leader,cost_center,leader_number,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)').run(id,b.companyId,e,name,...roleFields,JSON.stringify(perms),hash,new Date().toISOString());audit(db,s.user.id,b.companyId,'user.created',id);return json(res,{user:publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)),temporaryPassword:password},201);
     }
     const reset=path.match(/^\/api\/admin\/users\/([^/]+)\/password$/);
     if(reset&&method==='POST'){
@@ -109,7 +112,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      try{
       db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
       // Keep only a disabled, anonymous author reference so company records/files survive.
-      db.prepare("UPDATE users SET email=?,name='Entfernter Benutzer',role='member',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
+      db.prepare("UPDATE users SET email=?,name='Entfernter Benutzer',role='member',project_leader=0,cost_center='',leader_number='',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
       audit(db,s.user.id,u.company_id,'user.removed',u.id);db.exec('COMMIT');
      }catch(error){db.exec('ROLLBACK');throw error;}
      return json(res,{ok:true});
@@ -127,11 +130,12 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     }
     const userRoute=path.match(/^\/api\/company\/users\/([^/]+)$/);
     if(userRoute&&method==='PATCH'){
-     requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');let u=db.prepare('SELECT * FROM users WHERE id=? AND company_id=? AND deleted_at IS NULL').get(userRoute[1],s.company.id);if(!u||u.role==='developer')fail(404,'Benutzer nicht gefunden.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');u=db.prepare('SELECT * FROM users WHERE id=? AND company_id=? AND deleted_at IS NULL').get(userRoute[1],current.company.id);if(!u||u.role==='developer')fail(404,'Benutzer nicht gefunden.');if(b.enabled===undefined)b.enabled=Boolean(u.enabled);const perms=validPermissions(b.permissions);if(!['admin','member'].includes(b.role)||typeof b.enabled!=='boolean')fail(400,'Rolle oder Benutzerstatus ungültig.');if(current.user.role!=='developer'&&(b.role==='admin'||u.role==='admin')&&b.role!==u.role)fail(403,'Firmenadministratoren werden durch den Plattformbetreiber bestimmt.');if(current.user.role!=='developer')for(const k of permissionKeys)if(perms[k]!=='none'&&!planAllows(current.plan,k))fail(403,'Dieses Modul ist im gebuchten Paket nicht enthalten.');
+     requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');let u=db.prepare('SELECT * FROM users WHERE id=? AND company_id=? AND deleted_at IS NULL').get(userRoute[1],s.company.id);if(!u||u.role==='developer')fail(404,'Benutzer nicht gefunden.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');u=db.prepare('SELECT * FROM users WHERE id=? AND company_id=? AND deleted_at IS NULL').get(userRoute[1],current.company.id);if(!u||u.role==='developer')fail(404,'Benutzer nicht gefunden.');if(b.enabled===undefined)b.enabled=Boolean(u.enabled);const perms=validPermissions(b.permissions);if(!['admin','member','projectLeader'].includes(b.role)||typeof b.enabled!=='boolean')fail(400,'Rolle oder Benutzerstatus ungültig.');if(current.user.role!=='developer'&&(b.role==='admin'||u.role==='admin')&&b.role!==u.role)fail(403,'Firmenadministratoren werden durch den Plattformbetreiber bestimmt.');if(current.user.role!=='developer')for(const k of permissionKeys)if(perms[k]!=='none'&&!planAllows(current.plan,k))fail(403,'Dieses Modul ist im gebuchten Paket nicht enthalten.');
      if(u.role==='admin'&&u.enabled&&(!b.enabled||b.role!=='admin')&&db.prepare("SELECT COUNT(*) n FROM users WHERE company_id=? AND role='admin' AND enabled=1").get(s.company.id).n<=1)fail(409,'Mindestens ein aktiver Firmenadministrator muss verbleiben.');if(b.enabled&&!u.enabled)seatCheck(s.company.id,u.id);
-     db.prepare('UPDATE users SET role=?,permissions=?,enabled=? WHERE id=?').run(b.role,JSON.stringify(perms),Number(b.enabled),u.id);db.prepare('DELETE FROM sessions WHERE user_id=? AND hash!=?').run(u.id,s.hash);audit(db,s.user.id,s.company.id,Boolean(u.enabled)!==b.enabled?(b.enabled?'user.activated':'user.deactivated'):'user.permissionsSaved',u.id);return json(res,publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)));
+     const roleFields=projectRole(db,current.company.id,b,u);
+     db.prepare('UPDATE users SET role=?,project_leader=?,cost_center=?,leader_number=?,permissions=?,enabled=? WHERE id=?').run(...roleFields,JSON.stringify(perms),Number(b.enabled),u.id);db.prepare('DELETE FROM sessions WHERE user_id=? AND hash!=?').run(u.id,s.hash);audit(db,s.user.id,s.company.id,Boolean(u.enabled)!==b.enabled?(b.enabled?'user.activated':'user.deactivated'):'user.permissionsSaved',u.id);return json(res,publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)));
     }
-    if(/^\/api\/company\/(orders|document-settings|offer-number)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
+    if(/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/workshop/')||path.startsWith('/api/workshop-files/')){if(await handleWorkshop({req,res,path,method,s}))return;}
     if(path.startsWith('/api/company/inventory')){await inventory.handle({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/catalog')){await handleCatalog({req,res,path,method,s});return;}
@@ -154,6 +158,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
         }
        });
       }
+      checkAssignedNumbers(db,writer.company.id,area,id,b.value,old);
       const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date().toISOString());audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return json(res,{ok:true,revision});
      }
     }

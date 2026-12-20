@@ -1,5 +1,6 @@
 .offer-preview{margin-top:24px;padding:28px;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow-x:auto;}
-.offer-preview .quote-document{max-width:960px;margin:auto;}
+.offer-preview .quote-document{max-width:960px;margin:auto;overflow-wrap:anywhere;}
+.suite-offerten .offer-home .offer-number{overflow-wrap:anywhere;}
 .offer-preview .quote-document h1,.offer-preview .quote-document h2{letter-spacing:normal;}
 .offer-preview .quote-document table{min-width:480px;table-layout:auto;}
 .offer-preview .quote-document th{font-size:12px;text-transform:none;letter-spacing:normal;}

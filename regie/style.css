@@ -39,7 +39,7 @@
  #reportEditor::backdrop,#signatureDialog::backdrop{display:none!important}
  body.suite-reports>*:not(#reportPrint){display:none!important}
  #reportPrint{display:block!important;font:10pt/1.45 Arial,sans-serif;color:#172e3b}
- #reportPrint header{display:flex;align-items:flex-start;gap:22px;border-bottom:2px solid #1c6353;padding-bottom:18px;margin-bottom:20px}#reportPrint header>div:last-child{margin-left:auto;text-align:right}#reportPrint header img{max-width:120px;max-height:65px;object-fit:contain}#reportPrint h1{font-size:22pt;margin:0 0 7px}#reportPrint h2{font-size:12pt;color:#1c6353;margin:20px 0 10px}#reportPrint p{white-space:pre-wrap;margin:5px 0}.print-pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+ #reportPrint header{display:flex;align-items:flex-start;gap:22px;border-bottom:2px solid #1c6353;padding-bottom:18px;margin-bottom:20px}#reportPrint header>div:last-child{overflow-wrap:anywhere;min-width:0;margin-left:auto;text-align:right}#reportPrint header img{max-width:120px;max-height:65px;object-fit:contain}#reportPrint h1{font-size:22pt;margin:0 0 7px}#reportPrint h2{font-size:12pt;color:#1c6353;margin:20px 0 10px}#reportPrint p{white-space:pre-wrap;margin:5px 0}.print-pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
  #reportPrint table{width:100%;border-collapse:collapse;margin:8px 0 20px;table-layout:fixed}#reportPrint th{text-align:left;background:#edf3f0;padding:8px;font-size:9pt}#reportPrint td{border-bottom:1px solid #dbe4e0;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}#reportPrint tr{break-inside:avoid}#reportPrint thead{display:table-header-group}.print-totals{display:flex;flex-wrap:wrap;gap:10px 25px;border-top:2px solid #d6e3dd;padding:12px 0}.print-signature{break-inside:avoid}.print-signature .signature-image{max-width:270px}#reportPrint footer{margin-top:25px;border-top:1px solid #dde5e2;padding-top:10px;font-size:8pt;color:#688078}
 }
 
@@ -47,3 +47,5 @@
 .report-order-choice label{flex:1 1 280px;max-width:100%}
 .report-order-link{color:#126956;display:inline-block;padding:11px 0;overflow-wrap:anywhere}
 .report-order-link+small{display:block}
+
+@media screen and (max-height:600px){.report-editor-heading{position:relative;top:auto}}

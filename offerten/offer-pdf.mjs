@@ -13,7 +13,15 @@ export async function renderOfferPages(doc,mode='plant',env={}){
  const pages=[];let canvas,ctx,y,table=false;
  const cols=detail?[36,75,355,425,487]:[36,75,405,487],widths=detail?[33,274,64,57,72]:[33,324,76,72];
  function font(size=10,bold=false){ctx.font=`${bold?'bold ':''}${size}px Arial, sans-serif`;ctx.fillStyle='#172f4b';ctx.textBaseline='top';}
- function newPage(){canvas=create();canvas.width=1786;canvas.height=2526;ctx=canvas.getContext('2d');ctx.scale(3,3);ctx.fillStyle='white';ctx.fillRect(0,0,596,842);if(logo){const fit=Math.min(142/(logo.naturalWidth||logo.width||142),53.15/(logo.naturalHeight||logo.height||53.15));ctx.drawImage(logo,36,24,(logo.naturalWidth||logo.width||142)*fit,(logo.naturalHeight||logo.height||53.15)*fit);}font(9);ctx.fillText((isOrder?'Auftrag':'Offerte')+' '+(doc.number||''),320,44);y=96;pages.push(canvas);}
+ function newPage(){canvas=create();canvas.width=1786;canvas.height=2526;ctx=canvas.getContext('2d');ctx.scale(3,3);ctx.fillStyle='white';ctx.fillRect(0,0,596,842);if(logo){const fit=Math.min(142/(logo.naturalWidth||logo.width||142),53.15/(logo.naturalHeight||logo.height||53.15));ctx.drawImage(logo,36,24,(logo.naturalWidth||logo.width||142)*fit,(logo.naturalHeight||logo.height||53.15)*fit);}
+  const label=(isOrder?'Auftrag':'Offerte')+' '+(doc.number||'');
+  const lines=wrap(label,239,9);
+  const spacing=Math.min(11,76/lines.length);
+  const top=Math.max(16,44-5*(lines.length-1));
+  font(Math.min(9,spacing*.85));
+  lines.forEach((line,i)=>ctx.fillText(line,320,top+i*spacing));
+  y=96;pages.push(canvas);
+ }
  function wrap(text,width,size=10,bold=false){font(size,bold);const out=[];for(const para of String(text??'').split('\n')){let row='';for(const word of para.split(/\s+/)){if(row&&ctx.measureText(row+' '+word).width>width){out.push(row);row='';}for(const ch of (row?' ':'')+word){if(ctx.measureText(row+ch).width>width&&row){out.push(row);row='';}row+=ch;}}out.push(row);}return out;}
  function tableHead(){font(8,true);ctx.fillStyle='#edf2f7';ctx.fillRect(36,y,523,25);font(8,true);const names=detail?['Pos.','Artikelbezeichnung','Menge / Einheit','Einzelpreis','Betrag']:['Pos.','Artikelbezeichnung','Menge / Einheit','Betrag'];names.forEach((n,i)=>ctx.fillText(n,cols[i],y+8));y+=29;}
  function ensure(height){if(y+height>770){newPage();if(table)tableHead();}}
