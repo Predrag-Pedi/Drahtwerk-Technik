@@ -1,4 +1,4 @@
-import {emptyProfile,technicalTabs} from './model.mjs';
+import {emptyProfile,technicalTabs,mayReadTool} from './model.mjs';
 import {requestJSON} from './request.mjs';
 import {managementRequest,managedCompany} from './session-context.mjs';
 export const serverMode=globalThis.__companyMode===true;
@@ -26,7 +26,7 @@ if(serverMode){
  }
 }
 export const companyProfile=()=>({...emptyProfile(),...(account?.company?.profile||{})});
-export const can=(module,write=false)=>!serverMode||Boolean(account?.company&&['write',...(!write?['read']:[])].includes(account.permissions?.[module]));
+export const can=(module,write=false)=>!serverMode||Boolean(account?.company&&(write?account.permissions?.[module]==='write':mayReadTool(module,account.permissions?.[module])));
 export const canTool=(tool,write=false)=>tool==='technical'?Object.values(technicalTabs).some(k=>can(k,write)):can(tool,write);
 export const localScope=()=>serverMode?`company:${account?.company?.id||'none'}:user:${account?.user?.id||'none'}:`:'';
 export const savedLabel=()=>serverMode?account?.company?.internalWorkspace?'Im Entwickler-Arbeitsplatz gespeichert':'Im Betrieb gespeichert':'In diesem Browser gespeichert';

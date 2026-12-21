@@ -33,6 +33,7 @@
       <button id="month" aria-pressed="false"><span data-icon="truck"></span>Lieferplan</button>
     </div>
     <div class="plan-filters">
+      <button id="mine" hidden aria-pressed="false"><span data-icon="user"></span>Meine Einsätze</button>
       <label class="plan-search"><span data-icon="search"></span><input type="search" id="query" placeholder="Plan durchsuchen" aria-label="Plan durchsuchen"></label>
       <select id="person" aria-label="Mitarbeitende filtern"><option value="">Alle Mitarbeitenden</option></select>
     </div>
@@ -50,11 +51,13 @@
       <div id="summary"></div>
     </div>
     <div id="calendar"></div>
-    <div class="plan-foot"><div id="legend"></div><button id="refresh">Aktualisieren</button></div>
+    <div class="plan-foot"><div id="legend"></div><button id="dense" aria-pressed="false" hidden>Kompakt</button><button id="refresh">Aktualisieren</button></div>
   </section>
+  <p id="dragHint" hidden></p>
 </main>
 <dialog id="editor" class="planner" data-ui-text aria-labelledby="editorTitle"></dialog>
 <dialog id="teamEditor" class="planner" data-ui-text aria-labelledby="teamTitle"></dialog>
+<dialog id="adjustDialog" class="planner" data-ui-text aria-labelledby="adjustTitle"></dialog>
 <script type="module" src="platform/planning.mjs"></script>
 <script src="ui/navigation.js" defer></script>
 </body>

@@ -2,6 +2,8 @@ export const modules={workshop:'Werkstatt & EW',cad:'Schema & Dispo',offers:'Off
 export const workshopTools={rails:'Schienenrechner',ew:'EW-Vorschriften',wireColors:'Drahtfarben',wires:'Litzenquerschnitte',copper:'Kupferschienen',smissline:'ABB Smissline',uniway:'Hager Uniway',spacing:'Aufbauabstände'};
 export const technicalTabs={litzen:'wires',kupfer:'copper',abb:'smissline',uniway:'uniway'};
 export const permissionLabels={...workshopTools,cad:modules.cad,offers:'Offerten',orders:'Aufträge',planning:modules.planning,heat:modules.heat,reports:modules.reports,customers:'Kundenstamm',inventory:modules.inventory};
+// Personal access is a planning-only view, scoped on the server to the linked staff record.
+export const mayReadTool=(key,level)=>level==='read'||level==='write'||(key==='planning'&&level==='own');
 export const permissionKeys=['workshop',...Object.keys(permissionLabels)];
 export const licenseModule=key=>Object.prototype.hasOwnProperty.call(workshopTools,key)?'workshop':key==='orders'?'offers':key;
 export const planAllows=(plan,key)=>key==='customers'?['offers','cad','heat','reports'].some(k=>plan?.modules.includes(k)):Boolean(plan?.modules.includes(licenseModule(key)));

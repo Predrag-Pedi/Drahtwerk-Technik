@@ -1,12 +1,52 @@
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
-export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', away:'Abwesenheit'};
+export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', away:'Abwesenheit'};
 export const fieldKinds = ['delivery','assembly','conversion'];
-export const colours = ['#2563eb','#008473','#8b50ce','#c65712','#be3674','#057cae','#56841c','#ae4343','#506384','#714738'];
+export const colours = [
+  '#2563eb','#008473','#8b50ce','#c65712','#be3674','#057cae','#56841c','#ae4343','#506384','#714738',
+  '#3447a7','#118245','#d144b4','#ba8000','#d02748','#089bb5','#82a528','#7644ed','#55646b','#dd783d'
+];
+export const isAway = kind => kind==='holiday'||kind==='away';
+export const validColour = value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
+export function nextColour(used) {
+  const spare=colours.find(c=>!used.has(c));
+  if (spare) return spare;
+  // Continue around the hue circle when importing more than twenty accounts.
+  for (let i=0; i<360;i++) {
+    const hue=(i*137.508)%360;
+    const rgb=[0,240,120].map(offset=>{
+      const k=(hue+offset)%360/60;
+      return Math.round(132-85*Math.max(-1,Math.min(k-1,3-k,1))).toString(16).padStart(2,'0');
+    });
+    const colour='#'+rgb.join('');
+    if (!used.has(colour)) return colour;
+  }
+  return colours[used.size%colours.length];
+}
+export function darkInk(colour) {
+  const channels=colour.slice(1).match(/../g).map(hex=>parseInt(hex,16)/255)
+    .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+  return channels[0]*0.2126+channels[1]*0.7152+channels[2]*0.0722>0.179;
+}
 const dayMs = 86400000;
 const iso = ms => new Date(ms).toISOString().slice(0,10);
 export const validDay = day => typeof day==='string' && /^\d{4}-\d\d-\d\d$/.test(day) &&
   Number.isFinite(Date.parse(day)) && iso(day)===day;
 export const addDays = (day,n) => iso(Date.parse(day)+n*dayMs);
+export const durationDays = ({start,end})=>1+Math.round((Date.parse(end)-Date.parse(start))/dayMs);
+export function shiftBooking(event,edge,days) {
+  let {start,end}=event;
+  if (!Number.isInteger(days)||!['start','end','move'].includes(edge)||(event.linked&&edge!=='move')) return {start,end};
+  const from=Date.parse(start), to=Date.parse(end), delta=days*dayMs;
+  const min=Date.parse('1000-01-01'),max=Date.parse('9998-12-31');
+  if (edge==='start') start=iso(Math.max(min,Math.min(to,from+delta)));
+  else if (edge==='end') end=iso(Math.min(max,Math.max(from,to+delta)));
+  else {
+    const shift=Math.min(max-to,Math.max(min-from,delta));
+    start=iso(from+shift);
+    end=iso(to+shift);
+  }
+  return {start,end};
+}
 export const monday = day => addDays(day,-((new Date(day).getUTCDay()+6)%7));
 export function weekNumber(day) {
   const thursday = addDays(monday(day),3);
@@ -25,11 +65,11 @@ export function calendarDays(day,month=false) {
 }
 
 export function validateStaff(value) {
-  const name = field(value.name,100);
+  const name = field(value.name,160);
   if (!name) invalid('Bitte einen Namen eingeben.');
-  if (!colours.includes(value.colour)) invalid('Bitte eine Farbe auswählen.');
+  if (!validColour(value.colour)) invalid('Bitte eine Farbe auswählen.');
   if (typeof value.active!=='boolean') invalid('Ungültiger Mitarbeiterstatus.');
-  return {name, role:field(value.role,80), colour:value.colour, active:value.active};
+  return {name, role:field(value.role,80), colour:value.colour.toLowerCase(), active:value.active, userId:field(value.userId,160)};
 }
 function invalid(message) { throw Object.assign(Error(message),{status:400}); }
 function field(value='',limit=150) {
@@ -39,7 +79,7 @@ function field(value='',limit=150) {
 export function validateBooking(value,staff,previous) {
   const {kind,start,end,from='',to='',staffIds,linked=false} = value;
   const orderId = field(value.orderId,200);
-  const title = field(value.title);
+  const title = field(value.title)|| (isAway(kind)?kinds[kind]:'');
   if (!Object.hasOwn(kinds,kind) || typeof linked!=='boolean') invalid('Ungültige Einsatzart.');
   if (linked && (!orderId || kind!=='delivery' || start!==end)) invalid('Lieferdatum des Auftrags prüfen.');
   if (!title && !orderId) invalid('Auftrag auswählen oder Bezeichnung eingeben.');
@@ -49,7 +89,7 @@ export function validateBooking(value,staff,previous) {
   if (!Array.isArray(staffIds) || staffIds.length!==new Set(staffIds).size ||
       staffIds.some(id=>!staff.some(p=>p.id===id && (p.active || previous?.staffIds.includes(id))))) invalid('Mitarbeiterauswahl prüfen.');
   if (!staffIds.length && !fieldKinds.includes(kind)) invalid('Mindestens eine Person auswählen.');
-  if (kind==='away' && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
+  if (isAway(kind) && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
   return {kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
 }
 

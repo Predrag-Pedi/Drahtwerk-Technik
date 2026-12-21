@@ -79,7 +79,7 @@
 .planner .day-slot:hover,.planner .day-slot:focus-visible {background:var(--selected)}
 .day-slot svg,.month-day>button[data-add] svg {opacity:0;width:15px;height:15px}
 .day-slot:is(:hover,:focus-visible) svg,.month-day:is(:hover,:focus-within)>button[data-add] svg {opacity:1}
-.avatar {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--person);color:white;font:700 12px/1 var(--dw-font)}
+.avatar {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--person);color:var(--ink,white);box-shadow:inset 0 0 0 1px #8794a04a;font:700 12px/1 var(--dw-font)}
 .person-label {display:grid;gap:3px;overflow-wrap:anywhere;min-width:0;color:var(--sb-ink);font-size:13px;line-height:1.35}
 .person-label small {color:var(--sb-muted);font-weight:400;font-size:12px}
 .planner button.booking {
@@ -96,7 +96,7 @@
 .booking small {font-size:11px;color:var(--sb-muted)}
 .booking .sb-ic {width:14px;height:14px}
 .booking .clash {background:var(--theme-danger-soft,#ffded7);color:var(--danger);border-radius:50%;width:16px;line-height:16px;text-align:center;flex:none;margin-left:auto}
-.planner .kind-away {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8393aa18 6px,#8393aa18 8px)}
+.planner button.booking:is(.kind-away,.kind-holiday) {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8393aa18 6px,#8393aa18 8px)}
 
 
 .month-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--sb-line)}
@@ -143,20 +143,20 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 #assign label {display:flex;align-items:center;gap:9px;border:var(--stroke);border-radius:9px;padding:8px;cursor:pointer}
 #assign label:has(:checked) {background:var(--selected);border-color:var(--sb-blue)}
 #assign .avatar {width:29px;height:29px;font-size:11px}
-#conflicts {background:var(--theme-warning-soft,#fff1d6);color:var(--warn);padding:10px 12px;border-radius:8px;font-size:13px;overflow-wrap:anywhere;margin:10px 0}
-#teamEditor:has(.team-list) {width:min(700px,96vw)}
+#conflicts,#dragConflicts {background:var(--theme-warning-soft,#fff1d6);color:var(--warn);padding:10px 12px;border-radius:8px;font-size:13px;overflow-wrap:anywhere;margin:10px 0}
+#teamEditor:has(.team-list) {width:min(740px,96vw)}
 .team-body {display:flex}
-.team-list {width:38%;padding:14px 12px;border-right:var(--stroke);max-height:485px;overflow:auto}
+.team-list {width:38%;padding:14px 12px;border-right:var(--stroke);max-height:605px;overflow:auto}
 .planner .team-list button {width:100%;border:none;justify-content:start;text-align:left;gap:9px;padding:9px}
 .planner .team-list button[aria-pressed=true] {color:var(--sb-blue);background:var(--selected)}
 #personForm {flex:1;min-width:0;padding:20px}
 #personForm :is(label,fieldset) {margin:13px 0}
 #personForm .modal-foot {padding:14px 0 0;margin-top:18px}
-.planner .swatches {display:flex;gap:7px;flex-wrap:wrap}
+.planner .swatches {display:grid;gap:8px 5px;grid-template-columns:repeat(10,minmax(0,1fr));padding-top:9px;max-height:153px;overflow:auto}
 .planner .swatches legend {padding:0}
-#personForm .swatches label {position:relative;display:grid;place-items:center;margin:7px 0 0;width:28px;height:28px;border-radius:50%;color:white;background:var(--person)}
+#personForm .swatches label {position:relative;display:grid;place-items:center;margin:0;width:100%;max-width:32px;aspect-ratio:1;border-radius:50%;color:var(--ink);background:var(--person);box-shadow:inset 0 0 0 1px #8794a04a}
 #personForm .swatches input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
-.swatches label:has(:focus-visible) {outline:2px solid var(--sb-blue);outline-offset:2px}
+.swatches label:has(:focus-visible) {outline:2px solid var(--sb-blue);outline-offset:-2px}
 .swatches .sb-ic {pointer-events:none;stroke-width:3}
 .swatches input:not(:checked)+svg {visibility:hidden}
 @media(max-width:1240px){
@@ -220,3 +220,69 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 }
 
 .planner .day-slot.occupied {background-image:repeating-linear-gradient(135deg,transparent,transparent 7px,#8393aa22 7px,#8393aa22 10px)}
+
+/* Account selection and colour choices */
+.planner .team-search {position:sticky;top:-14px;z-index:1;background:var(--sb-paper);padding-bottom:8px}
+.planner .linked-user {margin-left:auto;color:var(--sb-blue)}
+.planner #importTeam {margin-top:14px;color:var(--sb-blue);width:100%;background:var(--selected);border-color:transparent}
+.planner :is(#selectedCount,#importTeam b) {background:color-mix(in srgb,currentColor 12%,transparent);padding:1px 6px;border-radius:5px}
+.planner .account-list {max-height:40dvh;overflow:auto;border:var(--stroke);border-radius:9px;margin-top:8px}
+.planner .account-list .inline {padding:10px;font-weight:500;overflow-wrap:anywhere}
+.planner .account-list .inline:has(:checked) {background:var(--selected)}
+#importForm #findAccount {margin:12px 0}
+#personForm input[readonly] {background:var(--soft);color:var(--sb-muted)}
+#personForm .custom-colour,.planner .day-stepper {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#personForm .custom-colour label {margin:0}
+#personForm #customColour {width:42px;padding:3px;cursor:pointer;margin:0}
+#personForm #hexCode {width:100px;font-family:monospace;margin:0}
+#colourUsed {color:var(--warn);font-size:12px}
+#assignmentFilter {display:flex;gap:8px;align-items:center;margin-top:6px}
+#assignmentFilter #findAssignee {margin:0;flex:1}
+#assignmentFilter #showSelected {font-size:12px;padding:5px 9px;min-height:38px}
+#showSelected[aria-pressed=true] {background:var(--selected);color:var(--sb-blue);border-color:var(--sb-blue)}
+#showSelected:disabled {color:var(--sb-muted);cursor:default}
+.planner .day-stepper {font-size:13px;font-weight:600;color:var(--sb-muted)}
+.planner .day-stepper button {min-height:32px;min-width:36px;padding:3px 10px;font-size:18px}
+.planner .day-stepper button:disabled {opacity:.42;cursor:default}
+.planner .day-stepper>span {min-width:50px}
+#adjustForm .inline {margin-top:15px}
+.planner #mine {white-space:nowrap}
+.planner :is(#mine,#dense)[aria-pressed=true] {color:var(--sb-blue);background:var(--selected);border-color:var(--sb-blue);opacity:1}
+.planner #mine:disabled {cursor:default}
+.planner #dense {margin-left:auto;min-height:30px;padding:4px 9px}
+.planner #dragHint {font-size:12px;margin:10px 3px}
+
+/* Keep the person's colour legible even for very light or dark custom colours. */
+:root:not([data-theme=dark]) .planner .booking.bright {--accent:color-mix(in srgb,var(--person) 58%,#192943);--tint:22%}
+:root[data-theme=dark] .planner .booking.bright {--accent:color-mix(in srgb,var(--person) 75%,white);--tint:17%}
+.planner button.booking[data-adjustable] {cursor:grab;position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding-inline:10px}
+.planner .grip {position:absolute;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
+.grip[data-edge=start] {left:0}
+.grip[data-edge=end] {right:0}
+.grip::after {content:"";height:17px;width:3px;background:var(--accent);opacity:.42;border-radius:4px}
+.booking:is(:hover,:focus) .grip::after {opacity:.8}
+.planner button.booking.dragging {z-index:2;cursor:grabbing;box-shadow:0 4px 14px #10295030;outline:2px solid var(--accent)}
+.plan-drag-tip {position:fixed;z-index:1000;background:var(--theme-primary,#175bda);color:white;box-shadow:0 4px 15px #0c1d3940;border-radius:7px;pointer-events:none;padding:7px 12px;font:600 13px/1.4 var(--dw-font)}
+.planner .is-compact .week-row {grid-auto-rows:minmax(52px,auto)}
+.is-compact .avatar {width:27px;height:27px;font-size:11px}
+.is-compact .person-label {gap:0}
+.planner .is-compact button.booking {margin:4px 4px 7px;padding-block:4px;gap:1px;line-height:1.15}
+.is-compact .booking strong {font-size:12px}
+.is-compact .booking small {font-size:10.5px}
+@media(pointer:coarse){
+  .planner .grip {width:20px}
+  .planner .grip::after {height:25px}
+  .planner button.booking[data-adjustable] {padding-inline:15px}
+}
+@media(max-width:720px){
+  .planner .team-search {top:-6px}
+  .planner .team-list:has(#findStaff) {max-height:202px}
+  .planner #mine:not(:disabled) {grid-column:1/-1}
+  .planner .plan-filters:has(#mine[hidden] + .plan-search + #person[hidden]) {grid-template-columns:1fr}
+  .planner .swatches {grid-template-columns:repeat(8,1fr)}
+  #personForm .swatches label {max-width:36px}
+  .planner #dragHint {font-size:11px}
+  .planner .grip {cursor:ns-resize;width:22px}
+  .planner button.booking[data-adjustable] {padding-inline:18px}
+  .planner .grip::after {width:5px;height:22px}
+}

@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {openDatabase,saveObject,object} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {token,digest} from '../server/security.mjs';
-import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours} from '../platform/planning-model.mjs';
+import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours,shiftBooking,durationDays,darkInk,validateStaff} from '../platform/planning-model.mjs';
 import {pageTool,permissionsFor} from '../platform/model.mjs';
 
 const person={name:'Werkstatt 01',colour:colours[0],role:'Produktion',active:true};
@@ -67,6 +67,7 @@ async function setup(t) {
   for(const id of ['one','two'])saveObject(db,'companies',{id,name:id,planId:'komplett',enabled:true,startsOn:'2000-01-01',endsOn:'2099-12-31',seats:10});
   for(const [id,c,role,permissions] of [
     ['admin','one','admin',{}],['other','two','admin',{}],
+    ['personal','one','member',{planning:'own',orders:'read'}],['solo','one','member',{planning:'own'}],
     ['reader','one','member',{planning:'read'}],['writer','one','member',{planning:'write'}],
     ['dispatcher','one','member',{planning:'write',orders:'read'}],['denied','one','member',{orders:'write'}]
   ]) {
@@ -196,4 +197,125 @@ test('independent multi-day work, deliveries, montages and conversions share the
   assert.equal((await post(work,true)).status,400);
   const e=data.events[0];
   assert.equal((await api('events/'+e.id,'PUT',{revision:1,value:{...work,title:'Test'}})).status,200);
+});
+
+test('handles move whole days, clamp at one day and leave linked deliveries at one day',()=>{
+  const span={start:'2028-02-28',end:'2028-03-01'};
+  assert.equal(durationDays(span),3);
+  assert.deepEqual(shiftBooking(span,'end',-1),{start:span.start,end:'2028-02-29'});
+  assert.deepEqual(shiftBooking(span,'move',2),{start:'2028-03-01',end:'2028-03-03'});
+  assert.deepEqual(shiftBooking(span,'start',-4),{start:'2028-02-24',end:span.end});
+  assert.deepEqual(shiftBooking(span,'start',10),{start:span.end,end:span.end});
+  assert.deepEqual(shiftBooking(span,'end',-8),{start:span.start,end:span.start});
+  assert.deepEqual(shiftBooking({...booking,linked:true},'end',3),{start,end:start});
+  assert.deepEqual(shiftBooking({...booking,linked:true},'move',1),{start:next,end:next});
+  assert.deepEqual(shiftBooking({start:'9998-12-30',end:'9998-12-31'},'move',2),{start:'9998-12-30',end:'9998-12-31'});
+});
+test('team colours accept custom hex, offer twenty defaults and give light and dark colours readable labels',()=>{
+  assert.equal(new Set(colours).size,20);
+  for(const colour of [...colours,'#fFEFcA']) assert.equal(validateStaff({...person,colour}).colour,colour.toLowerCase());
+  for(const colour of [null,'#fff','#112233;','red','url(foo)']) assert.throws(()=>validateStaff({...person,colour}),{status:400});
+  assert.ok(darkInk('#ffffaa'));
+  assert.ok(!darkInk('#101020'));
+});
+test('bulk linking existing accounts is atomic, unique per company and does not grant rights or create logins',async t=>{
+  const {api,db}=await setup(t);
+  saveObject(db,'companies',{...object(db,'companies','one'),seats:40});
+  const accounts=Array.from({length:24},(_,i)=>'staff'+i);
+  const insert=db.prepare("INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,'one',?,?,'member','{}','unused',0,?)");
+  for (const id of accounts) insert.run(id,id+'@example.test','Team '+id,new Date().toISOString());
+  db.prepare("UPDATE users SET enabled=0 WHERE id='denied'").run();
+  const active=()=>db.prepare("SELECT count(*) n FROM users WHERE enabled=1 AND company_id='one'").get().n;
+  const seats=active();
+  const link=(userIds,u)=>api('import','POST',{userIds},u);
+  const roster=(await api()).data.accounts;
+  assert.ok(!roster.some(p=>['denied','other'].includes(p.id)));
+  assert.deepEqual(Object.keys(roster[0]).sort(),['id','name']);
+  assert.equal((await link(['staff0','other'])).status,400);
+  assert.equal((await link(['denied'])).status,400);
+  assert.equal((await link(['staff0','staff0'])).status,400);
+  assert.equal((await link(['staff0'],'reader')).status,403);
+  assert.equal((await api()).data.staff.length,0);
+  const result=await link(accounts,'writer');
+  assert.equal(result.status,201);
+  assert.equal(active(),seats);
+  assert.equal(result.data.staff.length,24);
+  assert.equal(new Set(result.data.staff.map(p=>p.colour)).size,24);
+  assert.equal((await link(['reader','staff0'])).status,409);
+  assert.equal((await api()).data.staff.length,24);
+  assert.equal(db.prepare("SELECT permissions FROM users WHERE id='staff0'").get().permissions,'{}');
+  assert.equal((await api('staff','POST',{revision:0,value:{...person,userId:'staff0'}})).status,409);
+  assert.equal((await api('staff','POST',{revision:0,value:{...person,userId:'other'}})).status,400);
+  const read=(await api('','GET',undefined,'reader')).data;
+  assert.equal(read.staff.length,24);
+  assert.ok(!('accounts' in read));
+  assert.ok(read.staff.every(p=>!('userId' in p)));
+});
+
+test('a personal login sees only its linked assignments and history, never other staff or unassigned deliveries',async t=>{
+  const {api,add,db}=await setup(t);
+  const a=await add(),b=await add('Werkstatt 02');
+  const personal=async (u='personal')=>(await api('','GET',undefined,u)).data;
+  const post=value=>api('events','POST',{revision:0,value});
+  const shared={...booking,staffIds:[a.id,b.id],orderId:'ab'};
+  assert.equal((await post(shared)).status,201);
+  assert.equal((await post({...booking,title:'Andere Arbeit',staffIds:[b.id],start:next,end:next})).status,201);
+  assert.deepEqual(await personal(),{staff:[],orders:[],events:[],own:true,myStaffId:''});
+  assert.equal((await api('/planung.html','GET',undefined,'solo')).status,200);
+  for (const key of ['staff','events','import']) assert.equal((await api(key,'POST',{},'personal')).status,403);
+  const link=(p,userId,revision=1)=>api('staff/'+p.id,'PUT',{value:{...p,userId},revision});
+  assert.equal((await link(a,'personal')).status,200);
+  assert.equal((await link(b,'solo')).status,200);
+  const mine=await personal();
+  assert.ok(mine.own);
+  assert.equal(mine.myStaffId,a.id);
+  assert.equal(mine.staff.length,1);
+  assert.equal(mine.staff[0].name,'personal');
+  assert.equal(mine.events.length,1);
+  assert.deepEqual(mine.events[0].staffIds,[a.id]);
+  assert.equal(mine.orders.length,1);
+  assert.doesNotMatch(JSON.stringify(mine),/Andere Arbeit|Werkstatt 02|accounts|userId|Privat/);
+  assert.ok(!JSON.stringify(mine).includes(b.id));
+  assert.deepEqual((await personal('solo')).orders,[]);
+  assert.equal((await personal('solo')).events.length,2);
+  const planned=(await api()).data.events.find(e=>e.linked);
+  assert.equal((await api('events','POST',{revision:0,value:{...planned,staffIds:[a.id]},orderRevision:1,allowOverlap:true})).status,201);
+  assert.equal((await personal()).events.filter(e=>e.linked).length,1);
+  assert.ok(!(await personal('solo')).events.some(e=>e.linked));
+  db.prepare("UPDATE users SET name='Werkstatt 03' WHERE id='personal'").run();
+  assert.equal((await personal()).staff[0].name,'Werkstatt 03');
+  assert.equal((await link(a,'',2)).status,200);
+  assert.deepEqual((await personal()).events,[]);
+  assert.equal((await api()).data.events.length,3);
+});
+test('personal permission is assignable only to planning',async t=>{
+  const {api}=await setup(t);
+  const set=permissions=>api('/api/company/users/denied','PATCH',{role:'member',permissions});
+  assert.equal((await set({orders:'own'})).status,400);
+  const result=await set({planning:'own'});
+  assert.equal(result.status,200);
+  assert.equal(result.data.permissions.planning,'own');
+});
+
+test('personal changes to shared work keep other dates intact, including conflict and stale checks for holidays',async t=>{
+  const {api,add}=await setup(t);
+  const a=await add(),b=await add('Montage 01');
+  const post=value=>api('events','POST',{revision:0,value},'writer');
+  const original={...booking,staffIds:[a.id,b.id]};
+  const work=await post(original),path='events/'+work.data.savedId;
+  const away={...booking,start:next,end:next,staffIds:[a.id],kind:'holiday',title:''};
+  assert.equal((await post({...away,orderId:'ab'})).status,400);
+  const holiday=await post(away);
+  assert.equal(holiday.data.events.find(e=>e.kind==='holiday').title,'Ferien');
+  const resize=(onlyStaffId,allowOverlap=false)=>api(path,'PUT',{revision:1,value:{...original,end:next},onlyStaffId,allowOverlap},'writer');
+  assert.equal((await resize('unknown')).status,400);
+  assert.equal((await resize(a.id)).status,409);
+  assert.deepEqual((await api()).data.events.find(e=>e.kind==='work').staffIds,original.staffIds);
+  const moved=await resize(b.id);
+  assert.equal(moved.status,200);
+  const entries=moved.data.events.filter(e=>e.kind==='work');
+  assert.equal(entries.length,2);
+  assert.deepEqual(entries.find(e=>e.end===next).staffIds,[b.id]);
+  assert.deepEqual(entries.find(e=>e.end===start).staffIds,[a.id]);
+  assert.equal((await resize(a.id,true)).status,409);
 });
