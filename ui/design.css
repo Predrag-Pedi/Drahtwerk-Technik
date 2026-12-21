@@ -128,9 +128,6 @@ body.suite-page{margin:0;background:radial-gradient(ellipse at 80% 0%,#deebfc88,
 .suite-technik .tabs .tab{min-height:44px;padding:9px 16px}
 .suite-technik .controls{gap:14px}
 .suite-technik .result{padding:10px 14px;margin:12px 0}
-.suite-technik #panel-litzen .tablewrap,.suite-technik #panel-kupfer .tablewrap{max-height:none;overflow:visible}
-.suite-technik #panel-abb .tablewrap{max-height:70dvh;overflow:auto}
-.suite-technik #panel-abb th{position:sticky;top:0;z-index:1;background:var(--theme-raised,#f4f7fb)}
 .suite-drahtfarben .tools{padding:10px 12px;gap:10px;margin-bottom:12px}
 .suite-drahtfarben .section{margin-bottom:12px}
 .suite-drahtfarben .section h2{padding:10px 12px;margin:0;font-size:15px}

@@ -1,4 +1,3 @@
-import {tableExcerpt} from './table-excerpt.mjs';
 import {selectWire, wireRows} from './workshop-model.mjs';
 import {can, serverMode} from './client.mjs';
 import {loadWorkshop} from './workshop-client.mjs';
@@ -30,19 +29,11 @@ function showRows(table, rows, cells) {
     tr.translate = false;
     for (const value of cells(row)) tr.insertCell().textContent = value;
   }
-  const refresh = tableExcerpt(table);
   return pick => {
     const index = rows.indexOf(pick);
     for (const tr of table.rows) {
       tr.classList.toggle('selected', tr.sectionRowIndex === index);
     }
-    refresh();
-    if (index < 0) return;
-    const wrap = table.closest('.tablewrap');
-    if (wrap.scrollHeight <= wrap.clientHeight) return;
-    const row = table.rows[index].getBoundingClientRect(), box = wrap.getBoundingClientRect();
-    const top = box.top + wrap.querySelector('thead').getBoundingClientRect().height;
-    if (row.top < top || row.bottom > box.bottom) wrap.scrollTop += row.top - top;
   };
 }
 
@@ -133,7 +124,6 @@ async function mount(tool, prefix, render) {
   }
 }
 
-let refreshWire;
 function drawWire() {
   const input = byId('litAmp'), type = byId('litType').value, amps = input.valueAsNumber;
   const empty = !input.value && !input.validity.badInput;
@@ -147,10 +137,8 @@ function drawWire() {
     element('strong', pick[0] + ' mm²'), element('small', pick[type==='normal'?1:2] + ' · nur Tabellenvergleich'));
   byId('litRows').innerHTML = wireRows.map(([area, normal, special], i) =>
     `<tr class="${pick===wireRows[i]?'selected':''}"><td><b>${area} mm²</b></td><td class="${normal?'':'na'}">${normal||'–'}</td><td class="${special?'':'na'}">${special||'–'}</td></tr>`).join('');
-  refreshWire();
 }
 if (can('wires')) {
-  refreshWire = tableExcerpt(byId('litRows'));
   byId('litType').onchange = byId('litAmp').oninput = drawWire;
   drawWire();
 }
