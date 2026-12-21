@@ -1,0 +1,502 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {request} from 'node:http';
+import {resolve,join} from 'node:path';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {openDatabase,saveObject,object} from '../server/db.mjs';
+import {createApp} from '../server/app.mjs';
+import {token,digest} from '../server/security.mjs';
+import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours,shiftBooking,durationDays,darkInk,validateStaff} from '../platform/planning-model.mjs';
+import {calendarOf,defaultWeek,weekTotal,validateWeek,distribute,validateYear,publicEvents,suggestions,weekLoad,plannedMinutes,weekdayCounts} from '../platform/planning-hours.mjs';
+import {firstOccurrence,visibleRuns,occurs} from '../platform/planning-model.mjs';
+import {bookingGroups,weekView} from '../platform/planning-view.mjs';
+import {swissData} from '../server/swiss-holidays.mjs';
+import {pageTool,permissionsFor} from '../platform/model.mjs';
+
+const person={name:'Werkstatt 01',colour:colours[0],role:'Produktion',active:true};
+const start='2027-01-04',next='2027-01-05';
+const booking={kind:'work',title:'Aufbau',start,end:start,staffIds:['p']};
+const order={number:'AU-0100-100000',project:'UV Werkstatt',deliveryDate:start,status:'open',reference:'Ref',
+  internalNotes:'Privat',items:[{price:2800}],sourceOfferSnapshot:{customer:'Privat'}};
+
+test('Swiss planning dates cover full ISO weeks through leap days, year changes and DST',()=>{
+  assert.equal(weekNumber('2027-01-01'),53);
+  assert.equal(weekNumber(start),1);
+  assert.equal(addDays('2028-02-28',1),'2028-02-29');
+  for(const day of ['2026-03-29','2026-10-25','2026-12-31']) {
+    const week=calendarDays(day);
+    assert.equal(week.length,7);
+    assert.equal(new Date(week[0]).getUTCDay(),1);
+    assert.equal(new Date(week[6]).getUTCDay(),0);
+    assert.ok(week.includes(day));
+  }
+  const dates=calendarDays('2026-08-01',true);
+  assert.equal(dates.length,42);
+  assert.equal(dates[0],'2026-07-27');
+  assert.equal(dates.at(-1),'2026-09-06');
+});
+test('staff, date ranges, custom work and adjacent shifts are validated',()=>{
+  const staff=[{...person,id:'p'}];
+  for(const value of [{start:'2026-02-29'},{end:'2026-01-01'},{from:'12:00'}, {from:'16:30',to:'15:00'},
+    {staffIds:[]},{staffIds:['p','p']},{staffIds:['other']},{kind:'away',orderId:'one'},{kind:'__proto__'},{title:'   '}])
+    assert.throws(()=>validateBooking({...booking,...value},staff),{status:400});
+  const morning=validateBooking({...booking,end:next,from:'08:30',to:'11:00'},staff);
+  assert.ok(overlaps(morning,booking));
+  assert.ok(!overlaps(morning,{...booking,start:next,end:next,from:'11:00',to:'17:00'}));
+  assert.ok(overlaps(morning,{...booking,start:next,end:next,from:'10:59',to:'12:00'}));
+});
+test('shared cells sort by time and only split multi-day bars where the assignments change',()=>{
+  const days=calendarDays(start);
+  const pm={...booking,id:'pm',start:addDays(start,-1),end:days[4],from:'13:00',to:'17:00'};
+  const am={...booking,id:'am',start:next,end:days[2],from:'07:30',to:'12:00'};
+  const extra={...am,id:'other',start:days[3],end:days[3]};
+  assert.deepEqual(bookingGroups([pm,am,extra],days),[
+    {start:0,end:0,entries:[pm]},
+    {start:1,end:2,entries:[am,pm]},
+    {start:3,end:3,entries:[extra,pm]},
+    {start:4,end:4,entries:[pm]}
+  ]);
+  assert.deepEqual(bookingGroups([pm,am],[next]),[{start:0,end:0,entries:[am,pm]}]);
+  assert.deepEqual(bookingGroups([pm],days),[{start:0,end:4,entries:[pm]}]);
+  assert.deepEqual(bookingGroups([pm,am],[days[6]]),[]);
+});
+test('one staff row keeps both jobs editable and only the outer resize handles for a split booking',t=>{
+  const previous=globalThis.document;
+  globalThis.document={documentElement:{lang:'de-CH'}};
+  t.after(()=>{globalThis.document=previous;});
+  const days=calendarDays(start),staff=[{...person,id:'p'}],calendar=calendarOf({});
+  const pm={...booking,id:'pm',end:days[2],from:'13:00',to:'17:00'};
+  const am={...booking,id:'am',start:next,end:next,from:'07:30',to:'12:00'};
+  const all=[pm,am];
+  const view={days,staff,day:next,calendar,events:all,all,load:weekLoad(staff,all,days,calendar),writable:true};
+  const html=weekView(view);
+  assert.equal(html.match(/class="week-row"/g).length,1);
+  assert.equal(html.match(/class="booking-stack"/g).length,1);
+  assert.equal(html.match(/data-event="pm"/g).length,3);
+  assert.equal(html.match(/data-edge="start"/g).length,2);
+  assert.equal(html.match(/data-edge="end"/g).length,2);
+  assert.doesNotMatch(html,/class="clash"/);
+  const phone=weekView({...view,mobile:true,writable:false});
+  assert.match(phone,/booking-stack[\s\S]*data-event="am"[\s\S]*data-event="pm"/);
+  assert.doesNotMatch(phone,/data-edge|data-add|data-adjustable/);
+  const crowded=[...all,{...am,id:'extra'},{...pm,id:'other'}];
+  const full=weekView({...view,events:crowded,all:crowded,mobile:true});
+  assert.equal(full.match(/data-event=/g).length,4);
+  assert.match(full,/class="stack-more"/);
+  assert.match(full,/class="clash"/);
+});
+test('licence upgrade adds planning once to Komplett and keeps custom plans and existing staff grants',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'planning-')),file=join(dir,'test.sqlite');
+  let db=openDatabase(file);
+  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+  for(const id of ['komplett','custom']) saveObject(db,'plans',{id,modules:['offers','cad']});
+  db.exec('PRAGMA user_version=6'); db.close();
+  db=openDatabase(file);
+  const plan=object(db,'plans','komplett');
+  assert.deepEqual(plan.modules,['offers','cad','planning']);
+  assert.deepEqual(object(db,'plans','custom').modules,['offers','cad']);
+  const company={enabled:true,startsOn:'2000-01-01',endsOn:'2099-12-31'};
+  assert.equal(pageTool('planung.html'),'planning');
+  assert.equal(permissionsFor({role:'member',permissions:{orders:'write'}},company,plan).planning,'none');
+  assert.equal(permissionsFor({role:'admin'},company,plan).planning,'write');
+  assert.equal(permissionsFor({role:'member',permissions:{planning:'write'}},company,{modules:['offers']}).planning,'none');
+  saveObject(db,'plans',{id:'komplett',modules:['offers']});
+  db.close();db=openDatabase(file);
+  assert.deepEqual(object(db,'plans','komplett').modules,['offers']);
+});
+
+async function setup(t) {
+  const db=openDatabase(':memory:'),auth={};
+  for(const id of ['one','two'])saveObject(db,'companies',{id,name:id,planId:'komplett',enabled:true,startsOn:'2000-01-01',endsOn:'2099-12-31',seats:10});
+  for(const [id,c,role,permissions] of [
+    ['admin','one','admin',{}],['other','two','admin',{}],
+    ['personal','one','member',{planning:'own',orders:'read'}],['solo','one','member',{planning:'own'}],
+    ['reader','one','member',{planning:'read'}],['writer','one','member',{planning:'write'}],
+    ['dispatcher','one','member',{planning:'write',orders:'read'}],['denied','one','member',{orders:'write'}]
+  ]) {
+    db.prepare('INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,0,?)')
+      .run(id,c,id,id,role,JSON.stringify(permissions),'unused',new Date().toISOString());
+    const sid=token();
+    db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(sid),id,c,'csrf',Date.now()+3600000,Date.now());
+    auth[id]={Cookie:'test-session='+sid,'X-CSRF-Token':'csrf','X-Company-Id':c,'X-User-Id':id};
+  }
+  for (const [company,id] of [['one','ab'],['two','other-order']]) {
+    db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?)').run(company,'orders',id,JSON.stringify({...order,id}),1,'admin',new Date().toISOString());
+  }
+  // Bind an ephemeral port, then use the same origin for the browser request checks.
+  const origin='http://localhost';
+  const app=createApp({db,root:resolve(import.meta.dirname,'..'),origin});
+  await new Promise(done=>app.listen(0,'127.0.0.1',done));
+  t.after(async()=>{await new Promise(done=>app.close(done));db.close();});
+  const api=(path='',method='GET',body,user='admin',headers={})=>new Promise((done,reject)=>{
+    const r=request({hostname:'127.0.0.1',port:app.address().port,method,
+      path:path.startsWith('/')?path:'/api/company/planning'+(path?'/'+path:''),
+      headers:{Host:'localhost',Origin:origin,'Content-Type':'application/json',...(body?{'Content-Length':Buffer.byteLength(JSON.stringify(body))}:{}),...auth[user],...headers}},res=>{
+      let raw='';
+      res.on('data',s=>raw+=s);
+      res.on('end',()=>done({status:res.statusCode,data:res.headers['content-type']?.includes('json')?JSON.parse(raw):raw}));
+    });
+    r.on('error',reject);r.end(body===undefined?undefined:JSON.stringify(body));
+  });
+  const add=async (name='Werkstatt 01')=>{
+    const {data,status}=await api('staff','POST',{revision:0,value:{...person,name}});
+    assert.equal(status,201);
+    return data.staff.find(p=>p.name===name);
+  };
+  return {api,db,add};
+}
+test('page, staff, bookings and order choices enforce company isolation and separate permissions',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add();
+  for(const path of ['/planung.html','']) {
+    assert.equal((await api(path,'GET',undefined,'denied')).status,403);
+    assert.equal((await api(path,'GET',undefined,'reader')).status,200);
+  }
+  for(const collection of ['staff','events']) assert.equal((await api(collection,'POST',{},'reader')).status,403);
+  assert.equal((await api('staff','POST',{},'admin',{'X-CSRF-Token':''})).status,403);
+  assert.equal((await api('','GET',undefined,'admin',{'X-Company-Id':'two'})).status,409);
+  assert.equal((await api('staff/'+p.id,'PUT',{value:person,revision:1},'other')).status,404);
+  assert.equal((await api('','GET',undefined,'other')).data.staff.length,0);
+  assert.equal((await api('','GET',undefined,'reader')).data.events.length,0);
+  assert.deepEqual((await api('','GET',undefined,'reader')).data.orders,[]);
+  const work={...booking,staffIds:[p.id],orderId:'ab'};
+  const post=(value,user)=>api('events','POST',{revision:0,value},user);
+  assert.equal((await post(work,'writer')).status,403);
+  assert.equal((await post(work,'other')).status,400);
+  assert.equal((await post({...work,orderId:'other-order'})).status,400);
+  assert.equal((await post(work,'dispatcher')).status,201);
+  const view=(await api('','GET',undefined,'reader')).data;
+  assert.equal(view.events.length,1);
+  assert.equal(view.events[0].number,order.number);
+  assert.doesNotMatch(JSON.stringify(view),/Privat|2800|sourceOffer/);
+  assert.equal((await api('/api/records/planningEvents')).status,404);
+  const activity=(await api('/api/company/users/history')).data.filter(a=>a.action.startsWith('planning.'));
+  assert.deepEqual(activity.map(a=>a.target),['Aufbau',person.name]);
+});
+
+
+test('one order delivery for two people follows the order both ways and rolls back on conflicts',async t=>{
+  const {api,db,add}=await setup(t);
+  const first=await add(),second=await add('Montage 01');
+  const snapshot=(await api()).data;
+  assert.doesNotMatch(JSON.stringify(snapshot),/Privat|2800|sourceOffer/);
+  assert.equal(snapshot.events.length,1);
+  const value={...snapshot.events[0],staffIds:[first.id,second.id],notes:'Treffpunkt Werkstatt'};
+  const create={value,revision:0,orderRevision:1};
+  const assigned=await api('events','POST',create,'dispatcher');
+  assert.equal(assigned.status,201);
+  assert.equal(assigned.data.events.length,1);
+  const saved=assigned.data.events[0], path='events/'+saved.id;
+  assert.equal((await api('events','POST',create)).status,409);
+  const patch=(revision,deliveryDate,status='progress')=>api('/api/company/orders/ab','PATCH',{revision,value:{...order,deliveryDate,status}});
+  assert.equal((await patch(1,next)).status,200);
+  const [moved]=(await api()).data.events;
+  assert.equal(moved.start,next);
+  assert.equal(moved.end,next);
+  assert.equal(moved.id,saved.id);
+  assert.deepEqual(moved.staffIds,value.staffIds);
+  const move={value,revision:1,orderRevision:2};
+  assert.equal((await api(path,'PUT',{...move,orderRevision:1})).status,409);
+  assert.equal((await api(path,'PUT',move,'dispatcher')).status,403);
+  assert.equal((await api('events','POST',{revision:0,value:{...booking,staffIds:[second.id]}})).status,201);
+  assert.equal((await api(path,'PUT',move)).status,409);
+  const stored=()=>JSON.parse(db.prepare("SELECT data FROM records WHERE company_id='one' AND area='orders'").get().data);
+  assert.equal(stored().deliveryDate,next);
+  const result=await api(path,'PUT',{...move,allowOverlap:true});
+  assert.equal(result.status,200);
+  assert.deepEqual(stored(),{...order,id:'ab',status:'progress'});
+  assert.equal((await api(path,'DELETE',{revision:1})).status,409);
+  await patch(3,'');
+  assert.ok(!(await api()).data.events.some(e=>e.linked));
+  await patch(4,start,'cancelled');
+  assert.ok(!(await api()).data.events.some(e=>e.linked));
+  await patch(5,next);
+  assert.equal((await api()).data.events.find(e=>e.linked).notes,value.notes);
+  const removed=await api(path,'DELETE',{revision:2});
+  assert.equal(removed.status,200);
+  assert.deepEqual(removed.data.events.find(e=>e.linked).staffIds,[]);
+  assert.equal(stored().deliveryDate,next);
+});
+test('independent multi-day work, deliveries, montages and conversions share the same conflict checks',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add();
+  const post=(value,allowOverlap=false)=>api('events','POST',{revision:0,value,allowOverlap},'writer');
+  const work={...booking,end:next,from:'08:00',to:'12:00',staffIds:[p.id]};
+  const {data}=await post(work);
+  for(const kind of ['delivery','assembly','conversion']) {
+    const entry={...work,kind,start:next,from:'11:50',to:'14:00'};
+    assert.equal((await post(entry)).status,409);
+    const pending=await post({...entry,staffIds:[]});
+    assert.equal(pending.status,201);
+    const result=await post({...entry,from:'12:00'});
+    assert.equal(result.status,201);
+    const match=result.data.events.find(e=>e.kind===kind&&e.staffIds.length);
+    assert.equal((await api('events/'+match.id,'DELETE',{revision:1},'other')).status,404);
+    assert.equal((await api('events/'+match.id,'DELETE',{revision:1})).status,200);
+  }
+  const archive={revision:1,value:{...p,active:false}};
+  assert.equal((await api('staff/'+p.id,'PUT',archive)).status,200);
+  assert.equal((await api('staff/'+p.id,'PUT',archive)).status,409);
+  assert.equal((await post(work,true)).status,400);
+  const e=data.events[0];
+  assert.equal((await api('events/'+e.id,'PUT',{revision:1,value:{...work,title:'Test'}})).status,200);
+});
+
+test('handles move whole days, clamp at one day and leave linked deliveries at one day',()=>{
+  const span={start:'2028-02-28',end:'2028-03-01'};
+  assert.equal(durationDays(span),3);
+  assert.deepEqual(shiftBooking(span,'end',-1),{start:span.start,end:'2028-02-29'});
+  assert.deepEqual(shiftBooking(span,'move',2),{start:'2028-03-01',end:'2028-03-03'});
+  assert.deepEqual(shiftBooking(span,'start',-4),{start:'2028-02-24',end:span.end});
+  assert.deepEqual(shiftBooking(span,'start',10),{start:span.end,end:span.end});
+  assert.deepEqual(shiftBooking(span,'end',-8),{start:span.start,end:span.start});
+  assert.deepEqual(shiftBooking({...booking,linked:true},'end',3),{start,end:start});
+  assert.deepEqual(shiftBooking({...booking,linked:true},'move',1),{start:next,end:next});
+  assert.deepEqual(shiftBooking({start:'9998-12-30',end:'9998-12-31'},'move',2),{start:'9998-12-30',end:'9998-12-31'});
+});
+test('team colours accept custom hex, offer twenty defaults and give light and dark colours readable labels',()=>{
+  assert.equal(new Set(colours).size,20);
+  for(const colour of [...colours,'#fFEFcA']) assert.equal(validateStaff({...person,colour}).colour,colour.toLowerCase());
+  for(const colour of [null,'#fff','#112233;','red','url(foo)']) assert.throws(()=>validateStaff({...person,colour}),{status:400});
+  assert.ok(darkInk('#ffffaa'));
+  assert.ok(!darkInk('#101020'));
+});
+test('bulk linking existing accounts is atomic, unique per company and does not grant rights or create logins',async t=>{
+  const {api,db}=await setup(t);
+  saveObject(db,'companies',{...object(db,'companies','one'),seats:40});
+  const accounts=Array.from({length:24},(_,i)=>'staff'+i);
+  const insert=db.prepare("INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,'one',?,?,'member','{}','unused',0,?)");
+  for (const id of accounts) insert.run(id,id+'@example.test','Team '+id,new Date().toISOString());
+  db.prepare("UPDATE users SET enabled=0 WHERE id='denied'").run();
+  const active=()=>db.prepare("SELECT count(*) n FROM users WHERE enabled=1 AND company_id='one'").get().n;
+  const seats=active();
+  const link=(userIds,u)=>api('import','POST',{userIds},u);
+  const roster=(await api()).data.accounts;
+  assert.ok(!roster.some(p=>['denied','other'].includes(p.id)));
+  assert.deepEqual(Object.keys(roster[0]).sort(),['id','name']);
+  assert.equal((await link(['staff0','other'])).status,400);
+  assert.equal((await link(['denied'])).status,400);
+  assert.equal((await link(['staff0','staff0'])).status,400);
+  assert.equal((await link(['staff0'],'reader')).status,403);
+  assert.equal((await api()).data.staff.length,0);
+  const result=await link(accounts,'writer');
+  assert.equal(result.status,201);
+  assert.equal(active(),seats);
+  assert.equal(result.data.staff.length,24);
+  assert.equal(new Set(result.data.staff.map(p=>p.colour)).size,24);
+  assert.equal((await link(['reader','staff0'])).status,409);
+  assert.equal((await api()).data.staff.length,24);
+  assert.equal(db.prepare("SELECT permissions FROM users WHERE id='staff0'").get().permissions,'{}');
+  assert.equal((await api('staff','POST',{revision:0,value:{...person,userId:'staff0'}})).status,409);
+  assert.equal((await api('staff','POST',{revision:0,value:{...person,userId:'other'}})).status,400);
+  const read=(await api('','GET',undefined,'reader')).data;
+  assert.equal(read.staff.length,24);
+  assert.ok(!('accounts' in read));
+  assert.ok(read.staff.every(p=>!('userId' in p)));
+});
+
+test('a personal login sees only its linked assignments and history, never other staff or unassigned deliveries',async t=>{
+  const {api,add,db}=await setup(t);
+  const a=await add(),b=await add('Werkstatt 02');
+  const personal=async (u='personal')=>(await api('','GET',undefined,u)).data;
+  const post=value=>api('events','POST',{revision:0,value});
+  const shared={...booking,staffIds:[a.id,b.id],orderId:'ab'};
+  assert.equal((await post(shared)).status,201);
+  assert.equal((await post({...booking,title:'Andere Arbeit',staffIds:[b.id],start:next,end:next})).status,201);
+  assert.deepEqual(await personal(),{staff:[],orders:[],events:[],own:true,myStaffId:''});
+  assert.equal((await api('/planung.html','GET',undefined,'solo')).status,200);
+  for (const key of ['staff','events','import']) assert.equal((await api(key,'POST',{},'personal')).status,403);
+  const link=(p,userId,revision=1)=>api('staff/'+p.id,'PUT',{value:{...p,userId},revision});
+  assert.equal((await link(a,'personal')).status,200);
+  assert.equal((await link(b,'solo')).status,200);
+  const mine=await personal();
+  assert.ok(mine.own);
+  assert.equal(mine.myStaffId,a.id);
+  assert.equal(mine.staff.length,1);
+  assert.equal(mine.staff[0].name,'personal');
+  assert.equal(mine.events.length,1);
+  assert.deepEqual(mine.events[0].staffIds,[a.id]);
+  assert.equal(mine.orders.length,1);
+  assert.doesNotMatch(JSON.stringify(mine),/Andere Arbeit|Werkstatt 02|accounts|userId|Privat/);
+  assert.ok(!JSON.stringify(mine).includes(b.id));
+  assert.deepEqual((await personal('solo')).orders,[]);
+  assert.equal((await personal('solo')).events.length,2);
+  const planned=(await api()).data.events.find(e=>e.linked);
+  assert.equal((await api('events','POST',{revision:0,value:{...planned,staffIds:[a.id]},orderRevision:1,allowOverlap:true})).status,201);
+  assert.equal((await personal()).events.filter(e=>e.linked).length,1);
+  assert.ok(!(await personal('solo')).events.some(e=>e.linked));
+  db.prepare("UPDATE users SET name='Werkstatt 03' WHERE id='personal'").run();
+  assert.equal((await personal()).staff[0].name,'Werkstatt 03');
+  assert.equal((await link(a,'',2)).status,200);
+  assert.deepEqual((await personal()).events,[]);
+  assert.equal((await api()).data.events.length,3);
+});
+test('personal permission is assignable only to planning',async t=>{
+  const {api}=await setup(t);
+  const set=permissions=>api('/api/company/users/denied','PATCH',{role:'member',permissions});
+  assert.equal((await set({orders:'own'})).status,400);
+  const result=await set({planning:'own'});
+  assert.equal(result.status,200);
+  assert.equal(result.data.permissions.planning,'own');
+});
+
+test('personal changes to shared work keep other dates intact, including conflict and stale checks for holidays',async t=>{
+  const {api,add}=await setup(t);
+  const a=await add(),b=await add('Montage 01');
+  const post=value=>api('events','POST',{revision:0,value},'writer');
+  const original={...booking,staffIds:[a.id,b.id]};
+  const work=await post(original),path='events/'+work.data.savedId;
+  const away={...booking,start:next,end:next,staffIds:[a.id],kind:'holiday',title:''};
+  assert.equal((await post({...away,orderId:'ab'})).status,400);
+  const holiday=await post(away);
+  assert.equal(holiday.data.events.find(e=>e.kind==='holiday').title,'Ferien');
+  const resize=(onlyStaffId,allowOverlap=false)=>api(path,'PUT',{revision:1,value:{...original,end:next},onlyStaffId,allowOverlap},'writer');
+  assert.equal((await resize('unknown')).status,400);
+  assert.equal((await resize(a.id)).status,409);
+  assert.deepEqual((await api()).data.events.find(e=>e.kind==='work').staffIds,original.staffIds);
+  const moved=await resize(b.id);
+  assert.equal(moved.status,200);
+  const entries=moved.data.events.filter(e=>e.kind==='work');
+  assert.equal(entries.length,2);
+  assert.deepEqual(entries.find(e=>e.end===next).staffIds,[b.id]);
+  assert.deepEqual(entries.find(e=>e.end===start).staffIds,[a.id]);
+  assert.equal((await resize(a.id,true)).status,409);
+});
+
+const school={...booking,kind:'school',title:'',weekdays:[1],end:'2027-12-31',except:['2027-02-02','2027-02-09']};
+const dayOff={date:'2027-01-12',label:'Betriebsfrei',part:'full'};
+const calendarYear={year:2027,region:'CH-ZH-ZH-ZH',name:'Zürich',days:[dayOff]};
+const workingWeek=calendarDays(start);
+test('company hours distribute to whole minutes, breaks stay unpaid and partial shifts can share a day',()=>{
+  const week=distribute(defaultWeek(),42.5*60);
+  assert.equal(week[0].to,'17:00');
+  week[4].to='16:30';
+  assert.equal(weekTotal(validateWeek(week)),2520);
+  const calendar=calendarOf({schedule:{week}});
+  const two=[{id:'p'},{id:'q'}];
+  const whole={...booking,end:'2027-01-08',staffIds:['p','q'],orderId:'ab'};
+  assert.equal(plannedMinutes(whole,calendar),5040);
+  let load=weekLoad(two,[whole],workingWeek,calendar);
+  assert.equal(load.target,5040);
+  assert.equal(load.remaining,0);
+  assert.equal(load.overloaded,0);
+  const morning={...booking,from:'07:30',to:'12:00'},afternoon={...booking,from:'13:00',to:'17:00'};
+  assert.equal(plannedMinutes(morning,calendar),270);
+  assert.equal(plannedMinutes(afternoon,calendar),240);
+  assert.equal(plannedMinutes({...booking,from:'11:00',to:'14:00'},calendar),120);
+  load=weekLoad(two,[morning,afternoon,{...booking,from:'17:00',to:'17:30'}],workingWeek,calendar);
+  assert.equal(load.planned,540);
+  assert.equal(load.people.get('p').dates.get(start).remaining,-30);
+  assert.equal(load.overloaded,1);
+  assert.ok(load.remaining>0);
+  assert.equal(weekTotal(distribute(defaultWeek(),2399)),2399);
+  assert.throws(()=>validateWeek(Array(7).fill(null)),{status:400});
+  assert.throws(()=>validateWeek([{...week[0],pause:'14:45'},...week.slice(1)]),{status:400});
+  assert.throws(()=>validateWeek([{...week[0],resume:''},...week.slice(1)]),{status:400});
+});
+test('absence and holiday time is a union of working intervals, even for part-days',()=>{
+  const calendar=calendarOf({years:[{days:[{...dayOff,date:start},{...dayOff,date:next,part:'pm'}]}]});
+  const away={...booking,kind:'holiday',end:next};
+  const entries=publicEvents(calendar,['p']);
+  assert.ok(overlaps(booking,entries[0]));
+  assert.ok(!overlaps({...booking,start:next,end:next,from:'07:00',to:'12:00'},entries[1]));
+  const load=weekLoad([{id:'p'}],[away,{...away,kind:'sick'},booking],workingWeek,calendar);
+  assert.equal(load.publicTime,690);
+  assert.equal(load.absent,270);
+  assert.equal(load.available,1440);
+  assert.equal(load.planned,480);
+  assert.equal(load.overloaded,1);
+  assert.equal(load.remaining,960);
+  assert.equal(weekLoad([{id:'new'}],[],workingWeek,calendar).publicTime,690);
+  for(const kind of ['compensation','military','school','training','sick','accident']) {
+    const event=validateBooking({...booking,kind,title:''},[{id:'p',active:true}]);
+    assert.ok(event.title);
+    assert.equal(weekLoad([{id:'p'}],[event],workingWeek,calendarOf({})).absent,480);
+    assert.throws(()=>validateBooking({...event,orderId:'ab'},[{id:'p',active:true}]),{status:400});
+  }
+});
+test('weekly school, holidays and individual exceptions apply consistently to conflicts, the plan and the totals',()=>{
+  const calendar=calendarOf({years:[calendarYear]});
+  const roster=[{id:'p',active:true}];
+  const series=validateBooking(school,roster,null,calendar.holidays);
+  assert.equal(firstOccurrence(series,calendar.holidays),next);
+  assert.equal(weekdayCounts(series,calendar.holidays)[1],49);
+  assert.equal(visibleRuns([series],workingWeek,calendar.holidays)[0].start,next);
+  assert.equal(weekLoad(roster,[series],workingWeek,calendar).absent,480);
+  for(const d of ['2027-01-12','2027-02-02','2027-02-09']){
+    assert.equal(visibleRuns([series],calendarDays(d),calendar.holidays).length,0);
+    assert.ok(!overlaps(series,{...booking,start:d,end:d},calendar.holidays));
+  }
+  assert.ok(!overlaps(series,{...series,weekdays:[0,2,3,4]},calendar.holidays));
+  assert.ok(overlaps(series,{...booking,start:next,end:next},calendar.holidays));
+  assert.ok(occurs({...series,skipHolidays:false},dayOff.date,calendar.holidays));
+  assert.equal(plannedMinutes({...series,kind:'work'},calendar),49*480);
+  const split=visibleRuns([{...series,weekdays:[0,1,3,4]}],workingWeek,calendar.holidays);
+  assert.deepEqual(split.map(s=>[s.start,s.end]),[[start,next],['2027-01-07','2027-01-08']]);
+  for(const invalid of [{weekdays:[]},{weekdays:[7]},{weekdays:[1,1]},{weekdays:[true]},{except:['2026-12-31']},{except:[],end:start}])
+    assert.throws(()=>validateBooking({...school,...invalid},roster),{status:400});
+  assert.throws(()=>validateBooking({...booking,kind:'delivery',orderId:'ab',linked:true,weekdays:[0]},roster),{status:400});
+});
+test('holiday lookup combines country, canton, district and municipality and does not preselect optional local days',()=>{
+  const name=text=>[{language:'DE',text}];
+  const regions=[{code:'CH-ZH',name:name('Zürich'),children:[{code:'CH-ZH-ZH',name:name('Zürich'),children:[{code:'CH-ZH-ZH-ZH',name:name('Zürich')}]}]}];
+  const raw=['','CH-ZH','CH-ZH-ZH','CH-ZH-ZH-ZH','CH-BE','CH-ZH-AA'].map((code,i)=>({
+    startDate:addDays(start,i),name:name('Tag '+i),type:i===3?'Optional':'Public',nationwide:i===0,
+    temporalScope:i===3?'HalfDay':'FullDay',subdivisions:code?[{code}]:[]}));
+  const parsed=swissData(regions,raw,2027);
+  assert.equal(parsed.regions.length,3);
+  assert.equal(suggestions(parsed.dates,'CH-ZH').length,2);
+  const local=suggestions(parsed.dates,'CH-ZH-ZH-ZH');
+  assert.equal(local.length,4);
+  assert.equal(local[3].part,'pm');
+  assert.ok(local[3].optional);
+  assert.equal(validateYear({...calendarYear,region:'CH-BE-SL-RÜ'}).region,'CH-BE-SL-RÜ');
+  for(const invalid of [{year:2028},{days:[dayOff,dayOff]},{days:[{...dayOff,date:'2027-02-29'}]},{days:[{...dayOff,part:'night'}]}])
+    assert.throws(()=>validateYear({...calendarYear,...invalid}),{status:400});
+});
+test('holiday approval and company hours are scoped, revision checked and applied to present and future personal plans',async t=>{
+  const {api}=await setup(t);
+  const post=(path,value,revision=0,user='admin')=>api(path,'POST',{value,revision},user);
+  const read=async user=>(await api('','GET',undefined,user)).data;
+  const schedule={week:distribute(defaultWeek(),2520)};
+  for(const u of ['reader','solo','denied']) {
+    assert.equal((await post('schedule',schedule,0,u)).status,403);
+    assert.equal((await post('holidays',calendarYear,0,u)).status,403);
+    assert.equal((await api('holidays?year=2027','GET',undefined,u)).status,403);
+  }
+  assert.equal((await api('holidays?year=0')).status,400);
+  assert.equal((await post('schedule',schedule)).status,201);
+  assert.equal((await post('schedule',schedule)).status,409);
+  assert.equal((await post('holidays',calendarYear)).status,201);
+  assert.equal((await post('holidays',calendarYear)).status,409);
+  assert.deepEqual((await read('other')).years,[]);
+  assert.equal((await read('other')).schedule,undefined);
+  const imported=await api('import','POST',{userIds:['solo','personal']});
+  const both=imported.data.staff.map(p=>p.id);
+  const self=await read('solo');
+  assert.equal(self.years[0].days.length,1);
+  assert.equal(weekTotal(self.schedule.week),2520);
+  assert.equal((await post('events',{...booking,start:dayOff.date,end:dayOff.date,staffIds:both})).status,409);
+  const series=await post('events',{...school,staffIds:both});
+  assert.equal(series.status,201);
+  assert.equal((await read('solo')).events[0].staffIds.length,1);
+  assert.equal((await post('events',{...booking,start:next,end:next,staffIds:both})).status,409);
+  assert.equal((await post('events',{...booking,staffIds:both,weekdays:[0,2,3,4],end:'2027-01-08',orderId:'ab'})).status,201);
+  const change=await post('holidays',{...calendarYear,days:[{...dayOff,date:next}]},1);
+  assert.equal(change.data.years.length,1);
+  assert.equal(change.data.years[0].revision,2);
+  assert.ok(!occurs((await read('solo')).events.find(e=>e.kind==='school'),next,calendarOf(change.data).holidays));
+  assert.equal((await post('holidays',{...calendarYear,days:[]},2)).status,201);
+  assert.equal((await read('solo')).years[0].days.length,0);
+});
+test('team readers see neutral absence labels for medical entries belonging to others',async t=>{
+  const {api}=await setup(t);
+  const {data}=await api('import','POST',{userIds:['solo']});
+  const value={...booking,staffIds:[data.staff[0].id],kind:'accident',title:'Private Bezeichnung',notes:'Privat',location:'Ort'};
+  assert.equal((await api('events','POST',{value,revision:0})).status,201);
+  const publicView=(await api('','GET',undefined,'reader')).data.events;
+  assert.equal(publicView[0].kind,'away');
+  assert.doesNotMatch(JSON.stringify(publicView),/accident|Privat|Ort/);
+  assert.equal((await api('','GET',undefined,'solo')).data.events[0].kind,'accident');
+});

@@ -1,4 +1,5 @@
 import {fail} from './security.mjs';
+import {mayReadTool} from '../platform/model.mjs';
 import {tools,documentTools} from '../platform/tools.mjs';
 
 // Keep only IDs in the personal history. Resolve names and permissions afresh,
@@ -23,7 +24,7 @@ export function workspaceHandler({db,body,json,freshSession,requireArea,clock}) 
       ${byId?'AND '+id+'=?':'ORDER BY r.updated_at DESC'}`);
   }
   const readers=new Map(documentTools.map(key=>[key,{one:query(key,true),all:query(key,false)}]));
-  const allowed=(s,key)=>Object.hasOwn(tools,key)&&['read','write'].includes(s.permissions[key]);
+  const allowed=(s,key)=>Object.hasOwn(tools,key)&&mayReadTool(key,s.permissions[key]);
   function lookup(s,area,id) {
     if(!readers.has(area)||!allowed(s,area))return;
     requireArea(s,area);

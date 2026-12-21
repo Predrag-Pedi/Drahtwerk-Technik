@@ -91,7 +91,7 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
     const rows=db.prepare(`SELECT a.at,a.action,a.target,u.name AS actor FROM audit a LEFT JOIN users u
      ON u.id=a.actor AND u.company_id=a.company_id WHERE a.company_id=? AND
      (a.action LIKE 'user.%' OR a.action LIKE 'company.%' OR a.action LIKE 'order.%' OR a.action LIKE 'document.%'
-      OR a.action LIKE 'record.%' OR a.action LIKE 'inventory.%' OR a.action LIKE 'workshop.%'
+      OR a.action LIKE 'record.%' OR a.action LIKE 'inventory.%' OR a.action LIKE 'planning.%' OR a.action LIKE 'workshop.%'
       OR a.action='catalog.imported' OR a.action IN ('offers.leader','orders.leader','profile.saved'))
      ORDER BY a.id DESC LIMIT 100`).all(company);
     const record=db.prepare(`SELECT coalesce(data ->> '$.number',data ->> '$.name',data ->> '$.title') AS label
@@ -101,7 +101,7 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
     for(const r of rows){
      const [type]=r.action.split('.');
      const [area,id]=String(r.target||'').split(':');
-     const key=['record','workshop'].includes(type)?area:({catalog:'offers',offers:'offers',order:'orders',orders:'orders',inventory:'inventory'})[type];
+     const key=['record','workshop'].includes(type)?area:({catalog:'offers',offers:'offers',order:'orders',orders:'orders',inventory:'inventory',planning:'planning'})[type];
      if(key&&!['read','write'].includes(current.permissions[key]))continue;
      if(type==='user'&&r.action!=='user.deputy')r.target=member.get(company,r.target)?.name||'–';
      if(type==='company')r.target=current.company.name;
@@ -109,6 +109,11 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
       const title=({offers:'Offerten',customers:'Kunden',reports:'Regierapporte',cad:'Schema & Dispo'})[area]||area;
       const label=record.get(company,area,id)?.label;
       r.target=label?title+' · '+label:title;
+     }
+     if(type==='planning'){
+       if(r.action==='planning.holidays')r.target=r.target.slice(5);
+       else if(r.action==='planning.schedule')r.target='Einsatzplanung';
+       else r.target=record.get(company,r.action==='planning.staff'?'planningStaff':'planningEvents',r.target)?.label||'Einsatzplanung';
      }
      if(type==='order')r.target=record.get(company,'orders',r.target)?.label||r.target;
      activity.push(r);

@@ -137,3 +137,9 @@ button.tour-command:hover {background: #174e9f;}
   .flow-counter strong {font-size:31px}
   .flow-row>b {white-space:normal;overflow-wrap:anywhere}
 }
+
+.flow-schedule {display:grid;grid-template-columns:auto repeat(3,1fr);gap:5px;align-items:center;font-size:clamp(11px,1.2vw,14px);text-align:center}
+.flow-schedule strong {text-align:left}
+.flow-schedule span {padding:18px 3px;background:var(--theme-blue-soft,#e1ebff);border-left:3px solid #3674dc;border-radius:6px;overflow-wrap:anywhere}
+.flow-schedule span:nth-of-type(n+3) {border-color:#079780;background:var(--theme-teal-soft,#d7f3ea)}
+.flow-schedule span:nth-of-type(odd) {grid-column:span 2}

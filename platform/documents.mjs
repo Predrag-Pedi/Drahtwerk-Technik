@@ -38,12 +38,13 @@ async function load(){
 }
 async function showLinks(d){
  const panel=$('orderLinks'), list=$('orderLinksList');
- panel.hidden=!['reports','offers','cad','heat'].some(area=>can(area));
+ panel.hidden=!['planning','reports','offers','cad','heat'].some(area=>can(area));
  if(panel.hidden)return;
  const item=(path,id,title,detail)=>`<a href="/${path}.html?id=${encodeURIComponent(id)}"><span><b>${title}</b><small translate="no">${esc(detail)}</small></span></a>`;
  const offer=can('offers')&&d.sourceOfferId?item('offerten',d.sourceOfferId,'Offerte',d.sourceOfferNumber):'';
+ const planning=can('planning')?`<a data-ui-text href="/planung.html?order=${encodeURIComponent(d.id)}"><span><b>Einsatzplanung</b><small>Team und Liefertermine</small></span></a>`:'';
  const create=can('reports',true)?`<a data-ui-text class="order-new-report" href="/regierapport.html?order=${encodeURIComponent(d.id)}">+ Regierapport erstellen</a>`:'';
- list.innerHTML=offer+create;
+ list.innerHTML=planning+offer+create;
  try{
   const links=await api('/company/orders/'+encodeURIComponent(d.id)+'/links',{timeoutMs:15000});
   if(selected!==d)return;
@@ -53,10 +54,10 @@ async function showLinks(d){
    ...(links.heat||[]).map(r=>item('waermeberechnung',r.id,'Wärmeberechnung',r.title))
   ];
   const hint=links.cad||links.heat?'<p data-ui-text>Planungsprojekte mit gleicher Auftragsnummer erscheinen hier.</p>':'';
-  list.innerHTML='<div class="order-links-list" data-ui-text>'+offer+projects.join('')+reports.join('')+'</div>'+hint+create;
+  list.innerHTML='<div class="order-links-list" data-ui-text>'+planning+offer+projects.join('')+reports.join('')+'</div>'+hint+create;
   panel.hidden=!list.textContent.trim();
  }catch{
-  if(selected===d)list.innerHTML=offer+'<p role="status">Verknüpfungen konnten nicht geladen werden.</p>'+create;
+  if(selected===d)list.innerHTML=planning+offer+'<p role="status">Verknüpfungen konnten nicht geladen werden.</p>'+create;
  }
 }
 function openDocument(d,button){

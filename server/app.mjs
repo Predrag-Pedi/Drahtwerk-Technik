@@ -2,6 +2,7 @@ import {workspaceHandler} from './workspace.mjs';
 import {checkAssignedNumbers} from './numbering.mjs';
 import {projectService} from './projects.mjs';
 import {projectRole} from './project-leaders.mjs';
+import {planningHandler} from './planning.mjs';
 import {inventoryService} from './inventory.mjs';
 import {documentsHandler} from './documents.mjs';
 import {supportService} from './support.mjs';
@@ -16,7 +17,7 @@ import {resolve,extname,sep} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
 import {token,digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
-import {modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
+import {modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
@@ -25,7 +26,7 @@ const json=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'applic
 const sessionPayload=s=>({user:s.user,company:s.company,plan:s.plan,permissions:s.permissions,...(s.user.role==='developer'?{managementCompany:s.managementCompany,support:s.supportInfo}:{}),csrf:s.csrf,expiresAt:new Date(s.expires).toISOString()});
 // Escape HTML delimiters even inside a non-executable JSON script element.
 const sessionMarkup=s=>'<script type="application/json" id="schaltbase-session">'+JSON.stringify(sessionPayload(s)).replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'</script>';
-function validPermissions(value){if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'Berechtigungen fehlen.');return Object.fromEntries(permissionKeys.map(k=>{const v=value[k]??(k==='orders'?value.offers:undefined)??(k==='customers'?(['cad','offers','heat','reports'].some(x=>value[x]==='write')?'write':['cad','offers','heat','reports'].some(x=>value[x]==='read')?'read':'none'):licenseModule(k)==='workshop'?value.workshop:'none')??'none';if(!['none','read','write'].includes(v))fail(400,'Ungültige Berechtigung.');return [k,v];}));}
+function validPermissions(value){if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'Berechtigungen fehlen.');return Object.fromEntries(permissionKeys.map(k=>{const v=value[k]??(k==='orders'?value.offers:undefined)??(k==='customers'?(['cad','offers','heat','reports'].some(x=>value[x]==='write')?'write':['cad','offers','heat','reports'].some(x=>value[x]==='read')?'read':'none'):licenseModule(k)==='workshop'?value.workshop:'none')??'none';if(v!=='none'&&!mayReadTool(k,v))fail(400,'Ungültige Berechtigung.');return [k,v];}));}
 function day(value){const s=text(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)fail(400,'Ungültiges Datum.');return s;}
 function profile(value){const p=emptyProfile();for(const k of Object.keys(profileFields))p[k]=text(value?.[k]??'',k==='street'?400:200);const logo=value?.logo||'';if(logo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo)||logo.length>700000)fail(400,'Logo: PNG, JPEG oder WebP, maximal 500 KB.');if(logo){const bytes=Buffer.from(logo.split(',')[1],'base64'),kind=logo.split(';')[0];if(kind.endsWith('png')&&!bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))||kind.endsWith('jpeg')&&(bytes.length<2||bytes.readUInt16BE(0)!==0xffd8)||kind.endsWith('webp')&&!(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'))fail(400,'Ungültige Bilddatei.');}p.logo=logo;return p;}
 function plan(value,id){const name=text(value.name,80),selected=value.modules;if(!name||!Array.isArray(selected)||!selected.length||selected.some(k=>!Object.hasOwn(modules,k)))fail(400,'Paketname und gültige Module angeben.');if(!Number.isInteger(value.seats)||value.seats<1||value.seats>10000)fail(400,'Benutzeranzahl muss zwischen 1 und 10000 liegen.');return {id,name,modules:[...new Set(selected)],seats:value.seats};}
@@ -52,12 +53,13 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  }
  function freshSession(req,previous){const current=session(req,{management:previous.management,touch:previous.touch});if(!current||current.user.mustChangePassword)fail(401,'Bitte erneut anmelden.');if(current.user.id!==previous.user.id||current.company?.id!==previous.company?.id||current.support?.request.id!==previous.support?.request.id)fail(409,'Anmeldung oder Betrieb wurde gewechselt. Bitte neu laden.');return current;}
  function requireRole(s,...roles){if(!roles.includes(s.user.role))fail(403,'Keine Berechtigung für diese Aktion.');}
- function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!permission||permission==='none'||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
+ function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!mayReadTool(areas[area]||area,permission)||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
  const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
  const projects=projectService({db,body,json,freshSession,requireArea,requireRole,clock});
- const {handle:handleDocuments,saveRecord}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
+ const {handle:handleDocuments,saveRecord,setDeliveryDate}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
+ const handlePlanning=planningHandler({db,body,json,freshSession,requireArea,clock,setDeliveryDate});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
  const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea});
  return http.createServer(async(req,res)=>{
@@ -89,7 +91,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace|planning)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -143,6 +145,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     }
     if(/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/workshop/')||path.startsWith('/api/workshop-files/')){if(await handleWorkshop({req,res,path,method,s}))return;}
+    if(/^\/api\/company\/planning(?:\/|$)/.test(path)){await handlePlanning({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/inventory')){await inventory.handle({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/catalog')){await handleCatalog({req,res,path,method,s});return;}
     const record=path.match(/^\/api\/records\/([A-Za-z]+)(?:\/([^/]+))?$/);
@@ -176,7 +179,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
    if(path==='/sw.js'){res.setHeader('Content-Type','text/javascript');return res.end("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(Promise.all([caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))),self.registration.unregister()])));");}
    // Normalize before route/permission checks; redirect only verified page files.
    const pageWithSlash=/\.html\/+$/i.test(path);
-   let name=path==='/'?'home.html':path.slice(1);if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|index|portal|login|lager|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
+   let name=path==='/'?'home.html':path.slice(1);if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
    const sharedDocumentAsset=/^offerten\/(core|sbr|offer-document|offer-pdf|image-pdf)\.(mjs|css)$/.test(name);
    const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){res.writeHead(302,{Location:s?'/portal.html':'/login.html'});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
    // Workshop assets have no record API but obey the same licence check.

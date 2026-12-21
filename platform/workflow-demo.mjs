@@ -28,6 +28,9 @@ function quoteItems() {
 export function workflowScene(name){
  const e=workflowExample;
  const scenes={
+  team:()=>top('EINSATZPLANUNG','Team verwalten')+row('Werkstatt 01','Schaltanlagenbau',badge('W1','neutral'))+row('Montage 01','Montage',badge('M1'))+row('Service 01','Kundendienst',badge('S1','pending')),
+  delivery:()=>top('LIEFERPLAN','Umbau Lagerhalle',badge('Lieferung','neutral'))+row('Auftrag','AU-0100-100000','Mittwoch')+row('Werkstatt 01','Schaltanlagenbau',badge('08:00 – 11:00','neutral'))+row('Montage 01','Montage',badge('08:00 – 11:00')),
+  schedule:()=>top('MITARBEITERPLAN','Umbau Lagerhalle')+`<div class="flow-schedule"><b></b><b>Mo</b><b>Di</b><b>Mi</b><strong>Werkstatt 01</strong><span>Verdrahtung</span><span>Lieferung</span><strong>Montage 01</strong><span>Montage</span><span>Lieferung</span></div>`+note('Ein Termin für beide Mitarbeitenden.'),
   estimate:()=>top('OFFERTE AN-00104','UV Werkstatt',badge('In Bearbeitung','neutral'))+quoteItems(),
   quote:()=>top('OFFERTE AN-00104','UV Werkstatt',badge('Genehmigt'))+quoteItems()+`<div class="flow-bottom"><span class="flow-action">Auftrag erstellen</span><small>Bestand noch unverändert</small></div>`,
   order:()=>top('AUFTRAG AU-00028','Auftrag erstellt.',badge('Gespeichert'))+`<div class="flow-document"><div><span class="flow-doc-icon">AB</span><strong>Auftragsbestätigung<small>UV Werkstatt</small></strong></div><span>PDF</span></div>`+row('Offerte AN-00104','UV Werkstatt · exkl. MwSt.',quoteTotal)+row('Lagerbuchung','6 LS 1P B13 automatisch abgebucht','24 → 18')+note('Angeliefertes Material ausstehend · 0 von 2 Geräten','pending'),
@@ -49,6 +52,10 @@ export const workflowClips={
  ['booking','Lagerbuchung nachvollziehen','24 Stück vorhanden, 6 verwendet, 18 verbleiben.'],
  ['supplied','Kundenmaterial verfolgen','Teillieferungen erfassen; fehlendes Material bleibt sichtbar.'],
  ['received','Lieferung vervollständigen','Sind alle Kundenpositionen da, wird der Status grün.']]},
+ planning:{title:'Eine Lieferung, zwei Pläne.',description:'Im Lieferplan siehst du die nächsten Lieferungen, Montagen und Umbauten. Teile das Team direkt ein und prüfe die Woche im Mitarbeiterplan.',steps:[
+ ['team','Team anlegen','Wähle für jede Person eine eigene Farbe.'],
+ ['delivery','Lieferung einteilen','Wähle den Termin aus dem Auftrag oder erstelle einen eigenen Eintrag.'],
+ ['schedule','Woche prüfen','Die Lieferung steht für beide Personen im Mitarbeiterplan.']]},
  inventory:{title:'Bestand im Blick. Bis zum letzten Schnitt.',description:'Geräte, Platten und Schienen aus eurem Artikelstamm oder manuell erfassen. Schon in der Offerte seht ihr verfügbare Mengen und Fehlmengen. Gebucht wird beim Erstellen des Auftrags.',steps:[
  ['inventory','Bestand und Fehlmengen sehen','Der Lagerbestand gehört eurer Firma. Lagerplätze sind optional.'],
  ['cuts','Längen aus der Offerte nutzen','SBR und Aufbau dynamisch liefern Stückzahlen und Schnittlängen.'],

@@ -77,7 +77,7 @@ function select(name, manual = false) {
   updateLabel();
   $('demo-title').textContent = panel.dataset.title;
   $('demo-description').textContent = panel.dataset.description;
-  const slug = {orders:'auftraege',inventory:'lager',offers:'offerten',together:'dispo',schema:'schema',dispo:'dispo',rails:'schienenrechner'}[name];
+  const slug = {planning:'einsatzplanung',orders:'auftraege',inventory:'lager',offers:'offerten',together:'dispo',schema:'schema',dispo:'dispo',rails:'schienenrechner'}[name];
   $('demo-detail').href = '/produkte/' + slug + '.html';
   $('demo-detail').textContent = 'Funktionen entdecken';
   document.querySelector('[data-demo-controls]').hidden = !c;

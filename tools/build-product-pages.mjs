@@ -13,7 +13,7 @@ const logo = '<img class="sb-icon" src="/platform/schaltbase-icon.png" width="36
 const brand = `<a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite">${logo}</a>`;
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 const groups = [
-  ['Büro','buero','office','Offerten kalkulieren, Aufträge verwalten und Regiearbeiten erfassen.'],
+  ['Büro','buero','office','Offerten kalkulieren, Aufträge verwalten und das Team einteilen.'],
   ['Planung','planung','cabinet','Schema im Browser zeichnen und daraus die Dispo erstellen.'],
   ['Werkstatt','werkstatt','breaker','Schienen zuschneiden, Material prüfen und Vorgaben nachschlagen.'],
 ];
@@ -90,7 +90,7 @@ function dashboard() {
         ${['rails','wireColors','inventory','ew','spacing'].map(row).join('\n')}
         <a href="/produkte/litzenquerschnitte.html">${icon('wires')}Technische Tabellen</a>
         <small>Büro</small>
-        ${['offers','orders','reports','customers','cad'].map(row).join('\n')}
+        ${['offers','orders','planning','reports','customers','cad'].map(row).join('\n')}
       </div>
       <div class="preview-content">
         <div class="preview-top">
@@ -132,7 +132,7 @@ for(const p of promoted){writeFileSync(`produkte/${p.id}.html`,`<!doctype html><
 <div class="product-hero-copy"><p class="eyebrow">${p.group} <span aria-hidden="true">/</span> ${p.title}</p><h1>${p.headline}</h1><p class="product-intro">${p.intro}</p>
 <div class="product-cta"><a class="button primary" href="${p.app}">Werkzeug öffnen${arrow}</a><a class="product-text-link" href="#ablauf">So funktioniert es</a>${p.id==='schienenrechner'?'<a class="product-text-link" href="/home.html#schienen-demo">Beispiel ausprobieren</a>':''}</div><p class="product-access">Mit deinem Firmenkonto und der passenden Werkzeugfreigabe.</p></div>
 <div class="product-showcase">
-<div class="product-window-bar">${icon(symbol(p))}<strong>${p.title}</strong><span>BEISPIEL</span></div><div id="productPreview" class="product-preview">${['auftraege','lager'].includes(p.id)?workflowScene(p.id==='auftraege'?'quote':'inventory'):p.image?`<img src="/platform/demos/${p.image}" alt="Beispiel einer ${p.id==='schema'?'Schemazeichnung':'Disposition'} in SchaltBase">`:`
+<div class="product-window-bar">${icon(symbol(p))}<strong>${p.title}</strong><span>BEISPIEL</span></div><div id="productPreview" class="product-preview">${['auftraege','lager','einsatzplanung'].includes(p.id)?workflowScene({auftraege:'quote',lager:'inventory',einsatzplanung:'team'}[p.id]):p.image?`<img src="/platform/demos/${p.image}" alt="Beispiel einer ${p.id==='schema'?'Schemazeichnung':'Disposition'} in SchaltBase">`:`
 <div class="product-placeholder"><strong>${p.title}</strong><p>${p.summary}</p></div>`}</div>
 <div class="product-playback"><div><span id="previewStep">01 / 03</span><strong id="previewCaption">${p.steps[0][0]}</strong></div><button type="button" id="productPause" aria-label="Produktvorführung pausieren">Pause</button></div></div></section>${['auftraege','lager'].includes(p.id)?'<p class="section-wrap demo-note">Animierte Produktbeispiele mit fiktiven Artikeln und Musterwerten. Kein Kundenprojekt.</p>':''}
 <section class="product-benefits">

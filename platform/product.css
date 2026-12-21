@@ -15,7 +15,7 @@
 .product-window-bar>span:last-child {font-size:11px;letter-spacing:.08em;color:#c8ddf3;margin-left:auto}
 .product-preview {min-height:385px;padding:26px;background:radial-gradient(var(--theme-dots,#cddced) .9px,transparent 1px) 0 0/16px 16px,var(--theme-inset,#f6faff);display:grid;align-items:safe center;gap:12px;grid-template-columns:minmax(0,1fr)}
 .product-preview>img {height:360px;width:100%;object-fit:contain;background:white;box-shadow:0 5px 15px #13375809}
-.product-page:is([data-product=auftraege],[data-product=lager]) .product-preview {height:auto;min-height:455px;padding:0;align-items:stretch}
+.product-page:is([data-product=auftraege],[data-product=lager],[data-product=einsatzplanung]) .product-preview {height:auto;min-height:455px;padding:0;align-items:stretch}
 .product-preview .flow-scene {min-width:0;height:auto}
 .product-playback {display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--line);gap:15px;background:var(--theme-panel,white)}
 .product-playback>div {display:flex;gap:13px;align-items:center}

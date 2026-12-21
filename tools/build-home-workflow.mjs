@@ -14,7 +14,7 @@ const replace=(html,key,content)=>{
 let home=readFileSync('home.html','utf8');
 home = replace(home, 'offer-calculation', workflowScene('estimate'));
 home = replace(home, 'offer-saved-total', `<b>${quoteTotal}</b>`);
-const tabs = {offers:'Offerte', orders:'Auftrag', schema:'Schema', dispo:'Dispo', together:'Schema + Dispo', inventory:'Lager & Zuschnitt'};
+const tabs = {offers:'Offerte', orders:'Auftrag', planning:'Einsatzplanung', schema:'Schema', dispo:'Dispo', together:'Schema + Dispo', inventory:'Lager & Zuschnitt'};
 home = replace(home, 'workflow-tabs', Object.entries(tabs).map(([id,label], i) =>
  `<button id="tab-${id}" type="button" role="tab" aria-selected="${i===0}" aria-controls="panel-${id}" tabindex="${i===0 ? 0 : -1}" data-demo="${id}">${label}</button>`
 ).join('\n'));

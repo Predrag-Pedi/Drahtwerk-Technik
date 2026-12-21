@@ -133,5 +133,15 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   }
   fail(405,'Methode nicht erlaubt.');
  }
- return {handle,saveRecord};
+ // Called inside the planning transaction. Only the delivery date can change here.
+ function setDeliveryDate(s,id,revision,deliveryDate){
+  requireArea(s,'orders',true);
+  const old=record(s.company.id,'orders',id);
+  if(!old||old.revision!==revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
+  const before=JSON.parse(old.data);
+  const next=validateOrderUpdate({...before,deliveryDate},before);
+  write(s,'orders',id,next);
+  audit(db,s.user.id,s.company.id,'order.updated',id);
+ }
+ return {handle,saveRecord,setDeliveryDate};
 }

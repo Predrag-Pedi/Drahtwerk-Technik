@@ -11,13 +11,14 @@ export const tools = {
   ew:         ['EW-Vorschriften', 'ew.html', 'Unterlagen je Elektrizitätswerk', 'ew'],
   offers:     ['Offerten', 'offerten.html', 'Material und Arbeitszeit kalkulieren', 'quotes'],
   orders:     ['Aufträge', 'auftraege.html', 'Aufträge und Liefertermine', 'orders'],
+  planning:   ['Einsatzplanung', 'planung.html', 'Mitarbeiterplan und Lieferplan für Montage und Umbau', 'calendar'],
   reports:    ['Regierapporte', 'regierapport.html', 'Arbeit, Material und Anfahrt', 'reports'],
   customers:  ['Kundenstamm', 'kunden.html', 'Firmen und Kontaktpersonen', 'clients'],
   cad:        ['Schema & Dispo', 'cad.html', 'Schaltpläne und Aufbau', 'cad'],
   heat:       ['Wärmeberechnung', 'waermeberechnung.html', 'Analyse und Nachweise', 'heat'],
 };
 export const workshop = ['rails','wireColors','inventory','wires','copper','spacing','smissline','uniway','ew'];
-export const office = ['offers','orders','reports','customers','cad','heat'];
+export const office = ['offers','orders','planning','reports','customers','cad','heat'];
 export const documentTools = ['orders','offers','reports','cad'];
 export function initialFavourites(allowed) {
   return [...new Set(['cad','orders','rails','offers',...workshop,...office])].filter(allowed).slice(0,4);
