@@ -15,6 +15,7 @@ const params=new URLSearchParams(location.search);
 let day=swissDay(), month=params.get('view')==='lieferplan', orderId=params.get('order')||'';
 let state=null, busy=false, sequence=0, initial=true, firstVacant='';
 const compactKey=localScope()+'planning.compact';
+const focusKey=localScope()+'planning.focus';
 let compact;
 try { compact=JSON.parse(localStorage.getItem(compactKey)); } catch {}
 const sortStaff = data=>data.staff.sort((a,b)=>Number(b.active)-Number(a.active)||a.name.localeCompare(b.name,'de-CH',{numeric:true}));
@@ -38,7 +39,7 @@ function receive(data) {
   if (!order) orderId='';
   $('orderFilter').hidden=!order;
   if (order) $('orderFilter').innerHTML=`<a href="/auftraege.html?id=${encodeURIComponent(order.id)}" translate="no">${esc(orderName(order))}</a><button id="resetOrder">Alle Aufträge ${icon('x')}</button>`;
-  $('hours').hidden=$('holidays').hidden=$('team').hidden=$('create').hidden=!writable;
+  $('planSettings').hidden=$('create').hidden=!writable;
   $('planStatus').textContent='';
   render();
 }
@@ -77,7 +78,10 @@ function render() {
   $('dragHint').textContent=mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
   $('week').setAttribute('aria-pressed',String(!month));
   $('month').setAttribute('aria-pressed',String(month));
-  $('create').lastElementChild.textContent=month?'Termin planen':'Einsatz planen';
+  const createLabel=month?'Termin planen':'Einsatz planen';
+  $('create').lastElementChild.textContent=createLabel;
+  $('create').setAttribute('aria-label',createLabel);
+  $('create').title=createLabel;
   $('person').querySelector('[value="none"]').hidden=!month;
   $('jump').value=day;
   $('period').innerHTML=periodLabel(days,day,month);
@@ -165,6 +169,47 @@ function edit({event,date=day,staffId}={}) {
   openBooking({state,save,event,writable,defaults:{kind:month?'delivery':'work',start:date,end:date,staffIds,orderId}});
 }
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML=icon(el.dataset.icon);
+
+// Resize the existing board in place so the selected week, filters and scroll
+// position survive the switch. This also works on tablets without Fullscreen API.
+const focusButton=$('planFocus'),manageButton=$('managePlan');
+function setPlanFocus(active) {
+  document.body.classList.toggle('plan-focus',active);
+  const label=active?'Fokusmodus beenden':'Plan vergrössern';
+  focusButton.setAttribute('aria-pressed',String(active));
+  focusButton.setAttribute('aria-label',label);
+  focusButton.title=label;
+  focusButton.innerHTML=icon(active?'shrink':'expand')+'<span>'+label+'</span>';
+}
+try { if (localStorage.getItem(focusKey)==='true') setPlanFocus(true); } catch {}
+focusButton.onclick=()=>{
+  const active=!document.body.classList.contains('plan-focus');
+  setPlanFocus(active);
+  try { localStorage.setItem(focusKey,String(active)); } catch {}
+};
+const optionsOpen=()=>manageButton.getAttribute('aria-expanded')==='true';
+manageButton.onclick=()=>manageButton.setAttribute('aria-expanded',String(!optionsOpen()));
+function closeOptions() { if (optionsOpen()) manageButton.setAttribute('aria-expanded','false'); }
+document.addEventListener('click',e=>{
+  if (!manageButton.contains(e.target)) closeOptions();
+});
+document.addEventListener('focusin',e=>{
+  if (!$('planSettings').contains(e.target)) closeOptions();
+});
+document.addEventListener('keydown',e=>{
+  if (e.defaultPrevented||e.repeat||e.isComposing||drag.active||document.querySelector('dialog[open]')||
+      document.body.classList.contains('suite-menu-open')) return;
+  if (e.key==='Escape'&&optionsOpen()) {
+    closeOptions();
+    manageButton.focus();
+    return;
+  }
+  if (e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if ((e.shiftKey&&e.key.toLowerCase()==='f')||(e.key==='Escape'&&document.body.classList.contains('plan-focus'))) {
+    e.preventDefault();
+    focusButton.click();
+  }
+});
 $('back').onclick=()=>move(-1);
 $('forward').onclick=()=>move(1);
 $('today').onclick=()=>{day=swissDay();render();};
