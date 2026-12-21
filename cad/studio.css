@@ -59,7 +59,36 @@
  #editor .library-scopes button{background:transparent;padding:6px 4px;min-height:27px;border-radius:5px}
  #editor .library-scopes button.active{box-shadow:0 1px 4px #17385e1a;background:var(--theme-blue-soft,#fff);color:var(--theme-link,#165ab4)}
  #editor #templateList{gap:6px}
- #editor .template-card{background:var(--theme-panel,#fff);border-color:var(--theme-line,#dbe5ee);border-radius:8px;padding:7px;min-width:0}
+ #editor .template-card{background:var(--theme-panel,#fff);border-color:var(--theme-line,#dbe5ee);border-radius:8px;padding:7px 31px 7px 7px;min-width:0}
+ #editor .symbol-tile{display:grid;min-width:0;position:relative}
+ #editor .symbol-tile .symbol-card{min-width:0;width:100%}
+ #editor .symbol-tile small{padding-right:18px;overflow-wrap:anywhere}
+ #editor .preview-open{position:absolute;right:4px;bottom:6px;display:grid;place-items:center;width:26px;min-height:27px;padding:0;border:0;background:transparent;color:var(--theme-muted,#597088);border-radius:5px;cursor:zoom-in}
+ #editor .preview-open:hover,#editor .preview-open:focus-visible{background:var(--theme-raised,#e7effa);color:var(--theme-link,#165ab4)}
+ #editor .preview-open:disabled{visibility:hidden}
+ #catalogPreview{width:clamp(350px,calc(74dvh * var(--art-ratio) + 42px),920px);max-width:94vw;max-height:94dvh;padding:0;border:1px solid var(--theme-line,#d6e2ec);border-radius:14px;background:var(--theme-panel,#fff);color:var(--theme-text,#142f48);box-shadow:0 18px 75px #04142550}
+ #catalogPreview[open]{display:flex;flex-direction:column}
+ #catalogPreview::backdrop{background:#07162696}
+ #catalogPreview form{display:flex;flex:none;align-items:center;gap:14px;justify-content:space-between;margin:0;padding:12px 16px}
+ #catalogPreview h2{font-size:15px;line-height:1.4;margin:0 0 3px;overflow-wrap:anywhere}
+ #catalogPreview small{font-size:12px;color:var(--theme-muted,#586f87)}
+ #catalogPreview button{display:grid;place-items:center;min-width:38px;padding:0}
+ #catalogDrawing{min-height:0;height:clamp(120px,calc(min(86vw,880px) / var(--art-ratio)),74dvh);margin:0 12px 12px;padding:10px;background:var(--theme-inset,#f7f9fc);border:1px solid var(--theme-line,#e0e8f1);border-radius:8px}
+ #editor :is(.symbol-picture,.template-picture),#macroSidebar [data-macro-preview]{
+  border-radius:5px;background:var(--theme-inset,#f7f9fc);border:1px solid var(--theme-line,#e5ecf3)
+ }
+ #editor .symbol-picture{padding:4px}
+ #macroSidebar [data-macro-preview]{height:68px;padding:3px;cursor:zoom-in}
+ .template-preview{display:block;width:100%;height:100%}
+ /* Library images are isolated monochrome SVGs. Inline previews can match the
+    background masks to the interface exactly, independently of paper colour. */
+ html[data-theme=dark] #cadLibrary img[data-preview-id]{filter:invert(.94)}
+ .template-preview [fill="#ffffff"]{fill:var(--theme-inset,#f7f9fc)}
+ .template-preview [stroke="#ffffff"]{stroke:var(--theme-inset,#f7f9fc)}
+ html[data-theme=dark] .template-preview [fill="#000000"]{fill:var(--theme-text)}
+ html[data-theme=dark] .template-preview [stroke="#000000"]{stroke:var(--theme-text)}
+ #editor .symbol-picture svg [fill="white"]{fill:var(--theme-inset,#f7f9fc)}
+ #editor .symbol-picture svg text{stroke:none;fill:currentColor}
  #editor .template-card:hover{background:var(--theme-hover,#f5f9ff);border-color:var(--theme-focus,#7faff1)}
  #editor .page-entry{padding:10px 8px;border-radius:7px}
  #editor .page-entry.current{background:var(--theme-blue-soft,#e8f2ff);color:var(--theme-link,#174f9a)}

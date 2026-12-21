@@ -1,5 +1,6 @@
 // German source, English, French and Italian. Technical identifiers remain in the source artwork.
 export default [
+  ["Vorschau vergrössern", "Enlarge preview", "Agrandir l’aperçu", "Ingrandisci anteprima"],
   ["Einspeisung", "Incoming supply", "Alimentation", "Alimentazione"],
   ["Einspeiseblock", "Supply terminal block", "Bloc d’alimentation", "Blocco di alimentazione"],
   ["Einspeiseklemmen", "Supply terminals", "Bornes d’alimentation", "Morsetti di alimentazione"],
