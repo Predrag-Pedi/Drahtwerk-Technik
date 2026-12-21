@@ -110,7 +110,11 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
       const label=record.get(company,area,id)?.label;
       r.target=label?title+' · '+label:title;
      }
-     if(type==='planning')r.target=record.get(company,r.action==='planning.staff'?'planningStaff':'planningEvents',r.target)?.label||'Einsatzplanung';
+     if(type==='planning'){
+       if(r.action==='planning.holidays')r.target=r.target.slice(5);
+       else if(r.action==='planning.schedule')r.target='Einsatzplanung';
+       else r.target=record.get(company,r.action==='planning.staff'?'planningStaff':'planningEvents',r.target)?.label||'Einsatzplanung';
+     }
      if(type==='order')r.target=record.get(company,'orders',r.target)?.label||r.target;
      activity.push(r);
     }

@@ -1,19 +1,29 @@
 import {can} from './client.mjs';
 import {icon} from './tool-icons.mjs';
 import {swissDay} from './model.mjs';
-import {kinds,fieldKinds,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays} from './planning-model.mjs';
+import {weekday,firstOccurrence,kinds,fieldKinds,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays} from './planning-model.mjs';
 import {esc,fmt,personLabel,orderName,times,title} from './planning-view.mjs';
+import {initRepeat,plannedText,repeatFields,shiftButtons} from './planning-repeat.mjs';
+import {calendarOf,publicEvents} from './planning-hours.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
 
+function overlapping(v,state,calendar) {
+  const events=isAway(v.kind)?state.events:state.events.concat(publicEvents(calendar,v.staffIds));
+  return conflicts(v,events,calendar.holidays).map(e=>{
+    if(!e.weekdays&&!v.weekdays)return e;
+    const date=firstOccurrence(v,calendar.holidays,e);
+    return {...e,start:date,end:date};
+  });
+}
 const $=id=>document.getElementById(id);
 const option=(value,text,raw=false)=>`<option value="${esc(value)}"${raw?' translate="no"':''}>${esc(text)}</option>`;
-const heading=(id,label)=>`<div class="modal-head"><h2 id="${id}">${label}</h2><button type="button" data-close aria-label="Schliessen">${icon('x')}</button></div>`;
-function show(dialog) {
+export const heading=(id,label)=>`<div class="modal-head"><h2 id="${id}">${label}</h2><button type="button" data-close aria-label="Schliessen">${icon('x')}</button></div>`;
+export function show(dialog) {
   if (!dialog.open) dialog.showModal();
   for (const b of dialog.querySelectorAll('[data-close]')) b.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if (dialog.hasAttribute('aria-busy')) e.preventDefault();};
 }
-async function submit(dialog,fn) {
+export async function submit(dialog,fn) {
   if (dialog.hasAttribute('aria-busy')) return;
   const error=dialog.querySelector('[role=alert]');
   error.textContent='';
@@ -93,9 +103,9 @@ export function openTeam({state,save,id,onAdded}) {
         <h3>${person?'Mitarbeiter bearbeiten':'Mitarbeiter hinzufügen'}</h3>
         ${!person&&!onAdded&&available.length?`<button type="button" id="importTeam">${icon('clients')}Firmenbenutzer übernehmen <b>${available.length}</b></button>`:''}
         <label>Benutzerkonto<select name="userId" id="linkedUser">
-          ${option('','Ohne Benutzerkonto')+available.map(a=>option(a.id,a.name,true)).join('')}
+          ${option('','Ohne Benutzerkonto · z. B. temporär')+available.map(a=>option(a.id,a.name,true)).join('')}
           ${person?.userId&&!current?option(person.userId,'Konto nicht aktiv'):''}</select></label>
-        <p>Das Leserecht für den eigenen Plan vergibt die Firmenverwaltung.</p>
+        <p>Personen ohne Benutzerkonto haben keinen Zugriff. Die Firmenverwaltung vergibt die Rechte für bestehende Konten.</p>
         <label>Name<input name="name" required maxlength="160" autocomplete="off" value="${esc(person?.name)}"></label>
         <label>Funktion oder Abteilung<input name="role" maxlength="80" placeholder="z. B. Werkstatt" value="${esc(person?.role)}"></label>
         <fieldset class="swatches"><legend>Farbe im Plan</legend>
@@ -158,7 +168,7 @@ export function openTeam({state,save,id,onAdded}) {
 }
 
 export function openBooking({state,save,event,writable,defaults}) {
-  const dialog=$('editor'), draft=event||defaults;
+  const dialog=$('editor'), draft=event||defaults,calendar=calendarOf(state);
   const orderAccess=can('orders'), orderWrite=can('orders',true);
   const existing=event?.revision>0;
   const orderOptions=state.orders.filter(o=>o.status!=='cancelled'||o.id===draft.orderId);
@@ -179,7 +189,7 @@ export function openBooking({state,save,event,writable,defaults}) {
           <p id="sourceHint"></p>
           <button id="existing" type="button" hidden>Bestehende Lieferung öffnen</button>
         </div>
-        <label class="wide">Bezeichnung<input id="jobTitle" maxlength="150" placeholder="Projekt oder Tätigkeit" value="${esc(draft.title)}"></label>
+        <label class="wide">Bezeichnung<input id="jobTitle" maxlength="150" placeholder="Projekt oder Tätigkeit" value="${esc(isAway(draft.kind)&&draft.title===kinds[draft.kind]?'':draft.title)}"></label>
         <label>Von<input type="date" id="start" required value="${draft.start}" min="1000-01-01" max="9998-12-31"></label>
         <label>Bis<input type="date" id="end" required value="${draft.end}" min="${draft.start}" max="9998-12-31"></label>
         ${writable&&!event?.linked?`<div class="wide day-stepper" id="duration">
@@ -187,7 +197,11 @@ export function openBooking({state,save,event,writable,defaults}) {
           <button id="shorter" type="button" aria-label="Einen Tag kürzer">−</button>
           <button id="longer" type="button" aria-label="Einen Tag länger">+</button>
         </div>`:''}
-        <label class="inline wide"><input type="checkbox" id="wholeDay" ${draft.from?'':'checked'}>Ganztägig</label>
+        ${repeatFields(draft,calendar,writable)}
+        <div class="wide repeat-actions">
+          <label class="inline"><input type="checkbox" id="wholeDay" ${draft.from?'':'checked'}>Ganztägig</label>
+          ${writable?'<button type="button" data-portion="am">Vormittag</button><button type="button" data-portion="pm">Nachmittag</button>':''}
+        </div>
         <label id="fromLabel">Beginn<input type="time" id="from" value="${draft.from||'08:00'}"></label>
         <label id="toLabel">Ende<input type="time" id="to" value="${draft.to||'12:00'}"></label>
         <p class="wide" id="timeHint" hidden>Die Uhrzeit gilt an jedem gewählten Tag.</p>
@@ -200,6 +214,7 @@ export function openBooking({state,save,event,writable,defaults}) {
           <p id="noStaffFound" hidden>Keine Treffer</p>
           <div id="assign"></div>
           <p id="assignHint"></p>
+          <p id="plannedHours"></p>
           <div id="conflicts" role="status" hidden></div>
           <label id="agreement" class="inline" hidden><input type="checkbox" id="allow">Trotz Doppelbelegung einplanen</label>
         </div>
@@ -256,11 +271,14 @@ export function openBooking({state,save,event,writable,defaults}) {
     filterAssignees();
   }
   choices(draft.staffIds);
-  function value() {
+  const changed=()=>{$('allow').checked=false;update();};
+  const repeat=initRepeat(draft,calendar,writable,changed);
+  const portions=shiftButtons(calendar,changed);
+  function value(strict=false) {
     const linked=$('sync').checked, full=$('wholeDay').checked;
-    return {title:$('jobTitle').value,kind:$('kind').value,orderId:$('order').value,linked,
+    return repeat({title:$('jobTitle').value,kind:$('kind').value,orderId:$('order').value,linked,
       start:$('start').value,end:linked?$('start').value:$('end').value,from:full?'':$('from').value,to:full?'':$('to').value,
-      staffIds:staffIds(),location:$('place').value,notes:$('notes').value};
+      staffIds:staffIds(),location:$('place').value,notes:$('notes').value},strict);
   }
 
 
@@ -304,14 +322,16 @@ export function openBooking({state,save,event,writable,defaults}) {
     $('jobTitle').required=!v.orderId&&!isAway(v.kind);
     if ($('duration')) {
       const n=durationDays(v);
-      $('duration').hidden=v.linked||!Number.isFinite(n)||n<1;
+      $('duration').hidden=!!v.weekdays||v.linked||!Number.isFinite(n)||n<1;
       $('durationCount').textContent=n;
       $('durationUnit').textContent=n===1?'Tag':'Tage';
       $('shorter').disabled=n<=1;
       $('longer').disabled=v.end>='9998-12-31';
     }
     $('assignHint').textContent=v.staffIds.length?'':fieldKinds.includes(v.kind)?'Die Zuteilung ist auch später möglich.':'Mindestens eine Person auswählen.';
-    const overlaps=conflicts({...v,id:event?.id},state.events);
+    portions();
+    $('plannedHours').innerHTML=plannedText(v,calendar);
+    const overlaps=overlapping({...v,id:event?.id},state,calendar);
     $('conflicts').hidden=!overlaps.length;
     $('agreement').hidden=!overlaps.length||!writable;
     $('allow').required=!!overlaps.length&&writable;
@@ -340,8 +360,13 @@ export function openBooking({state,save,event,writable,defaults}) {
       else if (!['jobTitle','place','notes'].includes(target.id)) update();
       lastStart=$('start').value;
     };
+    $('wholeDay').onchange=()=>{
+      if($('wholeDay').checked||event?.from)return;
+      const s=calendar.week[weekday($('start').value)];
+      if(s){$('from').value=s.from;$('to').value=s.pause||s.to;}
+    };
     if (existing) $('remove').onclick=()=>{
-      const question=event.linked?'Zuteilung, Uhrzeiten und Notizen entfernen? Der Liefertermin im Auftrag bleibt erhalten.':'Diesen Einsatz für alle zugeteilten Personen löschen?';
+      const question=event.weekdays?'Die ganze Serie für alle zugeteilten Personen löschen?':event.linked?'Zuteilung, Uhrzeiten und Notizen entfernen? Der Liefertermin im Auftrag bleibt erhalten.':'Diesen Einsatz für alle zugeteilten Personen löschen?';
       if (confirmMessage(question)) submit(dialog,async()=>{await save('events',event,null);dialog.close();});
     };
   }
@@ -349,7 +374,7 @@ export function openBooking({state,save,event,writable,defaults}) {
     e.preventDefault();
     if (!writable) return;
     submit(dialog,async()=>{
-      const v=validateBooking(value(),state.staff,event);
+      const v=validateBooking(value(true),state.staff,event,calendar.holidays);
       await save('events',event,v,{orderRevision:order()?.revision,allowOverlap:$('allow').checked});
       dialog.close();
     });
@@ -359,11 +384,11 @@ export function openBooking({state,save,event,writable,defaults}) {
 }
 
 export async function adjustBooking({state,save,event,range,staffId}) {
-  const value={...event,...range};
+  const value={...event,...range},calendar=calendarOf(state);
   const orderRevision=state.orders.find(o=>o.id===event.orderId)?.revision;
   const persist=(onlyStaffId,allowOverlap)=>save('events',event,value,{onlyStaffId,allowOverlap,orderRevision});
   const group=event.staffIds.length>1;
-  if (!group&&!event.linked&&!conflicts(value,state.events).length) return persist('',false);
+  if (!group&&!event.linked&&!overlapping(value,state,calendar).length) return persist('',false);
 
   const split=group&&!fieldKinds.includes(event.kind);
   const person=state.staff.find(p=>p.id===staffId);
@@ -389,7 +414,7 @@ export async function adjustBooking({state,save,event,range,staffId}) {
   const single=()=>split&&!$('wholeTeam').checked;
   function update() {
     const staffIds=single()?[staffId]:event.staffIds;
-    const overlaps=conflicts({...value,staffIds},state.events);
+    const overlaps=overlapping({...value,staffIds},state,calendar);
     if (split) $('singleName').hidden=!single();
     $('dragConflicts').innerHTML=conflictDetails(overlaps,staffIds,state.staff);
     $('dragAgreement').hidden=$('dragConflicts').hidden=!overlaps.length;

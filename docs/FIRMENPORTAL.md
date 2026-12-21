@@ -189,14 +189,38 @@ Aushilfen lassen sich über **Ohne Benutzerkonto** mit Namen und Farbe erfassen.
 
 Bei der Übernahme werden zunächst 20 Farben verteilt, danach zusätzliche Farbtöne. Über **Eigene Farbe** lassen sich weitere Farben mit dem Farbwähler oder einem Code wie `#246CA8` festlegen. Die Farben des Teams stehen wieder zur Auswahl. Die Suche berücksichtigt auch Namen und Abteilungen. Im Einsatzformular bei grösseren Teams zeigt **Ausgewählt** die Anzahl der eingeteilten Personen. Antippen zeigt nur diese Personen, auch wenn sie über verschiedene Suchbegriffe hinzugefügt wurden. Ab zwölf aktiven Personen startet die Wochenansicht am grossen Bildschirm automatisch **Kompakt**. Eine abweichende Auswahl bleibt pro Benutzer und Browser gespeichert.
 
+### Arbeitszeiten und Wochenkapazität
+
+Unter **Arbeitszeiten** die Arbeitstage des Betriebs wählen, die Wochenstunden pro Person eintragen und **Gleichmässig verteilen** wählen. Beginn und unbezahlte Pause bleiben dabei pro Tag erhalten. Wer einzelne Zeiten verändert, sieht die neue Wochensumme sofort. Für einen Tag ohne Pause beide Pausenfelder leeren. Ohne gespeicherte Arbeitszeiten gilt die angezeigte Standardwoche von 40 Stunden, Montag bis Freitag von 07.30 bis 12.00 und von 13.00 bis 16.30 Uhr. Die Arbeitszeiten gelten einheitlich für den Betrieb. Änderungen berechnen auch bestehende Planungen neu.
+
+**Wochenkapazität** zeigt die Sollstunden der angezeigten Personen, abzüglich bestätigter Feiertage und Absenzen. Bei Überschneidungen wird jede ausgefallene Minute nur einmal abgezogen. Die verplanten Personenstunden werden davon abgezogen. Der Rest ist frei, ein Defizit erscheint rot. Auf die Leiste klicken, um die täglichen Werte pro Person zu prüfen. Ein überschrittenes Tageslimit bleibt auch bei freien Stunden im übrigen Team sichtbar. Die Berechnung berücksichtigt alle Einsätze der angezeigten Personen, auch wenn ein Suchbegriff oder ein Auftragsfilter einen Teil der Buchungen ausblendet.
+
+Die Angaben dienen der Einsatzplanung. Zwei Personen mit je 42 Stunden ergeben 84 Planstunden. Ein Auftrag ohne Personalzuteilung beansprucht noch keine Stunden. Bei Buchungen mit Uhrzeit zählt die gebuchte Zeit abzüglich der überschneidenden unbezahlten Pause, auch wenn der Einsatz früher beginnt oder später endet. Bei ganztägigen Buchungen über mehrere Kalendertage zählen die normalen Arbeitstage. Ein ausdrücklich einzeln oder über ausgewählte Wochentage gebuchter ganzer Ruhetag zählt mit dem durchschnittlichen Arbeitstag und wird als Überlastung sichtbar. Für abweichende Einsätze Start und Ende angeben.
+
+### Feiertage pro Betrieb
+
+1. Unter **Feiertage** ein Jahr und einen Schweizer Kanton wählen. Wenn verfügbar, zusätzlich den Bezirk oder die Gemeinde auswählen. Eine eindeutig passende Gemeinde aus dem Firmenprofil wird vorgeschlagen.
+2. **Feiertage suchen** lädt die Vorschläge für den gewählten Ort. Optionale Tage sind abgewählt. Halbe Tage werden zunächst als Nachmittag vorgeschlagen. Datum, Bezeichnung und Tagesabschnitt prüfen und bei Bedarf anpassen. Lokale Regelungen können abweichen. Weitere Tage lassen sich manuell ergänzen.
+3. **Feiertage bestätigen** speichert nur die markierten Tage für den Betrieb. Jede Person im Plan erhält dieselben Feiertage, auch bei späterer Aufnahme ins Team. Ein erneutes Bestätigen ersetzt die Liste dieses Jahres. Bestehende Einzeltermine bleiben erhalten. Überschneidungen mit Arbeit werden angezeigt.
+
+Die Daten stammen von der [OpenHolidays API](https://www.openholidaysapi.org/). Der Server fragt schweizweite Daten und Regionen über HTTPS bei `openholidaysapi.org` ab und hält die Antworten bis zu 24 Stunden im Speicher. Die Auswahl des Standorts erfolgt lokal. Es werden keine Firmenadressen, Personen oder Aufträge übermittelt. Bei fehlender Verbindung können Feiertage manuell gepflegt werden. Bestätigte Listen bleiben erhalten.
+
+### Serien und mehrere Einsätze pro Tag
+
+Für **Berufsschule** das Startdatum und die Lernenden wählen, **Wöchentlich an bestimmten Tagen** aktivieren, die gewünschten Wochentage markieren und **Bis Jahresende** oder ein eigenes Enddatum wählen. Schulferien und einzelne freie Tage über **Ausnahme hinzufügen** ausschliessen. Das Formular zeigt die Anzahl Termine und das erste Datum. **Ganze Feiertage auslassen** berücksichtigt auch nachträglich bestätigte ganze Feiertage. Halbe Feiertage bitte individuell prüfen.
+
+Für einen gemeinsamen Auftrag die Mitarbeitenden und den Auftrag auswählen und **Ganze Arbeitswoche** anklicken. Die Auswahl übernimmt die Arbeitstage der betreffenden Woche. Serien sind mit ↻ markiert und werden als Ganzes im Formular geändert oder gelöscht. Das Ziehen an den Rändern gilt für Einzelbuchungen.
+
+Für verschiedene Aufträge am selben Tag im Formular **Vormittag**, **Nachmittag** oder eigene Uhrzeiten wählen. Mit dem Plus in der belegten Tageszelle lässt sich der nächste Einsatz hinzufügen. Die beiden Abkürzungen übernehmen die Zeiten vor und nach der hinterlegten Pause. Ohne Pause die freie Zeiteingabe verwenden.
+
 ### Einsätze ändern und Ferien planen
 
 Im Mitarbeiterplan eine freie Zelle antippen oder **Einsatz planen** wählen. Bei mehreren Tagen gilt die eingetragene Zeit an jedem Kalendertag, auch am Wochenende. Die Planung warnt vor Überschneidungen und erlaubt eine ausdrückliche Bestätigung. Wer das Lieferdatum direkt unter Aufträge verschiebt, sieht allfällige Konflikte anschliessend im Mitarbeiterplan. Auf kleinen Bildschirmen den Tag über die Wochentage oder den Monatskalender auswählen.
 
 Den Balken in der Mitte ziehen, um den Einsatz tageweise zu verschieben. Am linken Rand lässt sich der Beginn, am rechten Rand das Ende verändern. Auf dem Handy am rechten Rand nach unten oder oben ziehen. Im Formular ändern **−** und **+** die Dauer um jeweils einen Tag. Bei gemeinsamer Projektarbeit, Ferien und Abwesenheiten lässt sich beim Ziehen die Änderung auf eine Person beschränken. In diesem Fall wird für sie ein separater Eintrag erstellt. Gruppentermine für Lieferungen, Montage und Umbau bleiben zusammen. Mit dem Lieferdatum im Auftrag verknüpfte Lieferungen dauern einen Tag und erfordern für eine Verschiebung zusätzlich Schreibrechte für Aufträge.
 
-**Ferien** als eigene Einsatzart wählen und den Zeitraum festlegen. Die Bezeichnung ist optional. Überlappungen mit Arbeit oder Lieferungen lösen die gleiche Warnung wie andere Doppelbelegungen aus.
+**Ferien**, **Kompensation**, **Berufsschule**, **Militär**, **Krankheit**, **Unfall**, **Weiterbildung** und **Abwesenheit** lassen sich ohne Auftrag erfassen. Die Bezeichnung ist optional. Überlappungen mit Arbeit oder Lieferungen lösen die gleiche Warnung wie andere Doppelbelegungen aus. Bei Krankheit und Unfall sehen reine Teamleser für andere Personen nur eine neutrale Abwesenheit ohne Notizen und Ort. Die betroffene Person und Mitarbeitende mit Schreibrecht können den vollständigen Eintrag sehen. Keine medizinischen Details eintragen.
 
 Lieferungen, Umbauten und Montagen können auch ohne Auftrag und zunächst ohne Personal im Lieferplan erfasst werden. **Ohne Zuteilung** zeigt die offenen Termine. Nach der Zuteilung erscheint derselbe Eintrag bei jeder gewählten Person. Projektarbeit, Ferien und Abwesenheiten erscheinen nur im Mitarbeiterplan.
 
-Die Daten liegen in den betrieblichen Datensätzen `planningStaff` und `planningEvents` und sind im Firmenexport sowie im SQLite-Backup enthalten. Die Seite aktualisiert geöffnete Pläne jede Minute, beim Fensterwechsel oder mit **Aktualisieren**. Während der Bearbeitung bleiben die Eingaben erhalten und der Server prüft vor dem Speichern auf zwischenzeitliche Änderungen.
+Die Daten liegen in den betrieblichen Datensätzen `planningStaff`, `planningEvents` und `planningCalendar` und sind im Firmenexport sowie im SQLite-Backup enthalten. Die Seite aktualisiert geöffnete Pläne jede Minute, beim Fensterwechsel oder mit **Aktualisieren**. Während der Bearbeitung bleiben die Eingaben erhalten und der Server prüft vor dem Speichern auf zwischenzeitliche Änderungen.

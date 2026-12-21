@@ -1,8 +1,10 @@
 import {api,can,serverMode,localScope} from './client.mjs';
 import {swissDay} from './model.mjs';
 import {icon} from './tool-icons.mjs';
-import {calendarDays,addDays,shiftMonth,fieldKinds,validDay} from './planning-model.mjs';
-import {periodLabel,weekView,monthView,legend,noTeam,esc,orderName} from './planning-view.mjs';
+import {calendarDays,addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns} from './planning-model.mjs';
+import {calendarOf,publicEvents,weekLoad} from './planning-hours.mjs';
+import {openHours,openHolidays} from './planning-settings.mjs';
+import {capacityView,periodLabel,weekView,monthView,legend,noTeam,esc,orderName} from './planning-view.mjs';
 import {enableDrag} from './planning-drag.mjs';
 import {openBooking,openTeam,adjustBooking} from './planning-editor.mjs';
 
@@ -36,7 +38,7 @@ function receive(data) {
   if (!order) orderId='';
   $('orderFilter').hidden=!order;
   if (order) $('orderFilter').innerHTML=`<a href="/auftraege.html?id=${encodeURIComponent(order.id)}" translate="no">${esc(orderName(order))}</a><button id="resetOrder">Alle Aufträge ${icon('x')}</button>`;
-  $('team').hidden=$('create').hidden=!writable;
+  $('hours').hidden=$('holidays').hidden=$('team').hidden=$('create').hidden=!writable;
   $('planStatus').textContent='';
   render();
 }
@@ -47,7 +49,9 @@ function render() {
   const days=calendarDays(day,month),today=swissDay(), person=$('person').value;
   const q=$('query').value.toLocaleLowerCase().trim();
   const people=new Map(state.staff.map(p=>[p.id,p]));
-  const all=state.events.filter(e=>e.start<=days.at(-1) && e.end>=days[0])
+  const calendar=calendarOf(state);
+  const publicDays=publicEvents(calendar,state.staff.map(p=>p.id)).filter(e=>days.includes(e.start));
+  const all=visibleRuns(state.events,days,calendar.holidays)
     .sort((a,b)=>a.start.localeCompare(b.start)||a.from.localeCompare(b.from)||a.title.localeCompare(b.title));
   const includes=v=>(v||'').toLocaleLowerCase().includes(q);
   const matches=new Set(state.staff.filter(p=>q&&(includes(p.name)||includes(p.role))).map(p=>p.id));
@@ -69,7 +73,7 @@ function render() {
   $('dense').hidden=month||mobile||state.own;
   $('dense').setAttribute('aria-pressed',String(dense));
   $('calendar').classList.toggle('is-compact',!!dense&&!mobile&&!state.own);
-  $('dragHint').hidden=month||!writable||!events.length;
+  $('dragHint').hidden=month||!writable||!events.some(e=>!e.weekdays);
   $('dragHint').textContent=mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
   $('week').setAttribute('aria-pressed',String(!month));
   $('month').setAttribute('aria-pressed',String(month));
@@ -81,7 +85,12 @@ function render() {
   const summary=month?total(visible.length,'Termin','Termine'):
     total(staff.length,'Person','Mitarbeitende')+total(visible.length-count,'Einsatz','Einsätze');
   $('summary').innerHTML=summary+(count?`<button data-vacant><b>${count}</b> <span>Ohne Zuteilung</span>${icon('next')}</button>`:'');
-  const view={days,day,today,staff,events,people,writable,mobile,all,canMoveDelivery:can('orders',true)};
+  const load=month?null:weekLoad(staff,state.events,days,calendar);
+  const capacity=$('capacity');
+  capacity.hidden=month||!staff.length;
+  capacity.innerHTML=capacity.hidden?'':capacityView(load,people,days,capacity.querySelector('details')?.open,!state.schedule);
+  const view={days,day,today,staff,events:month?events:events.concat(publicDays).sort((a,b)=>a.start.localeCompare(b.start)),
+    people,writable,mobile,all:all.concat(publicDays),canMoveDelivery:can('orders',true),load,calendar};
   const grid=$('calendar').querySelector('.week-grid');
   const scroll=grid?.scrollLeft||0,top=grid?.scrollTop||0;
   $('calendar').innerHTML=state.own&&!state.myStaffId?
@@ -110,7 +119,7 @@ async function load(quiet=false) {
 }
 async function save(collection,previous,value,extra={}) {
   if (busy) throw Error('Speichern läuft …');
-  const edit=previous?.revision>0;
+  const edit=previous?.revision>0&&!['schedule','holidays'].includes(collection);
   busy=true;
   sequence++;
   try {
@@ -122,7 +131,9 @@ async function save(collection,previous,value,extra={}) {
       if (!fieldKinds.includes(value.kind)) month=false;
       if (!value.staffIds.length) month=true;
       const dates=calendarDays(day,month);
-      if (value.start>dates.at(-1)||value.end<dates[0]||small.matches||month&&value.start.slice(0,7)!==day.slice(0,7)) day=value.start;
+      const first=firstOccurrence(value,calendarOf(data).holidays)||value.start;
+      if(first>dates.at(-1)||value.end<dates[0]||(!edit&&value.weekdays)||
+         (!value.weekdays&&(small.matches||month&&first.slice(0,7)!==day.slice(0,7))))day=first;
       if (orderId && value.orderId!==orderId) clearOrder();
       if (!value.staffIds.includes($('person').value)) $('person').value='';
       if (!edit) $('query').value='';
@@ -186,6 +197,8 @@ $('query').oninput=render;
 $('refresh').onclick=()=>load();
 $('create').onclick=()=>edit();
 $('team').onclick=()=>openTeam({state,save});
+$('hours').onclick=()=>openHours({state,save});
+$('holidays').onclick=()=>openHolidays({state,save,day});
 $('orderFilter').onclick=e=>{if(e.target.closest('#resetOrder')) {clearOrder();render();}};
 $('summary').onclick=e=>{
   if (!e.target.closest('[data-vacant]')) return;
@@ -197,6 +210,7 @@ $('calendar').onclick=e=>{
   const button=e.target.closest('button');
   if (!button || busy) return;
   const data=button.dataset;
+  if(data.public&&writable)openHolidays({state,save,day:data.public});
   if (data.event) edit({event:state.events.find(item=>item.id===data.event)});
   if (data.add) edit({date:data.add,staffId:data.for});
   if (data.day) {

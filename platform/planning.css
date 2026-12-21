@@ -286,3 +286,131 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner button.booking[data-adjustable] {padding-inline:18px}
   .planner .grip::after {width:5px;height:22px}
 }
+
+/* Availability and individual workloads */
+.planner .plan-actions {flex-wrap:wrap}
+.planner .plan-head {flex-wrap:wrap}
+#capacity {border-bottom:var(--stroke);font-size:13px}
+#capacity summary {display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap;padding:12px 18px;list-style:none;cursor:pointer}
+#capacity summary::-webkit-details-marker {display:none}
+#capacity summary:hover {background:var(--soft)}
+.capacity-title {display:grid;grid-template-columns:auto 18px;gap:7px;align-items:center;color:var(--sb-blue)}
+#capacity details[open] .capacity-title svg {transform:rotate(180deg)}
+.capacity-meter {grid-column:1/-1;height:5px;background:var(--sb-line);border-radius:9px;overflow:hidden}
+.capacity-meter i {display:block;height:100%;background:var(--sb-blue);border-radius:inherit}
+.capacity-meter i.over {background:var(--danger)}
+.capacity-stat {display:grid;gap:4px;font-weight:500;font-size:12px;color:var(--sb-muted);font-variant-numeric:tabular-nums}
+.capacity-stat b {font-size:15px;color:var(--sb-ink)}
+.planner .over-limit,.planner .over-limit b,.planner .over-notice {color:var(--danger)}
+.over-notice {font-size:12px;background:var(--theme-danger-soft,#ffebe8);padding:6px 8px;border-radius:7px;font-weight:600}
+.capacity-details {border-top:var(--stroke);padding:5px 18px 12px}
+.capacity-scroll {max-height:310px;overflow:auto}
+#capacity table {width:100%;min-width:700px;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#capacity :is(td,th) {white-space:nowrap;font-size:12px;text-align:right;border-bottom:var(--stroke);padding:7px 10px;background:var(--sb-paper)}
+#capacity thead th {position:sticky;top:0;background:var(--soft);z-index:1}
+#capacity tr th:first-child {text-align:left;position:sticky;left:0;max-width:170px;text-overflow:ellipsis;overflow:hidden}
+#capacity thead th:first-child {z-index:2}
+#capacity td small {display:block;color:var(--sb-muted);font-size:11px;margin-top:3px}
+#capacity td.over-limit {background:var(--theme-danger-soft,#ffebe8);font-weight:700}
+.planner .person-hours {font-size:11px;font-variant-numeric:tabular-nums}
+.planner .week-grid {max-height:max(330px,calc(100dvh - 412px))}
+.planner .day-slot.over-day {box-shadow:inset 0 -3px var(--danger);background-color:var(--theme-danger-soft,#fff0ec)}
+.planner .day-slot.has-booking svg {opacity:.7;width:13px;height:13px}
+.planner .week-row button.booking {margin-bottom:18px}
+.planner .is-compact .week-row button.booking {margin-bottom:13px}
+.planner .is-compact .day-slot.has-booking {padding:1px}
+.planner .is-compact .day-slot.has-booking svg {height:11px}
+.planner button.booking:is(.kind-compensation,.kind-school,.kind-military,.kind-sick,.kind-accident,.kind-training,.kind-publicDay) {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8393aa18 6px,#8393aa18 8px)}
+.planner .booking.kind-publicDay {--person:#76849a;--accent:var(--sb-muted)}
+.planner .booking .is-repeat {font-size:14px;line-height:1}
+.planner .public-label {display:block;padding:4px 6px;margin:3px 0;background:var(--soft);font-size:12px;overflow-wrap:anywhere;border-radius:5px;color:var(--sb-muted)}
+.planner .public-mark {height:3px;width:22px;background:var(--sb-muted);border-radius:4px}
+
+/* Repeated days and exceptions */
+.planner .repeat-actions,.planner .except-range,.planner .working-total,.planner .shift-summary,.planner .suggestion-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.planner .repeat-actions button,#exclude {color:var(--sb-blue);padding:4px 10px;min-height:32px;font-size:12px}
+.planner .repeat-actions button:disabled {opacity:.5;cursor:default}
+#repeatDetails {padding:12px;background:var(--soft);border-radius:10px;margin-top:8px}
+.weekdayStrip {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:10px}
+#repeatDetails .weekdayStrip label {position:relative;text-align:center;display:block}
+#repeatDetails .weekdayStrip input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.weekdayStrip span {display:block;padding:9px 0;border:var(--stroke);background:var(--sb-paper);border-radius:7px;font-weight:600}
+.weekdayStrip label:has(:checked) span {background:var(--sb-blue);color:var(--sb-paper);border-color:transparent}
+.weekdayStrip label:has(:focus-visible) span {outline:2px solid var(--sb-blue);outline-offset:2px}
+#exclude {margin-top:10px}
+.planner .except-range {align-items:end;margin-top:8px;flex-wrap:nowrap}
+.except-range label {flex:1}
+.except-range button {padding:6px}
+.planner #plannedHours:not(:empty) {display:flex;align-items:center;justify-content:space-between;border-radius:8px;color:var(--sb-blue);background:var(--selected);padding:10px 12px;margin-top:11px}
+
+/* Company week and holiday review */
+#settingsDialog {width:min(760px,96vw)}
+#settingsDialog .modal-foot {position:sticky;bottom:0;z-index:1}
+#settingsDialog .working-total {align-items:flex-end}
+.working-total label {max-width:210px}
+.shifts {margin:15px 0}
+.shift-row {display:grid;grid-template-columns:66px repeat(4,minmax(0,1fr)) 70px;align-items:center;gap:10px;padding:7px 0;border-bottom:var(--stroke);font-size:12px}
+.shift-row b,.shift-row strong {text-align:right;font-variant-numeric:tabular-nums}
+#weekForm .shift-row input[type=time] {margin:0;padding:5px 6px}
+.shift-row label:not(.inline)>span {position:absolute;width:1px;height:1px;overflow:hidden}
+.shift-top {color:var(--sb-muted);font-weight:600}
+.shift-top span:last-child {text-align:right}
+.shift-row:has(:disabled) {color:var(--sb-muted)}
+.planner .shift-summary,.planner .suggestion-row {justify-content:space-between;margin:12px 0;color:var(--sb-blue);font-size:14px}
+.region-pick {display:grid;grid-template-columns:105px minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+#holidayRows {margin-top:15px}
+.holiday-row {display:grid;align-items:center;grid-template-columns:22px 154px minmax(0,1fr) 135px 36px;gap:6px;padding:5px 0;border-bottom:var(--stroke)}
+.holiday-row small {grid-column:3;font-size:12px;color:var(--warn)}
+#holidayForm .holiday-row :is(input,select) {margin:0}
+.holiday-row:has(input:not(:checked)[type=checkbox]) :is(input:not([type=checkbox]),select) {opacity:.58}
+#holidayForm [data-delete] {padding:5px;border:none}
+#holidayWarning {color:var(--warn)}
+#holidayCount {color:var(--sb-blue);font-size:13px}
+@media(max-width:980px){
+  #capacity summary {gap:10px 16px}
+  .planner .plan-head {gap:10px}
+  .planner .plan-actions {gap:6px}
+  .planner .plan-actions button {font-size:12px;padding:6px 9px}
+}
+@media(max-width:720px){
+  .planner .plan-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .planner .plan-actions:has(#create[hidden]) {display:none}
+  .planner .plan-actions button {padding:6px 3px;min-height:36px}
+  .planner .week-grid {max-height:max(350px,calc(100dvh - 415px))}
+  #capacity summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px;padding:10px}
+  .capacity-title {grid-column:1/-1;grid-template-columns:auto 18px 1fr}
+  .capacity-meter {grid-column:3}
+  .capacity-stat {font-size:11px;gap:1px}
+  .capacity-stat b {font-size:13px}
+  .over-notice {grid-column:1/-1}
+  .capacity-details {padding:4px 10px}
+  #capacity tr th:first-child {max-width:115px}
+  .planner .week-row .day-slot.has-booking {padding:2px;align-items:flex-end;justify-content:flex-end}
+  .planner .repeat-actions {gap:7px}
+  .planner .repeat-actions button,#exclude {padding:5px 7px}
+  .planner .except-range {gap:5px}
+  #exceptions .except-range button {padding:4px}
+  .weekdayStrip {gap:3px}
+  .weekdayStrip span {font-size:11px}
+  .region-pick {grid-template-columns:95px minmax(0,1fr)}
+  .region-pick label:last-child {grid-column:1/-1}
+  .holiday-row {grid-template-columns:18px minmax(0,1.18fr) minmax(0,1fr) 25px;gap:5px;padding-block:9px}
+  .holiday-row [type=text] {grid-column:2/4;grid-row:2}
+  .holiday-row small {grid-column:2/4}
+  #holidayForm .holiday-row :is(input:not([type=checkbox]),select),#exceptions input {font-size:13px;padding-inline:3px}
+  #holidayForm [data-delete] {padding:1px}
+  .shifts .shift-top {display:none}
+  .shift-row {grid-template-columns:repeat(2,minmax(0,1fr));padding-block:10px;gap:7px}
+  .shift-row strong {grid-column:2;grid-row:1}
+  .shift-row label:not(.inline)>span {position:static;display:block;width:auto;height:auto;color:var(--sb-muted);font-weight:500;margin-bottom:4px}
+  .shift-row:has(:disabled) label:not(.inline) {display:none}
+  #weekForm .working-total label {max-width:none;width:100%}
+  .planner #plannedHours {gap:6px}
+}
+.planner .capacity-default {background:var(--soft);border-radius:6px;padding:5px 8px;color:var(--sb-muted);font-size:12px}
+.planner .day-slot.has-booking:hover svg {opacity:1}
+@media(max-width:720px){
+  .planner .capacity-default {grid-column:1/-1;padding:0;background:none}
+  .planner .day-slot.has-booking svg {width:19px;height:19px}
+  .planner .week-row button.booking {margin-bottom:23px}
+}

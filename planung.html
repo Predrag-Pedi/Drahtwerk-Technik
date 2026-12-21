@@ -23,6 +23,8 @@
   <div class="plan-head">
     <h1>Einsatzplanung</h1>
     <div class="plan-actions">
+      <button id="hours" hidden>Arbeitszeiten</button>
+      <button id="holidays" hidden><span data-icon="holiday"></span>Feiertage</button>
       <button id="team" hidden><span data-icon="clients"></span>Team verwalten</button>
       <button class="primary" id="create" hidden><span data-icon="plus"></span><span>Einsatz planen</span></button>
     </div>
@@ -50,6 +52,7 @@
       </div>
       <div id="summary"></div>
     </div>
+    <div id="capacity" hidden></div>
     <div id="calendar"></div>
     <div class="plan-foot"><div id="legend"></div><button id="dense" aria-pressed="false" hidden>Kompakt</button><button id="refresh">Aktualisieren</button></div>
   </section>
@@ -57,6 +60,7 @@
 </main>
 <dialog id="editor" class="planner" data-ui-text aria-labelledby="editorTitle"></dialog>
 <dialog id="teamEditor" class="planner" data-ui-text aria-labelledby="teamTitle"></dialog>
+<dialog id="settingsDialog" class="planner" data-ui-text aria-labelledby="settingsTitle"></dialog>
 <dialog id="adjustDialog" class="planner" data-ui-text aria-labelledby="adjustTitle"></dialog>
 <script type="module" src="platform/planning.mjs"></script>
 <script src="ui/navigation.js" defer></script>

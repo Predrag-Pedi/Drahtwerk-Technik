@@ -1,11 +1,11 @@
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
-export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', away:'Abwesenheit'};
+export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', compensation:'Kompensation', school:'Berufsschule', military:'Militär', sick:'Krankheit', accident:'Unfall', training:'Weiterbildung', away:'Abwesenheit'};
 export const fieldKinds = ['delivery','assembly','conversion'];
 export const colours = [
   '#2563eb','#008473','#8b50ce','#c65712','#be3674','#057cae','#56841c','#ae4343','#506384','#714738',
   '#3447a7','#118245','#d144b4','#ba8000','#d02748','#089bb5','#82a528','#7644ed','#55646b','#dd783d'
 ];
-export const isAway = kind => kind==='holiday'||kind==='away';
+export const isAway = kind => ['holiday','compensation','school','military','sick','accident','training','away','publicDay'].includes(kind);
 export const validColour = value=>typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value);
 export function nextColour(used) {
   const spare=colours.find(c=>!used.has(c));
@@ -76,7 +76,7 @@ function field(value='',limit=150) {
   if (typeof value!=='string' || value.length>limit || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) invalid('Ungültiger Text.');
   return value.trim();
 }
-export function validateBooking(value,staff,previous) {
+export function validateBooking(value,staff,previous,holidays=new Map()) {
   const {kind,start,end,from='',to='',staffIds,linked=false} = value;
   const orderId = field(value.orderId,200);
   const title = field(value.title)|| (isAway(kind)?kinds[kind]:'');
@@ -90,14 +90,64 @@ export function validateBooking(value,staff,previous) {
       staffIds.some(id=>!staff.some(p=>p.id===id && (p.active || previous?.staffIds.includes(id))))) invalid('Mitarbeiterauswahl prüfen.');
   if (!staffIds.length && !fieldKinds.includes(kind)) invalid('Mindestens eine Person auswählen.');
   if (isAway(kind) && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
-  return {kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
+  const result={kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
+  if (value.weekdays!==undefined) {
+    const days=value.weekdays, except=value.except??[];
+    if (linked || !Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<0||d>6)||
+      new Set(days).size!==days.length) invalid('Bitte gültige Wochentage auswählen.');
+    if (!Array.isArray(except)||except.some(d=>!validDay(d)||d<start||d>end)) invalid('Ausnahmen müssen im gewählten Zeitraum liegen.');
+    Object.assign(result,{weekdays:[...days].sort(),except:[...new Set(except)].sort(),skipHolidays:value.skipHolidays!==false});
+    if (!firstOccurrence(result,holidays)) invalid('Kein passender Tag im gewählten Zeitraum.');
+  }
+  return result;
 }
 
 // A time range applies on each selected date. Adjacent shifts do not overlap.
-export function overlaps(a,b) {
-  return a.start<=b.end && b.start<=a.end && (a.from||'00:00')<(b.to||'24:00') && (b.from||'00:00')<(a.to||'24:00');
+export const weekday = day=>(new Date(day).getUTCDay()+6)%7;
+export function occurs(e,day,holidays) {
+  return e.start<=day&&day<=e.end&&(!e.weekdays||(e.weekdays.includes(weekday(day))&&
+    !e.except?.includes(day)&&!(e.skipHolidays&&holidays?.get(day)?.part==='full')));
 }
-export function conflicts(booking,events) {
-  return events.filter(other=>other.id!==booking.id && overlaps(booking,other) &&
-    booking.staffIds.some(id=>other.staffIds.includes(id)));
+// Only look at the seven possible weekday offsets, then skip exceptional dates by week.
+export function firstOccurrence(a,holidays,b=a) {
+  const first=a.start>b.start?a.start:b.start,last=a.end<b.end?a.end:b.end;
+  if (!validDay(first)||!validDay(last)||last<first) return;
+  if (!a.weekdays&&!b.weekdays) return first;
+  let result;
+  for(let i=0;i<7;i++) {
+    const day=addDays(first,i);
+    if(day>last||result&&day>=result) break;
+    const w=weekday(day);
+    if(a.weekdays&&!a.weekdays.includes(w)||b.weekdays&&!b.weekdays.includes(w))continue;
+    for(let d=day;d<=last&&(!result||d<result);) {
+      if(occurs(a,d,holidays)&&occurs(b,d,holidays)){result=d;break;}
+      if (Date.parse(last)-Date.parse(d)<7*dayMs) break;
+      d=addDays(d,7);
+    }
+  }
+  return result;
+}
+export function overlaps(a,b,holidays) {
+  return a.start<=b.end && b.start<=a.end && (a.from||'00:00')<(b.to||'24:00') && (b.from||'00:00')<(a.to||'24:00')
+    && (!a.weekdays&&!b.weekdays || !!firstOccurrence(a,holidays,b));
+}
+export function conflicts(booking,events,holidays) {
+  return events.filter(other=>other.id!==booking.id && booking.staffIds.some(id=>other.staffIds.includes(id)) &&
+    overlaps(booking,other,holidays));
+}
+
+// Restrict a recurring entry to its visible runs without changing the stored rule.
+export function visibleRuns(events,days,holidays) {
+  const runs=[];
+  for(const event of events) {
+    if(event.start>days.at(-1)||event.end<days[0]) continue;
+    if(!event.weekdays){runs.push(event);continue;}
+    let current;
+    for(const day of days) {
+      if(!occurs(event,day,holidays)){current=null;continue;}
+      if(!current) {current={...event,start:day,end:day};runs.push(current);}
+      else current.end=day;
+    }
+  }
+  return runs;
 }

@@ -3,6 +3,8 @@ import {audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 import {validateStaff,validateBooking,conflicts,nextColour,isAway} from '../platform/planning-model.mjs';
+import {calendarOf,publicEvents,validateYear,validateWeek} from '../platform/planning-hours.mjs';
+import {swissHolidays} from './swiss-holidays.mjs';
 
 const base = '/api/company/planning';
 const areas = {staff:'planningStaff',events:'planningEvents'};
@@ -34,6 +36,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     }
     // Scope before sending any customer data, including the order list, to a personal login.
     if (own&&!myStaffId) return {staff:[],events:[],orders:[],myStaffId,own};
+    const settings=read(company,'planningCalendar');
+    const schedule=settings.find(row=>row.id==='week');
+    const years=settings.filter(row=>row.year);
     const bookings=read(company,areas.events);
     const orderRows=orderList.all(company);
     const orders=new Map(orderRows.map(o=>[o.id,o]));
@@ -42,6 +47,8 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     function add(event,order) {
       if (own && !event.staffIds.includes(myStaffId)) return;
       if (own) event={...event,staffIds:[myStaffId]};
+      if(!writer&&!event.staffIds.includes(myStaffId)&&['sick','accident'].includes(event.kind))
+        event={...event,kind:'away',title:'Abwesenheit',notes:'',location:''};
       events.push({...event,number:order?.number||'',project:order?.project||''});
     }
     for (const booking of bookings) {
@@ -61,7 +68,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
         start:order.deliveryDate,end:order.deliveryDate},order);
     }
     const assignedOrders=new Set(events.map(e=>e.orderId));
-    return {staff,events,myStaffId,own,
+    return {staff,events,myStaffId,own,schedule,years,
       orders:canReadOrders(s)?orderRows.filter(o=>!own||assignedOrders.has(o.id)):[],
       ...(writer?{accounts:[...accounts.values()]}:{})};
   }
@@ -99,6 +106,16 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
 
   function change(s,collection,id,method,input) {
     if (collection==='import') return importAccounts(s,input.userIds);
+    if (collection==='schedule'||collection==='holidays') {
+      const company=s.company.id,area='planningCalendar';
+      const calendar=collection==='schedule'?{week:validateWeek(input.value?.week)}:validateYear(input.value);
+      const key=collection==='schedule'?'week':'year-'+calendar.year;
+      const record=read(company,area).find(r=>r.id===key);
+      if((record?.revision||0)!==input.revision)stale();
+      save(s,area,key,calendar,input.revision);
+      audit(db,s.user.id,company,collection==='schedule'?'planning.schedule':'planning.holidays',key);
+      return key;
+    }
     const state=snapshot(s), area=areas[collection], company=s.company.id;
     const previous=id ? state[collection].find(row=>row.id===id && row.revision) : null;
     if (id && !previous) fail(404,'Eintrag nicht gefunden.');
@@ -129,7 +146,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     if (single && (!previous||previous.staffIds.length<2||!previous.staffIds.includes(single)||
         (previous.kind!=='work'&&!isAway(previous.kind)))) fail(400,'Mitarbeiterauswahl prüfen.');
     const draft=single?{...previous,start:input.value.start,end:input.value.end,staffIds:[single]}:input.value;
-    const event=validateBooking(draft,state.staff,previous);
+    const calendar=calendarOf(state);
+    if(single&&previous.weekdays)fail(400,'Eine Serie im Formular bearbeiten.');
+    const event=validateBooking(draft,state.staff,previous,calendar.holidays);
     if (previous && (previous.linked!==event.linked || (event.linked && previous.orderId!==event.orderId)))
       fail(400,'Verknüpfte Lieferung im Auftrag ändern.');
     if (event.orderId || previous?.orderId) {
@@ -148,7 +167,8 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
         }
       }
     }
-    if (input.allowOverlap!==true && conflicts({...event,id},state.events).length)
+    const busy=isAway(event.kind)?state.events:state.events.concat(publicEvents(calendar,event.staffIds));
+    if (input.allowOverlap!==true && conflicts({...event,id},busy,calendar.holidays).length)
       fail(409,'Doppelbelegung. Bitte die Planung prüfen.');
     if (single) {
       const rest=validateBooking({...previous,staffIds:previous.staffIds.filter(p=>p!==single)},state.staff,previous);
@@ -164,10 +184,17 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
   return async function handle({req,res,s,path,method}) {
     requireArea(s,'planning',method!=='GET');
     if (path===base && method==='GET') return json(res,snapshot(s));
-    const match=path.slice(base.length).match(/^\/(staff|events|import)(?:\/([a-f0-9-]{36}))?$/);
+    if(path===base+'/holidays'&&method==='GET') {
+      requireArea(s,'planning',true);
+      const year=Number(new URL(req.url,'http://localhost').searchParams.get('year'));
+      const result=await swissHolidays(year);
+      requireArea(freshSession(req,s),'planning',true);
+      return json(res,result);
+    }
+    const match=path.slice(base.length).match(/^\/(staff|events|import|schedule|holidays)(?:\/([a-f0-9-]{36}))?$/);
     if (!match) fail(404,'Eintrag nicht gefunden.');
     const [,collection,id]=match;
-    if ((id&&collection==='import') || !(id ? method==='PUT'||(method==='DELETE' && collection==='events') : method==='POST'))
+    if ((id&&!Object.hasOwn(areas,collection)) || !(id ? method==='PUT'||(method==='DELETE' && collection==='events') : method==='POST'))
       fail(405,'Methode nicht erlaubt.');
     const input=await body(req,65536);
     db.exec('BEGIN IMMEDIATE');

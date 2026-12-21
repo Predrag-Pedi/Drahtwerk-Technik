@@ -8,6 +8,9 @@ import {openDatabase,saveObject,object} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {token,digest} from '../server/security.mjs';
 import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours,shiftBooking,durationDays,darkInk,validateStaff} from '../platform/planning-model.mjs';
+import {calendarOf,defaultWeek,weekTotal,validateWeek,distribute,validateYear,publicEvents,suggestions,weekLoad,plannedMinutes,weekdayCounts} from '../platform/planning-hours.mjs';
+import {firstOccurrence,visibleRuns,occurs} from '../platform/planning-model.mjs';
+import {swissData} from '../server/swiss-holidays.mjs';
 import {pageTool,permissionsFor} from '../platform/model.mjs';
 
 const person={name:'Werkstatt 01',colour:colours[0],role:'Produktion',active:true};
@@ -318,4 +321,141 @@ test('personal changes to shared work keep other dates intact, including conflic
   assert.deepEqual(entries.find(e=>e.end===next).staffIds,[b.id]);
   assert.deepEqual(entries.find(e=>e.end===start).staffIds,[a.id]);
   assert.equal((await resize(a.id,true)).status,409);
+});
+
+const school={...booking,kind:'school',title:'',weekdays:[1],end:'2027-12-31',except:['2027-02-02','2027-02-09']};
+const dayOff={date:'2027-01-12',label:'Betriebsfrei',part:'full'};
+const calendarYear={year:2027,region:'CH-ZH-ZH-ZH',name:'Zürich',days:[dayOff]};
+const workingWeek=calendarDays(start);
+test('company hours distribute to whole minutes, breaks stay unpaid and partial shifts can share a day',()=>{
+  const week=distribute(defaultWeek(),42.5*60);
+  assert.equal(week[0].to,'17:00');
+  week[4].to='16:30';
+  assert.equal(weekTotal(validateWeek(week)),2520);
+  const calendar=calendarOf({schedule:{week}});
+  const two=[{id:'p'},{id:'q'}];
+  const whole={...booking,end:'2027-01-08',staffIds:['p','q'],orderId:'ab'};
+  assert.equal(plannedMinutes(whole,calendar),5040);
+  let load=weekLoad(two,[whole],workingWeek,calendar);
+  assert.equal(load.target,5040);
+  assert.equal(load.remaining,0);
+  assert.equal(load.overloaded,0);
+  const morning={...booking,from:'07:30',to:'12:00'},afternoon={...booking,from:'13:00',to:'17:00'};
+  assert.equal(plannedMinutes(morning,calendar),270);
+  assert.equal(plannedMinutes(afternoon,calendar),240);
+  assert.equal(plannedMinutes({...booking,from:'11:00',to:'14:00'},calendar),120);
+  load=weekLoad(two,[morning,afternoon,{...booking,from:'17:00',to:'17:30'}],workingWeek,calendar);
+  assert.equal(load.planned,540);
+  assert.equal(load.people.get('p').dates.get(start).remaining,-30);
+  assert.equal(load.overloaded,1);
+  assert.ok(load.remaining>0);
+  assert.equal(weekTotal(distribute(defaultWeek(),2399)),2399);
+  assert.throws(()=>validateWeek(Array(7).fill(null)),{status:400});
+  assert.throws(()=>validateWeek([{...week[0],pause:'14:45'},...week.slice(1)]),{status:400});
+  assert.throws(()=>validateWeek([{...week[0],resume:''},...week.slice(1)]),{status:400});
+});
+test('absence and holiday time is a union of working intervals, even for part-days',()=>{
+  const calendar=calendarOf({years:[{days:[{...dayOff,date:start},{...dayOff,date:next,part:'pm'}]}]});
+  const away={...booking,kind:'holiday',end:next};
+  const entries=publicEvents(calendar,['p']);
+  assert.ok(overlaps(booking,entries[0]));
+  assert.ok(!overlaps({...booking,start:next,end:next,from:'07:00',to:'12:00'},entries[1]));
+  const load=weekLoad([{id:'p'}],[away,{...away,kind:'sick'},booking],workingWeek,calendar);
+  assert.equal(load.publicTime,690);
+  assert.equal(load.absent,270);
+  assert.equal(load.available,1440);
+  assert.equal(load.planned,480);
+  assert.equal(load.overloaded,1);
+  assert.equal(load.remaining,960);
+  assert.equal(weekLoad([{id:'new'}],[],workingWeek,calendar).publicTime,690);
+  for(const kind of ['compensation','military','school','training','sick','accident']) {
+    const event=validateBooking({...booking,kind,title:''},[{id:'p',active:true}]);
+    assert.ok(event.title);
+    assert.equal(weekLoad([{id:'p'}],[event],workingWeek,calendarOf({})).absent,480);
+    assert.throws(()=>validateBooking({...event,orderId:'ab'},[{id:'p',active:true}]),{status:400});
+  }
+});
+test('weekly school, holidays and individual exceptions apply consistently to conflicts, the plan and the totals',()=>{
+  const calendar=calendarOf({years:[calendarYear]});
+  const roster=[{id:'p',active:true}];
+  const series=validateBooking(school,roster,null,calendar.holidays);
+  assert.equal(firstOccurrence(series,calendar.holidays),next);
+  assert.equal(weekdayCounts(series,calendar.holidays)[1],49);
+  assert.equal(visibleRuns([series],workingWeek,calendar.holidays)[0].start,next);
+  assert.equal(weekLoad(roster,[series],workingWeek,calendar).absent,480);
+  for(const d of ['2027-01-12','2027-02-02','2027-02-09']){
+    assert.equal(visibleRuns([series],calendarDays(d),calendar.holidays).length,0);
+    assert.ok(!overlaps(series,{...booking,start:d,end:d},calendar.holidays));
+  }
+  assert.ok(!overlaps(series,{...series,weekdays:[0,2,3,4]},calendar.holidays));
+  assert.ok(overlaps(series,{...booking,start:next,end:next},calendar.holidays));
+  assert.ok(occurs({...series,skipHolidays:false},dayOff.date,calendar.holidays));
+  assert.equal(plannedMinutes({...series,kind:'work'},calendar),49*480);
+  const split=visibleRuns([{...series,weekdays:[0,1,3,4]}],workingWeek,calendar.holidays);
+  assert.deepEqual(split.map(s=>[s.start,s.end]),[[start,next],['2027-01-07','2027-01-08']]);
+  for(const invalid of [{weekdays:[]},{weekdays:[7]},{weekdays:[1,1]},{weekdays:[true]},{except:['2026-12-31']},{except:[],end:start}])
+    assert.throws(()=>validateBooking({...school,...invalid},roster),{status:400});
+  assert.throws(()=>validateBooking({...booking,kind:'delivery',orderId:'ab',linked:true,weekdays:[0]},roster),{status:400});
+});
+test('holiday lookup combines country, canton, district and municipality and does not preselect optional local days',()=>{
+  const name=text=>[{language:'DE',text}];
+  const regions=[{code:'CH-ZH',name:name('Zürich'),children:[{code:'CH-ZH-ZH',name:name('Zürich'),children:[{code:'CH-ZH-ZH-ZH',name:name('Zürich')}]}]}];
+  const raw=['','CH-ZH','CH-ZH-ZH','CH-ZH-ZH-ZH','CH-BE','CH-ZH-AA'].map((code,i)=>({
+    startDate:addDays(start,i),name:name('Tag '+i),type:i===3?'Optional':'Public',nationwide:i===0,
+    temporalScope:i===3?'HalfDay':'FullDay',subdivisions:code?[{code}]:[]}));
+  const parsed=swissData(regions,raw,2027);
+  assert.equal(parsed.regions.length,3);
+  assert.equal(suggestions(parsed.dates,'CH-ZH').length,2);
+  const local=suggestions(parsed.dates,'CH-ZH-ZH-ZH');
+  assert.equal(local.length,4);
+  assert.equal(local[3].part,'pm');
+  assert.ok(local[3].optional);
+  assert.equal(validateYear({...calendarYear,region:'CH-BE-SL-RÜ'}).region,'CH-BE-SL-RÜ');
+  for(const invalid of [{year:2028},{days:[dayOff,dayOff]},{days:[{...dayOff,date:'2027-02-29'}]},{days:[{...dayOff,part:'night'}]}])
+    assert.throws(()=>validateYear({...calendarYear,...invalid}),{status:400});
+});
+test('holiday approval and company hours are scoped, revision checked and applied to present and future personal plans',async t=>{
+  const {api}=await setup(t);
+  const post=(path,value,revision=0,user='admin')=>api(path,'POST',{value,revision},user);
+  const read=async user=>(await api('','GET',undefined,user)).data;
+  const schedule={week:distribute(defaultWeek(),2520)};
+  for(const u of ['reader','solo','denied']) {
+    assert.equal((await post('schedule',schedule,0,u)).status,403);
+    assert.equal((await post('holidays',calendarYear,0,u)).status,403);
+    assert.equal((await api('holidays?year=2027','GET',undefined,u)).status,403);
+  }
+  assert.equal((await api('holidays?year=0')).status,400);
+  assert.equal((await post('schedule',schedule)).status,201);
+  assert.equal((await post('schedule',schedule)).status,409);
+  assert.equal((await post('holidays',calendarYear)).status,201);
+  assert.equal((await post('holidays',calendarYear)).status,409);
+  assert.deepEqual((await read('other')).years,[]);
+  assert.equal((await read('other')).schedule,undefined);
+  const imported=await api('import','POST',{userIds:['solo','personal']});
+  const both=imported.data.staff.map(p=>p.id);
+  const self=await read('solo');
+  assert.equal(self.years[0].days.length,1);
+  assert.equal(weekTotal(self.schedule.week),2520);
+  assert.equal((await post('events',{...booking,start:dayOff.date,end:dayOff.date,staffIds:both})).status,409);
+  const series=await post('events',{...school,staffIds:both});
+  assert.equal(series.status,201);
+  assert.equal((await read('solo')).events[0].staffIds.length,1);
+  assert.equal((await post('events',{...booking,start:next,end:next,staffIds:both})).status,409);
+  assert.equal((await post('events',{...booking,staffIds:both,weekdays:[0,2,3,4],end:'2027-01-08',orderId:'ab'})).status,201);
+  const change=await post('holidays',{...calendarYear,days:[{...dayOff,date:next}]},1);
+  assert.equal(change.data.years.length,1);
+  assert.equal(change.data.years[0].revision,2);
+  assert.ok(!occurs((await read('solo')).events.find(e=>e.kind==='school'),next,calendarOf(change.data).holidays));
+  assert.equal((await post('holidays',{...calendarYear,days:[]},2)).status,201);
+  assert.equal((await read('solo')).years[0].days.length,0);
+});
+test('team readers see neutral absence labels for medical entries belonging to others',async t=>{
+  const {api}=await setup(t);
+  const {data}=await api('import','POST',{userIds:['solo']});
+  const value={...booking,staffIds:[data.staff[0].id],kind:'accident',title:'Private Bezeichnung',notes:'Privat',location:'Ort'};
+  assert.equal((await api('events','POST',{value,revision:0})).status,201);
+  const publicView=(await api('','GET',undefined,'reader')).data.events;
+  assert.equal(publicView[0].kind,'away');
+  assert.doesNotMatch(JSON.stringify(publicView),/accident|Privat|Ort/);
+  assert.equal((await api('','GET',undefined,'solo')).data.events[0].kind,'accident');
 });
