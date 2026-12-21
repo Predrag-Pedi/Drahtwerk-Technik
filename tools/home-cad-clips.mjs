@@ -75,4 +75,3 @@ export const cadClips = {
     ],
   },
 };
-export const heroCad = {schema: schemaSource, dispo: assembled};

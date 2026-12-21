@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 470" stroke="#1357cb" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.45" fill="none">
+ <defs>
+  <g id="pole">
+    <path d="M0 0h13v34H0zM0 7h13M0 26h13M3 3h7M3 30h7"/>
+    <path d="M2 12h9v8H2z" fill="#1357cb" fill-opacity=".2"/>
+    <path d="M3 15h7m-7 2h7"/>
+  </g>
+  <g id="bank">
+    <use xlink:href="#pole"/><use xlink:href="#pole" x="13"/><use xlink:href="#pole" x="26"/>
+    <path d="M6 0v-4q0-3-5-4m18 8v-4q0-3-5-4m18 8v-4q0-3-5-4M6 34v8m13-8v8m13-8v8" stroke-width="1"/>
+  </g>
+  <g id="row">
+    <path d="M-7-8h172v-9H-7zM-7 42h172v9H-7zM-7 11H0m-7 10H0m39-10h18m-18 10h18m39-10h18M96 21h18m39-10h12m-12 10h12"/>
+    <use xlink:href="#bank"/><use xlink:href="#bank" x="57"/><use xlink:href="#bank" x="114"/>
+  </g>
+  <g id="slot"><path d="M0 0h9v22H0zM0 3h9M0 18h9"/><circle cx="4.5" cy="11" r="1.6"/></g>
+  <g id="terminals"><use xlink:href="#slot"/><use xlink:href="#slot" x="9"/><use xlink:href="#slot" x="18"/><use xlink:href="#slot" x="27"/><use xlink:href="#slot" x="36"/></g>
+  <g id="feed"><rect width="39" height="57" rx="1"/><path d="M0 10h39M0 48h39M6 0v-7m13 7v-7m13 7v-7M6 57v9m13-9v9m13-9v9"/><circle cx="19.5" cy="29" r="12"/><path d="m14 36 7-17 4 2-7 17z"/></g>
+ </defs>
+ <g stroke-width="2"><path d="M165 55 229 19l215 54v296l-64 36-215-54zM380 405V109l64-36M165 55l215 54"/></g>
+ <path d="m175 50 214 54v296m46-324v298M180 47l215 54v296M388 126l47-27m-47 274 47-26"/>
+ <g transform="matrix(1 .25 0 1 165 55)">
+   <path d="M5 5h205v286H5zM12 12h191v272H12zM18 18h179v260H18z"/>
+   <path d="M12 12l6 6M203 12l-6 6M12 284l6-6m185 6-6-6M25 18v260M190 18v260"/>
+   <use xlink:href="#row" x="31" y="42"/>
+   <use xlink:href="#row" x="31" y="110"/>
+   <path d="M25 169h165v9H25zM25 222h165v9H25zM25 249h165v6H25z"/>
+   <g transform="translate(32 185) scale(.66)"><use xlink:href="#feed"/><use xlink:href="#feed" x="50"/><use xlink:href="#feed" x="100"/><use xlink:href="#feed" x="150"/><use xlink:href="#feed" x="200"/></g>
+   <use xlink:href="#terminals" x="31" y="236"/><use xlink:href="#terminals" x="86" y="236"/><use xlink:href="#terminals" x="141" y="236"/>
+   <path d="M33 261q0 8 10 8h90q11 0 11 8m-101-16q0 5 10 5h88q10 0 10 11m30-16q0 7-11 7t-11 10M35 25h58v6H35zM129 25h54v6h-54z" stroke-width="1.1"/>
+ </g>
+ <g transform="matrix(1 -.53 0 1 28 128)">
+  <path d="M0 0h132v296H0z" stroke-width="2"/>
+  <path d="M4 5h123v286H4zM11 12h109v272H11zM17 18h97v260H17zM21 24h88v9H21zM21 263h88v9H21z"/>
+  <rect x="30" y="158" width="68" height="76" rx="1"/>
+  <path d="M30 158l6-12h55l7 12M43 170h42v49H43zM48 178h32m-32 7h26m-26 7h32m-32 7h16"/>
+  <path d="M19 110h7v31h-7zM30 50h70v25H30zM35 55h60m-60 7h23m6 0h31m-60 7h38M118 36h14v15h-14zM118 246h14v15h-14z"/>
+  <path d="M20 284h88M22 97v-6m-3 3h6M99 136v-6m-3 3h6" stroke-width=".9"/>
+ </g>
+ <path d="M160 95l5-3m-5 8 5-3m-5 8 5-3m-5 190 5-3m-5 8 5-3m-5 8 5-3" stroke-width="2"/>
+ <g stroke-width="1" opacity=".85">
+  <path d="M451 73h37m-37 296h37M473 73v134m0 27v135M469 77l8-8m-8 304 8-8M165 361v48m215 6v48M165 390l84 21m45 11 86 22M161 393l8-6M376 447l8-6"/>
+  <path d="M12 60h43m-22-21v42m66-43h44m-22-21v42M401 423h44m-22-21v42M60 430h44m-22-21v42" stroke-dasharray="4 5"/>
+ </g>
+ <g fill="#1357cb" stroke="none" font-size="12" font-family="monospace"><text transform="translate(259 418) rotate(14)">800</text><text transform="translate(477 236) rotate(-90)">1200</text></g>
+</svg>

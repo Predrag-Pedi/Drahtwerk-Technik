@@ -1,93 +1,157 @@
 <!doctype html>
 <html lang="de-CH">
 <head>
-<meta charset="utf-8"><link rel="stylesheet" href="ui/language.css"><script type="module" src="ui/language.mjs"></script>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#102b4c">
-<meta name="description" content="Offerte, Auftrag und Lager für den Schaltanlagenbau. Im integrierten Web-CAD zeichnest du das Schema und erstellst daraus die Dispo. Schau dir den Ablauf am Beispiel an.">
-<title>SchaltBase · Von der Planung bis in die Werkstatt.</title>
+<meta name="theme-color" content="#102b43">
+<title>SchaltBase · Schaltanlagenbau. Einfach digital.</title>
+<meta name="description" content="SchaltBase verbindet Büro, Planung und Werkstatt im Schweizer Schaltanlagenbau. Erstelle Offerten, zeichne Schema und Dispo und berechne Zuschnitte im Browser.">
 <link rel="icon" href="platform/schaltbase-icon.png">
 <link rel="apple-touch-icon" href="platform/schaltbase-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="platform/home.css?v=20261126-kontakt">
-<link rel="stylesheet" href="platform/brand.css?v=20261123">
-<link rel="stylesheet" href="/platform/public-nav.css"><link rel="stylesheet" href="/platform/workflow-demo.css?v=20261126-offerte"></head>
-<body>
+<link rel="stylesheet" href="ui/language.css"><script type="module" src="ui/language.mjs"></script>
+<link rel="stylesheet" href="/platform/public-nav.css">
+<link rel="stylesheet" href="/platform/workflow-demo.css">
+<link rel="stylesheet" href="/platform/home.css">
+</head>
+<body class="public-home">
 <a class="skip-link" href="#inhalt">Zum Inhalt</a>
-<header class="home-header"><a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite"><img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase</a><nav aria-label="Hauptnavigation"><details class="products-menu"><summary>Werkzeuge</summary><div class="products-dropdown"><div><p>Planung</p><a href="/produkte/schema.html">Schema<small>Makros & Stromkreise</small></a><a href="/produkte/dispo.html">Disposition<small>Aufbau & Anordnung</small></a></div><div><p>Werkstatt</p><a href="/produkte/lager.html">Lager<small>Bestände & Zuschnitt</small></a><a href="/produkte/schienenrechner.html">Schienenrechner<small>Masse & Zuschnitt</small></a><a href="/produkte/ew-vorschriften.html">EW-Vorschriften<small>Unterlagen & Wissen</small></a><a href="/produkte/aufbauabstaende.html">Aufbauabstände<small>Zeichnungen & Vorgaben</small></a><a href="/produkte/drahtfarben.html">Drahtfarben<small>Leiter & Anwendungen</small></a><a href="/produkte/litzenquerschnitte.html">Litzenquerschnitte<small>Technische Tabellen</small></a><a href="/produkte/kupferschienen.html">Kupferschienen<small>Dimensionen & Strom</small></a><a href="/produkte/abb-smissline.html">ABB Smissline<small>Schienen & Einheiten</small></a><a href="/produkte/hager-uniway.html">Hager Uniway<small>Stecksockel & Systemlängen</small></a></div><div><p>Büro</p><a href="/produkte/offerten.html">Offerten<small>Material & Kalkulation</small></a><a href="/produkte/auftraege.html">Aufträge<small>Bestätigung & Material</small></a><a href="/produkte/regierapport.html">Regierapporte<small>Einsatz & Kundenbestätigung</small></a></div></div></details><a class="home-jump" href="/home.html#demo">In Aktion</a><a class="home-jump" href="/home.html#team">Dein Team</a><a class="home-jump" href="/home.html#kontakt">Kontakt</a></nav><a class="login-link" href="/login.html">Anmelden</a></header>
+<header class="home-header">
+  <a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite"><img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase</a>
+  <nav aria-label="Hauptnavigation"><details class="products-menu"><summary><span>Werkzeuge</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></summary>
+  <div class="products-dropdown">
+    <div class="shortcuts"><a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#kontakt">Kontakt</a></div>
+    <div><a class="group-link" href="/home.html#buero">Büro</a><a href="/produkte/offerten.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg><span>Offerten</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/auftraege.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span>Aufträge</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/regierapport.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5V3H4v18h13v-4M8 8h5m-5 4h3m2 5 1-4 6-6 2 2-6 6-3 2Z"/></svg><span>Regierapporte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/kundenstamm.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-3a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v3M10 3a4 4 0 1 0 .01 8A4 4 0 1 0 10 3M17 4a4 4 0 0 1 0 7m2 3q3 1 3 6"/></svg><span>Kundenstamm</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+<div><a class="group-link" href="/home.html#planung">Planung</a><a href="/produkte/schema.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Schema</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/dispo.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Disposition</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+<div><a class="group-link" href="/home.html#werkstatt">Werkstatt</a><a href="/produkte/lager.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5v4"/></svg><span>Lager</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/schienenrechner.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 4v16m6-11v11M3 14h18"/></svg><span>Schienenrechner</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/ew-vorschriften.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16"/></svg><span>EW-Vorschriften</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/aufbauabstaende.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3"/></svg><span>Aufbauabstände</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/drahtfarben.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16a4 4 0 0 0 8 0V3H3zM7 16h.1M11 9l5-5 5 5-11 10M7 20h14v-7h-4"/></svg><span>Drahtfarben</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/litzenquerschnitte.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M3 15h18M10 9v11M16 9v11"/></svg><span>Litzenquerschnitte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/kupferschienen.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l13-7 7 4-13 7zM2 9v5l7 5 13-8V6M9 13v6"/></svg><span>Kupferschienen</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/abb-smissline.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM5 10v4m4-4v4m5-4v4m4-4v4"/></svg><span>ABB Smissline</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/hager-uniway.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM8 5v14m8-14v14M11 8h2m-2 4h2m-2 4h2"/></svg><span>Hager Uniway</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+  </div>
+</details><a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#kontakt">Kontakt</a></nav>
+  <a class="login-link" href="/login.html">Anmelden<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+</header>
 <main id="inhalt">
-<section class="hero" aria-labelledby="hero-title">
-<div class="hero-grid" aria-hidden="true">
-</div>
-<div class="hero-inner">
-<div class="hero-copy">
-<p class="eyebrow light">DEINE BASIS IM SCHALTANLAGENBAU</p>
-<h1 id="hero-title">Gut geplant.<br>
-<span>Vom Schema zur Dispo.</span>
-</h1>
-<p class="hero-description">Kalkuliere die Offerte und übernimm sie bei Zusage als Auftrag. Im integrierten Web-CAD zeichnest du das Schema und erzeugst daraus die Dispo. Welche Artikel für den Auftrag abgebucht wurden, siehst du im Lager.</p>
-<div class="hero-actions">
-<a class="button primary" href="#demo" data-show-demo="together">Vom Schema zur Dispo ansehen</a>
-<a class="button demo-request" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Demo anfragen</a>
-</div>
-<div class="hero-pills">
-<span>Im Browser</span>
-<span>Im Betrieb geteilt</span>
-<span>Auch am Tablet</span>
-</div>
-</div>
-<div class="hero-product">
-<div class="product-top">
-<img src="platform/schaltbase-icon.png" width="24" height="24" alt="">
-<strong>SchaltBase</strong>
-<span>Beispielprojekt · UV Werkstatt</span>
-</div>
-<div class="clip hero-clip" id="hero-clip" data-step-ms="6000" data-clip>
-<div class="clip-stage"><!-- hero-workflow:start -->
-<div class="clip-frame" data-frame data-caption="Material und Montage kalkulieren" data-detail=""><div class="flow-scene quote-sheet"><div class="flow-head"><div><p>OFFERTE AN-00104 · MUSTER AG</p><h4>UV Werkstatt</h4></div><span class="flow-badge neutral">In Bearbeitung</span></div><table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody><tr><th scope="row"><strong>Wandschrank</strong> <small>800 × 600 × 250 mm</small></th><td>1 × 680.00</td><td>680.00</td></tr><tr><th scope="row"><strong>FI/LS 1P+N</strong> <small>B13 · 30 mA</small></th><td>2 × 64.00</td><td>128.00</td></tr><tr><th scope="row"><strong>FI/LS 3P+N</strong> <small>C16 · 30 mA</small></th><td>1 × 185.00</td><td>185.00</td></tr><tr><th scope="row"><strong>LS 1P</strong> <small>B13</small></th><td>6 × 14.00</td><td>84.00</td></tr><tr><th scope="row"><strong>LS 3P</strong> <small>C16</small></th><td>2 × 42.00</td><td>84.00</td></tr><tr><th scope="row"><strong>Montage</strong></th><td>2 h × 95.00</td><td>190.00</td></tr></tbody></table>
- <div class="flow-total"><span>Total exkl. MwSt.</span><strong>CHF 1'351.00</strong></div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Die bestätigte Offerte als Auftrag eröffnen" data-detail=""><div class="flow-scene"><div class="flow-head"><div><p>AUFTRAG AU-00028</p><h4>Auftrag erstellt.</h4></div><span class="flow-badge ok">Gespeichert</span></div><div class="flow-document"><div><span class="flow-doc-icon">AB</span><strong>Auftragsbestätigung<small>Muster AG · UV Werkstatt</small></strong></div><span>PDF</span></div><div class="flow-row"><div><strong>Offerte AN-00104</strong><small>UV Werkstatt · exkl. MwSt.</small></div><b>CHF 1'351.00</b></div><div class="flow-row"><div><strong>Lagerbuchung</strong><small>6 LS 1P B13 automatisch abgebucht</small></div><b>24 → 18</b></div><div class="flow-note pending">Angeliefertes Material ausstehend · 0 von 2 Geräten</div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Zähler und Abgänge im Browser zeichnen" data-detail=""><div class="tour-editor"><div class="tour-toolbar"><b>SchaltBase CAD</b><span>Schema · Blatt 10</span></div><div class="tour-workspace"><div class="tour-inspector"><h4>Zähler auswählen</h4><div class="tour-field tour-selected"><small>Betriebsmittel</small><strong>10P1</strong></div><div class="tour-field"><small>Bezeichnung</small><strong>Allgemein</strong></div></div><div class="tour-paper"><img src="platform/demos/schema-source.svg#allgemein" alt="Ausschnitt aus Blatt 10 mit dem Zähler 10P1 und seinen Abgängen" class="" loading="lazy"></div></div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Aus den Schema-Geräten den Aufbau berechnen" data-detail=""><div class="tour-editor"><div class="tour-toolbar"><b>SchaltBase CAD</b><span>Dispo · Varianten vergleichen</span></div><div class="tour-workspace"><div class="tour-inspector"><h4>SBR / Standard · Hager</h4><div class="tour-field"><small>Berechneter Aufbau</small><strong>758 × 1520 mm</strong></div><div class="tour-field"><small>Tiefe</small><strong>165 mm</strong></div><span class="tour-command">Diese Variante übernehmen</span></div><div class="tour-paper"><img src="platform/demos/sbr-variante.svg" alt="Berechnete Frontansicht mit drei Zählerplätzen, 10P1 links markiert" class="" loading="lazy"></div></div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Die Materialbuchung zum Auftrag nachschlagen" data-detail=""><div class="flow-scene"><div class="flow-head"><div><p>LAGER / ABGEBUCHTE AUFTRÄGE</p><h4>AU-00028</h4></div><span class="flow-badge ok">Gebucht</span></div><div class="flow-counter"><div><span>Vorher</span><strong>24</strong></div><div class="flow-deduction"><span>Auftrag</span><strong>−6</strong></div><div><span>Jetzt im Lager</span><strong>18<small> Stück</small></strong></div></div><div class="flow-row"><div><strong>LS 1P · B13</strong><small>UV Werkstatt · aus dem Lager</small></div><b>6 Stk.</b></div><div class="flow-note ">Beim Eröffnen des Auftrags wurden die sechs LS vom Bestand abgezogen.</div></div></div>
-<!-- hero-workflow:end --></div>
-<div class="mini-controls">
-<span data-clip-caption>Material und Montage kalkulieren</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-<nav class="product-sticker hero-chapters" aria-label="Schritte im Beispielprojekt"><!-- hero-chapters:start -->
-<a href="/produkte/offerten.html" data-hero-step="0" aria-current="step">Offerte</a>
-<a href="/produkte/auftraege.html" data-hero-step="1">Auftrag</a>
-<a href="/produkte/schema.html" data-hero-step="2">Schema</a>
-<a href="/produkte/dispo.html" data-hero-step="3">Dispo</a>
-<a href="/produkte/lager.html" data-hero-step="4">Lager</a>
-<!-- hero-chapters:end --></nav>
-</div>
-</div>
-<div class="hero-bottom">
-<span>OFFERTE</span>
-<span>AUFTRAG</span>
-<span>SCHEMA</span>
-<span>DISPO</span>
-<span>LAGER</span>
-<button type="button" id="motion-toggle" hidden>Animationen pausieren</button>
-</div>
+<section class="intro" aria-labelledby="hero-title">
+  <div class="wrap intro-grid">
+    <div class="intro-copy">
+      <p class="swiss"><i aria-hidden="true"></i>Für Schweizer Betriebe</p>
+      <h1 id="hero-title">Schaltanlagenbau.<br><span>Einfach digital.</span></h1>
+      <p class="lead">Von der Offerte bis zum Zuschnitt. SchaltBase verbindet Büro, Planung und Werkstatt direkt im Browser.</p>
+      <div class="actions">
+        <a class="button primary" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Demo anfragen<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+        <a class="button outline" href="#demo" data-show-demo="together"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>In Aktion ansehen</a>
+      </div>
+      <p class="devices">
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="15" height="11" rx="1.5"/><path d="M9 15v4m-4 0h7"/><rect x="15" y="9" width="7" height="12" rx="1.4" fill="#f6faff"/><path d="M18 18.5h1"/></svg>PC, Tablet und Handy</span>
+        <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18a5 5 0 0 1 0-10 6.5 6.5 0 0 1 12.5 1.5A4.3 4.3 0 0 1 19 18M8 15l3 3 5-6"/></svg>Ohne Installation</span>
+      </p>
+    </div>
+    <!-- dashboard:start -->
+<div class="workspace-preview" role="region" aria-label="Beispiel für den Arbeitsplatz">
+    <div class="preview-panel">
+      <div class="preview-side">
+        <strong><img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase</strong>
+        <span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Übersicht</span>
+        <a href="#werkstatt"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V9l6 3V9l6 3V4h4l2 16zM7 16h1m3 0h1m3 0h1"/></svg>Werkstatt</a>
+        <small>Werkstatt</small>
+        <a href="/produkte/schienenrechner.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 4v16m6-11v11M3 14h18"/></svg>Schienenrechner</a>
+<a href="/produkte/drahtfarben.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16a4 4 0 0 0 8 0V3H3zM7 16h.1M11 9l5-5 5 5-11 10M7 20h14v-7h-4"/></svg>Drahtfarben</a>
+<a href="/produkte/lager.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5v4"/></svg>Lager</a>
+<a href="/produkte/ew-vorschriften.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16"/></svg>EW-Vorschriften</a>
+<a href="/produkte/aufbauabstaende.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3"/></svg>Aufbauabstände</a>
+        <a href="/produkte/litzenquerschnitte.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M3 15h18M10 9v11M16 9v11"/></svg>Technische Tabellen</a>
+        <small>Büro</small>
+        <a href="/produkte/offerten.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg>Offerten</a>
+<a href="/produkte/auftraege.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg>Aufträge</a>
+<a href="/produkte/regierapport.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5V3H4v18h13v-4M8 8h5m-5 4h3m2 5 1-4 6-6 2 2-6 6-3 2Z"/></svg>Regierapporte</a>
+<a href="/produkte/kundenstamm.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-3a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v3M10 3a4 4 0 1 0 .01 8A4 4 0 1 0 10 3M17 4a4 4 0 0 1 0 7m2 3q3 1 3 6"/></svg>Kundenstamm</a>
+<a href="/produkte/schema.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg>Schema & Dispo</a>
+      </div>
+      <div class="preview-content">
+        <div class="preview-top">
+          <label><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 1 0 14 7 7 0 1 1 0-14zm5 12 6 6"/></svg><input id="example-search" type="search" aria-label="Beispiele durchsuchen" placeholder="Beispiele suchen" title="Werkzeug, Projekt oder Nummer" autocomplete="off"></label>
+          <strong translate="no">SchaltBase Demo</strong>
+        </div>
+        <div class="preview-body">
+          <strong>Favoriten</strong>
+          <div class="preview-tiles"><a data-art="cad" href="#demo" data-show-demo="together"><span><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M34 5h54v70H34zM37 8h48v64H37zM37 15h48m-48 8h48m-48 8h48m-48 6h48m-48 21h48M37 64h48M40 37v21m14-21v21m14-21v21m14-21v21"/><g fill="currentColor" fill-opacity=".11"><rect x="41" y="40" width="11" height="14" rx="1"/><rect x="56" y="40" width="10" height="14" rx="1"/><rect x="70" y="40" width="10" height="14" rx="1"/></g><path d="M43 44h7m8 0h6m8 0h6M30 5h-6m6 70h-6m3-70v70m-2-68 4-4m-4 74 4-4M40 18h11v4H40zm3 0v4m4-4v4m9-4h10v4H56zm3 0v4m4-4v4M40 26h22v4H40zm5 0v4m4-4v4m4-4v4m4-4v4M40 61h32m-32 7h32"/><path d="M70 18h10v4H70zM68 26h12v4H68z" fill="currentColor" fill-opacity=".3"/></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span><strong>Schema & Dispo</strong></a>
+<a data-art="orders" href="#demo" data-show-demo="orders"><span><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M43 13H32v60h51V13H72" stroke-width="1.7"/><path d="M43 17h-7v52h43V17h-7M44 11h7a6 6 0 0 1 12 0h8v8H44z" fill="var(--sb-paper)"/><path d="M43 28h6v6h-6zM43 40h6v6h-6zM43 52h6v6h-6zM54 29h19m-19 4h12m-12 8h19m-19 4h12m-12 8h7m-7 4h6" /><circle cx="57" cy="11" r="1.5"/><circle cx="79" cy="57" r="15" fill="var(--sb-paper)" stroke-width="1.6"/><path d="m70 57 6 6 11-12" stroke-width="2.8"/></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span><strong>Aufträge</strong></a>
+<a data-art="rail" href="#demo" data-show-demo="rails"><span><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke-linejoin="round"><path d="M15 48 82 12l12 6-67 37Z" fill="var(--sb-paper)"/><path d="m27 55 67-37v9L27 64Z" fill="currentColor" fill-opacity=".18"/><path d="m27 64 67-37 10 5-67 37Z" fill="var(--sb-paper)"/><path d="M15 48v3l9 5v10l13 7 67-37v-4M37 69v4M28 46l9-5m5-3 9-5m5-3 9-5m5-3 9-5" /><path d="M18 39 80 6M15 36l5 6M77 3l6 6" stroke-dasharray="3 2"/><path d="M50 66 92 43m-5 0 5 0-2 5"/></g></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span><strong>Schienenrechner</strong></a>
+<a data-art="quotes" href="#demo" data-show-demo="offers"><span><svg viewBox="0 0 120 80" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M31 13h41l10 10v50H31z" fill="currentColor" fill-opacity=".1"/><path d="M37 7h39l12 12v48H37z" fill="var(--sb-paper)" stroke-width="1.5"/><path d="M76 7v13h12m-44-3h14m-14 5h19M44 31h37v20H44zm0 6h37m-37 7h37M68 31v20M44 56h10m13 3h14" /><path d="M44 31h37v6H44z" fill="currentColor" fill-opacity=".22"/></svg><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></span><strong>Offerten</strong></a></div>
+          <strong>Zuletzt geöffnet</strong>
+          <div class="preview-docs"><a href="#demo" data-show-demo="together" data-art="cad">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span><strong>Verteilung Werkstatt</strong><small>Schema & Dispo<span translate="no"> · S-00104</span></small></span>
+      <time>Vor 5 Min.</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="#demo" data-show-demo="orders" data-art="orders">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span><strong>Umbau Lagerhalle</strong><small>Aufträge<span translate="no"> · AU-0100-100000</span></small></span>
+      <time>Vor 25 Min.</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="#demo" data-show-demo="offers" data-art="quotes">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg><span><strong>Neubau Bürogebäude</strong><small>Offerten<span translate="no"> · AN-00104</span></small></span>
+      <time>Gestern</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+        </div>
+        <div class="preview-results" hidden>
+          <strong>Suchergebnisse</strong><div class="preview-docs"><a href="#demo" data-show-demo="together" data-art="cad">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span><strong>Verteilung Werkstatt</strong><small>Schema & Dispo<span translate="no"> · S-00104</span></small></span>
+      <time>Vor 5 Min.</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="#demo" data-show-demo="orders" data-art="orders">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span><strong>Umbau Lagerhalle</strong><small>Aufträge<span translate="no"> · AU-0100-100000</span></small></span>
+      <time>Vor 25 Min.</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="#demo" data-show-demo="offers" data-art="quotes">
+      <svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg><span><strong>Neubau Bürogebäude</strong><small>Offerten<span translate="no"> · AN-00104</span></small></span>
+      <time>Gestern</time><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+          <div class="preview-tools"><a href="/produkte/schema.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Schema</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/dispo.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Disposition</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/offerten.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg><span>Offerten</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/kundenstamm.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-3a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v3M10 3a4 4 0 1 0 .01 8A4 4 0 1 0 10 3M17 4a4 4 0 0 1 0 7m2 3q3 1 3 6"/></svg><span>Kundenstamm</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/auftraege.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span>Aufträge</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/lager.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5v4"/></svg><span>Lager</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/regierapport.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5V3H4v18h13v-4M8 8h5m-5 4h3m2 5 1-4 6-6 2 2-6 6-3 2Z"/></svg><span>Regierapporte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/schienenrechner.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 4v16m6-11v11M3 14h18"/></svg><span>Schienenrechner</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/ew-vorschriften.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16"/></svg><span>EW-Vorschriften</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/aufbauabstaende.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3"/></svg><span>Aufbauabstände</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/drahtfarben.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16a4 4 0 0 0 8 0V3H3zM7 16h.1M11 9l5-5 5 5-11 10M7 20h14v-7h-4"/></svg><span>Drahtfarben</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/litzenquerschnitte.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M3 15h18M10 9v11M16 9v11"/></svg><span>Litzenquerschnitte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/kupferschienen.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l13-7 7 4-13 7zM2 9v5l7 5 13-8V6M9 13v6"/></svg><span>Kupferschienen</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/abb-smissline.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM5 10v4m4-4v4m5-4v4m4-4v4"/></svg><span>ABB Smissline</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/hager-uniway.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM8 5v14m8-14v14M11 8h2m-2 4h2m-2 4h2"/></svg><span>Hager Uniway</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></div>
+          <p role="status" hidden>Keine Treffer</p>
+        </div>
+      </div>
+    </div>
+  </div>
+<!-- dashboard:end -->
+  </div>
 </section>
-<section class="connected-section section-wrap" aria-labelledby="connected-title">
-<div class="connected-intro"><div><p class="eyebrow">BÜRO UND PLANUNG</p><h2 id="connected-title">Einmal erfasst.<br>Im nächsten Schritt schon da.</h2></div><p>Aus der bestätigten Offerte übernimmt SchaltBase Kunde und Positionen in den Auftrag. Im CAD dienen die gezeichneten Geräte als Grundlage für den Aufbau.</p></div>
-<div class="connected-cards"><article class="connected-card"><p class="eyebrow">AUFTRÄGE</p><h3>Bestätigen. Organisieren. Loslegen.</h3><p>Übernimm die genehmigte Offerte, lade die Auftragsbestätigung herunter und verfolge, welches Kundenmaterial noch fehlt.</p><div class="connected-links"><a href="#demo" data-show-demo="orders">Ablauf im Clip ansehen</a><a href="/produkte/auftraege.html">Aufträge kennenlernen</a></div></article>
-<article class="connected-card"><p class="eyebrow">WEB-CAD</p><h3>Vom Schema auf die Zählerplatte.</h3><p>Zeichne Zähler und Abgänge im Browser. Vergleiche Aufbauvarianten und übernimm die passende Dispo. Die Zählerplätze kannst du danach im Rahmen tauschen.</p><div class="connected-links"><a href="#demo" data-show-demo="together">Schema und Dispo im Clip</a><a href="/produkte/dispo.html">Dispo kennenlernen</a></div></article></div>
-<p class="connected-rule"><strong>Der richtige Moment zählt:</strong> Die Offerte zeigt den aktuellen Bestand. Erst «Auftrag erstellen» löst die Abbuchung aus. Fehlmengen bleiben sichtbar; die ursprüngliche Offerte bleibt erhalten. <a href="#demo" data-show-demo="inventory">Lagerbuchung im Clip ansehen</a></p>
+<section class="wrap areas" id="werkzeuge" aria-label="Werkzeuge">
+  <!-- areas:start -->
+<article class="area" id="buero">
+    <div class="area-intro"><h2>Büro</h2><p>Offerten kalkulieren, Aufträge verwalten und Regiearbeiten erfassen.</p><img src="/platform/demos/office.svg" alt=""></div>
+    <div class="area-links"><a href="/produkte/offerten.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6"/></svg><span>Offerten</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/auftraege.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6"/></svg><span>Aufträge</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/regierapport.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5V3H4v18h13v-4M8 8h5m-5 4h3m2 5 1-4 6-6 2 2-6 6-3 2Z"/></svg><span>Regierapporte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/kundenstamm.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-3a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v3M10 3a4 4 0 1 0 .01 8A4 4 0 1 0 10 3M17 4a4 4 0 0 1 0 7m2 3q3 1 3 6"/></svg><span>Kundenstamm</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+
+    </div>
+  </article>
+<article class="area" id="planung">
+    <div class="area-intro"><h2>Planung</h2><p>Schema im Browser zeichnen und daraus die Dispo erstellen.</p><img src="/platform/demos/cabinet.svg" alt=""></div>
+    <div class="area-links"><a href="/produkte/schema.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Schema</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/dispo.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4"/></svg><span>Disposition</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+      <a class="plan-example" href="#demo" data-show-demo="together"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg><span><small>Produktdemo</small>Vom Schema zur Dispo</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+    </div>
+  </article>
+<article class="area" id="werkstatt">
+    <div class="area-intro"><h2>Werkstatt</h2><p>Schienen zuschneiden, Material prüfen und Vorgaben nachschlagen.</p><img src="/platform/demos/breaker.svg" alt=""></div>
+    <div class="area-links"><a href="/produkte/lager.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7 5l10 5v4"/></svg><span>Lager</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/schienenrechner.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 4v16m6-11v11M3 14h18"/></svg><span>Schienenrechner</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<a href="/produkte/ew-vorschriften.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-2 9 1 4-3 9-1v16q-5-2-9 1-4-3-9-1ZM12 5v16"/></svg><span>EW-Vorschriften</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+      <details><summary><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Weitere Werkzeuge</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></summary><a href="/produkte/aufbauabstaende.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16 16 2l6 6L8 22zM6 12l3 3m1-7 2 2m2-6 3 3"/></svg><span>Aufbauabstände</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/drahtfarben.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16a4 4 0 0 0 8 0V3H3zM7 16h.1M11 9l5-5 5 5-11 10M7 20h14v-7h-4"/></svg><span>Drahtfarben</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/litzenquerschnitte.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M3 15h18M10 9v11M16 9v11"/></svg><span>Litzenquerschnitte</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/kupferschienen.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l13-7 7 4-13 7zM2 9v5l7 5 13-8V6M9 13v6"/></svg><span>Kupferschienen</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/abb-smissline.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2zM5 10v4m4-4v4m5-4v4m4-4v4"/></svg><span>ABB Smissline</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a><a href="/produkte/hager-uniway.html"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM8 5v14m8-14v14M11 8h2m-2 4h2m-2 4h2"/></svg><span>Hager Uniway</span><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a></details>
+    </div>
+  </article>
+<!-- areas:end -->
 </section>
-<section class="section-wrap demo-section" id="demo" aria-labelledby="demo-heading">
-<div class="section-heading">
-<div>
-<p class="eyebrow">SCHAU DEINEN WERKZEUGEN BEI DER ARBEIT ZU</p>
-<h2 id="demo-heading">So greift eines<br>ins andere.</h2>
-</div>
-<p>Ein Musterprojekt, verständliche Schritte. Die Clips starten automatisch. Wähle ein Werkzeug, pausiere den Ablauf oder springe direkt zum gewünschten Schritt.</p>
-</div>
+<section class="showtime" id="demo" aria-labelledby="demo-heading">
+<div class="wrap">
+<p class="eyebrow">Produktdemo</p>
+<h2 id="demo-heading">SchaltBase in Aktion</h2>
 <div class="demo-tabs" role="tablist" aria-label="Anwendung auswählen">
 <!-- workflow-tabs:start -->
 <button id="tab-offers" type="button" role="tab" aria-selected="true" aria-controls="panel-offers" tabindex="0" data-demo="offers">Offerte</button>
@@ -97,6 +161,7 @@
 <button id="tab-together" type="button" role="tab" aria-selected="false" aria-controls="panel-together" tabindex="-1" data-demo="together">Schema + Dispo</button>
 <button id="tab-inventory" type="button" role="tab" aria-selected="false" aria-controls="panel-inventory" tabindex="-1" data-demo="inventory">Lager & Zuschnitt</button>
 <!-- workflow-tabs:end -->
+<button id="tab-rails" type="button" role="tab" aria-selected="false" aria-controls="panel-rails" tabindex="-1" data-demo="rails">Schienenrechner</button>
 </div>
 <div class="demo-layout">
 <div class="demo-player" id="demo-player">
@@ -113,9 +178,9 @@
 <span>BEISPIELPROJEKT</span>
 </div>
 <!-- workflow-panels:start -->
-<div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" tabindex="0" data-title="Aus einer Zusage wird ein Auftrag." data-description="Die genehmigte Offerte wird zum Auftrag mit eigener Nummer und Auftragsbestätigung. Gleichzeitig wird vorhandenes, zugeordnetes Material aus eurem Lager abgebucht." hidden><div class="clip main-clip flow-clip" id="clip-orders" data-clip data-step-ms="6000"><div class="clip-stage"><div class="clip-frame" data-frame data-caption="Genehmigte Offerte übernehmen" data-detail="Kunde, Positionen und Preise sind bereits erfasst."><div class="flow-scene quote-sheet"><div class="flow-head"><div><p>OFFERTE AN-00104 · MUSTER AG</p><h4>UV Werkstatt</h4></div><span class="flow-badge ok">Genehmigt</span></div><table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody><tr><th scope="row"><strong>Wandschrank</strong> <small>800 × 600 × 250 mm</small></th><td>1 × 680.00</td><td>680.00</td></tr><tr><th scope="row"><strong>FI/LS 1P+N</strong> <small>B13 · 30 mA</small></th><td>2 × 64.00</td><td>128.00</td></tr><tr><th scope="row"><strong>FI/LS 3P+N</strong> <small>C16 · 30 mA</small></th><td>1 × 185.00</td><td>185.00</td></tr><tr><th scope="row"><strong>LS 1P</strong> <small>B13</small></th><td>6 × 14.00</td><td>84.00</td></tr><tr><th scope="row"><strong>LS 3P</strong> <small>C16</small></th><td>2 × 42.00</td><td>84.00</td></tr><tr><th scope="row"><strong>Montage</strong></th><td>2 h × 95.00</td><td>190.00</td></tr></tbody></table>
+<div id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" tabindex="0" data-title="Aus einer Zusage wird ein Auftrag." data-description="Die genehmigte Offerte wird zum Auftrag mit eigener Nummer und Auftragsbestätigung. Gleichzeitig wird vorhandenes, zugeordnetes Material aus eurem Lager abgebucht." hidden><div class="clip main-clip flow-clip" id="clip-orders" data-clip data-step-ms="6000"><div class="clip-stage"><div class="clip-frame" data-frame data-caption="Genehmigte Offerte übernehmen" data-detail="Kunde, Positionen und Preise sind bereits erfasst."><div class="flow-scene quote-sheet"><div class="flow-head"><div><p>OFFERTE AN-00104</p><h4>UV Werkstatt</h4></div><span class="flow-badge ok">Genehmigt</span></div><table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody><tr><th scope="row"><strong>Wandschrank</strong> <small>800 × 600 × 250 mm</small></th><td>1 × 680.00</td><td>680.00</td></tr><tr><th scope="row"><strong>FI/LS 1P+N</strong> <small>B13 · 30 mA</small></th><td>2 × 64.00</td><td>128.00</td></tr><tr><th scope="row"><strong>FI/LS 3P+N</strong> <small>C16 · 30 mA</small></th><td>1 × 185.00</td><td>185.00</td></tr><tr><th scope="row"><strong>LS 1P</strong> <small>B13</small></th><td>6 × 14.00</td><td>84.00</td></tr><tr><th scope="row"><strong>LS 3P</strong> <small>C16</small></th><td>2 × 42.00</td><td>84.00</td></tr><tr><th scope="row"><strong>Montage</strong></th><td>2 h × 95.00</td><td>190.00</td></tr></tbody></table>
  <div class="flow-total"><span>Total exkl. MwSt.</span><strong>CHF 1'351.00</strong></div><div class="flow-bottom"><span class="flow-action">Auftrag erstellen</span><small>Bestand noch unverändert</small></div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Auftrag erstellen" data-detail="Auftragsbestätigung und Lagerbuchung entstehen zusammen."><div class="flow-scene"><div class="flow-head"><div><p>AUFTRAG AU-00028</p><h4>Auftrag erstellt.</h4></div><span class="flow-badge ok">Gespeichert</span></div><div class="flow-document"><div><span class="flow-doc-icon">AB</span><strong>Auftragsbestätigung<small>Muster AG · UV Werkstatt</small></strong></div><span>PDF</span></div><div class="flow-row"><div><strong>Offerte AN-00104</strong><small>UV Werkstatt · exkl. MwSt.</small></div><b>CHF 1'351.00</b></div><div class="flow-row"><div><strong>Lagerbuchung</strong><small>6 LS 1P B13 automatisch abgebucht</small></div><b>24 → 18</b></div><div class="flow-note pending">Angeliefertes Material ausstehend · 0 von 2 Geräten</div></div></div>
+<div class="clip-frame" data-frame hidden data-caption="Auftrag erstellen" data-detail="Auftragsbestätigung und Lagerbuchung entstehen zusammen."><div class="flow-scene"><div class="flow-head"><div><p>AUFTRAG AU-00028</p><h4>Auftrag erstellt.</h4></div><span class="flow-badge ok">Gespeichert</span></div><div class="flow-document"><div><span class="flow-doc-icon">AB</span><strong>Auftragsbestätigung<small>UV Werkstatt</small></strong></div><span>PDF</span></div><div class="flow-row"><div><strong>Offerte AN-00104</strong><small>UV Werkstatt · exkl. MwSt.</small></div><b>CHF 1'351.00</b></div><div class="flow-row"><div><strong>Lagerbuchung</strong><small>6 LS 1P B13 automatisch abgebucht</small></div><b>24 → 18</b></div><div class="flow-note pending">Angeliefertes Material ausstehend · 0 von 2 Geräten</div></div></div>
 <div class="clip-frame" data-frame hidden data-caption="Lagerbuchung nachvollziehen" data-detail="24 Stück vorhanden, 6 verwendet, 18 verbleiben."><div class="flow-scene"><div class="flow-head"><div><p>LAGER / ABGEBUCHTE AUFTRÄGE</p><h4>AU-00028</h4></div><span class="flow-badge ok">Gebucht</span></div><div class="flow-counter"><div><span>Vorher</span><strong>24</strong></div><div class="flow-deduction"><span>Auftrag</span><strong>−6</strong></div><div><span>Jetzt im Lager</span><strong>18<small> Stück</small></strong></div></div><div class="flow-row"><div><strong>LS 1P · B13</strong><small>UV Werkstatt · aus dem Lager</small></div><b>6 Stk.</b></div><div class="flow-note ">Beim Eröffnen des Auftrags wurden die sechs LS vom Bestand abgezogen.</div></div></div>
 <div class="clip-frame" data-frame hidden data-caption="Kundenmaterial verfolgen" data-detail="Teillieferungen erfassen; fehlendes Material bleibt sichtbar."><div class="flow-scene"><div class="flow-head"><div><p>AUFTRAG / ANGELIEFERTES MATERIAL</p><h4>Noch nicht vollständig.</h4></div><span class="flow-badge pending">Ausstehend</span></div><div class="flow-row"><div><strong>Leistungsschalter vom Kunden</strong><small>Erwartet: 2 Stück</small></div><b>1 / 2</b></div><div class="flow-receipts"><span class="received">✓ 1 Stück erhalten</span><span>1 Stück ausstehend</span></div><div class="flow-note pending">Teilmenge erfassen und speichern. Die offene Menge bleibt am Auftrag rot sichtbar.</div></div></div>
 <div class="clip-frame" data-frame hidden data-caption="Lieferung vervollständigen" data-detail="Sind alle Kundenpositionen da, wird der Status grün."><div class="flow-scene"><div class="flow-head"><div><p>AUFTRAG / ANGELIEFERTES MATERIAL</p><h4>Alles angekommen.</h4></div><span class="flow-badge ok">Vollständig</span></div><div class="flow-row"><div><strong>Leistungsschalter vom Kunden</strong><small>Erwartet: 2 Stück</small></div><b>2 / 2</b></div><div class="flow-receipts"><span class="received">✓ 2 Stück erhalten</span></div><div class="flow-complete"><span>✓</span><div><strong>Angeliefertes Material vollständig</strong><p>Alle vorgesehenen Kundenpositionen sind eingetroffen.</p></div></div></div></div></div></div></div>
@@ -152,18 +217,18 @@
 </div>
 <div class="mock-field ">
 <small>Kunde</small>
-<strong>Muster AG</strong>
+<strong translate="no">SchaltBase Demo</strong>
 </div>
 <div class="mock-field ">
 <small>Anlage</small>
 <strong>UV Werkstatt</strong>
 </div>
-<span class="mock-action">Anlage hinzufügen</span>
+<button class="mock-action" type="button" data-cad-next>Anlage hinzufügen</button>
 </div>
 </div>
 <div class="clip-frame " data-frame hidden data-caption="Positionen kalkulieren" data-detail="Geräte, Schränke, Material und Arbeitszeit zusammenstellen.">
 <!-- offer-calculation:start -->
-<div class="flow-scene quote-sheet"><div class="flow-head"><div><p>OFFERTE AN-00104 · MUSTER AG</p><h4>UV Werkstatt</h4></div><span class="flow-badge neutral">In Bearbeitung</span></div><table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody><tr><th scope="row"><strong>Wandschrank</strong> <small>800 × 600 × 250 mm</small></th><td>1 × 680.00</td><td>680.00</td></tr><tr><th scope="row"><strong>FI/LS 1P+N</strong> <small>B13 · 30 mA</small></th><td>2 × 64.00</td><td>128.00</td></tr><tr><th scope="row"><strong>FI/LS 3P+N</strong> <small>C16 · 30 mA</small></th><td>1 × 185.00</td><td>185.00</td></tr><tr><th scope="row"><strong>LS 1P</strong> <small>B13</small></th><td>6 × 14.00</td><td>84.00</td></tr><tr><th scope="row"><strong>LS 3P</strong> <small>C16</small></th><td>2 × 42.00</td><td>84.00</td></tr><tr><th scope="row"><strong>Montage</strong></th><td>2 h × 95.00</td><td>190.00</td></tr></tbody></table>
+<div class="flow-scene quote-sheet"><div class="flow-head"><div><p>OFFERTE AN-00104</p><h4>UV Werkstatt</h4></div><span class="flow-badge neutral">In Bearbeitung</span></div><table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody><tr><th scope="row"><strong>Wandschrank</strong> <small>800 × 600 × 250 mm</small></th><td>1 × 680.00</td><td>680.00</td></tr><tr><th scope="row"><strong>FI/LS 1P+N</strong> <small>B13 · 30 mA</small></th><td>2 × 64.00</td><td>128.00</td></tr><tr><th scope="row"><strong>FI/LS 3P+N</strong> <small>C16 · 30 mA</small></th><td>1 × 185.00</td><td>185.00</td></tr><tr><th scope="row"><strong>LS 1P</strong> <small>B13</small></th><td>6 × 14.00</td><td>84.00</td></tr><tr><th scope="row"><strong>LS 3P</strong> <small>C16</small></th><td>2 × 42.00</td><td>84.00</td></tr><tr><th scope="row"><strong>Montage</strong></th><td>2 h × 95.00</td><td>190.00</td></tr></tbody></table>
  <div class="flow-total"><span>Total exkl. MwSt.</span><strong>CHF 1'351.00</strong></div></div>
 <!-- offer-calculation:end -->
 </div>
@@ -188,6 +253,18 @@
 </div>
 </div>
 </div>
+<div id="panel-rails" role="tabpanel" aria-labelledby="tab-rails" tabindex="0" hidden
+ data-title="Wie lang wird die DIN-Schiene?" data-description="Ändere die Breite und die Stückzahlen. Die Liste zeigt dir sofort, wie viel Material du brauchst.">
+<div class="sample-cuts">
+  <div class="sample-fields"><label>Breite (mm)<input id="sample-width" value="800" inputmode="numeric" maxlength="5"></label>
+  <label>Höhe (mm)<input id="sample-height" value="1200" inputmode="numeric" maxlength="5"></label>
+  <div><span>Tiefe</span><b>165 mm</b></div></div>
+  <table><thead><tr><th>Profil</th><th>Stück</th><th>Länge (mm)</th><th>Total (mm)</th></tr></thead><tbody id="sample-rows"></tbody></table>
+  <div class="sample-sum"><span>Gesamtlänge</span><output id="sample-total"></output></div>
+  <p id="sample-error" role="alert"></p>
+  <button type="button" id="sample-reset">Beispiel zurücksetzen</button>
+</div>
+</div>
 <div class="demo-controls" hidden data-demo-controls>
 <button type="button" id="demo-play" aria-label="Demo pausieren">Pause</button>
 <label class="demo-timeline">
@@ -203,440 +280,50 @@
 <h3 id="demo-title">Vom ersten Artikel bis zur Offerte.</h3>
 <p id="demo-description">Anlagen, Material und Arbeitszeit kalkulieren. Offerten zentral für den Betrieb speichern und für den nächsten Schritt ausgeben.</p>
 <a id="demo-detail" href="/produkte/offerten.html">Offerte im Detail kennenlernen</a>
+<p id="sample-hint" hidden>Das Beispiel nutzt fünf Profile aus der Standardvorlage für 165 mm. In deiner Firma kannst du eigene Profile und Abzüge hinterlegen.</p>
 <ol id="demo-steps" class="demo-steps">
 </ol>
 <label class="cycle-choice">
-<input type="checkbox" id="demo-cycle" checked> Anwendungen nacheinander zeigen</label>
+<input type="checkbox" id="demo-cycle"> Anwendungen nacheinander zeigen</label>
 </div>
 </div>
-<p class="demo-note">Animierte Produktbeispiele mit fiktiven Artikeln, Musterpreisen und Zeichnungen aus dem CAD-Werkzeug. Keine Kundenprojekte. Schnittbreite und Artikelzuordnung werden im eigenen Betrieb hinterlegt.</p>
-<noscript>
-<p>Für die animierten Vorführungen bitte JavaScript aktivieren. Die Werkzeugübersicht ist auch ohne Animation verfügbar.</p>
-</noscript>
-</section>
-<section class="workshop-section" id="werkstatt" aria-labelledby="workshop-heading">
-<div class="section-wrap">
-<div class="section-heading">
-<div>
-<p class="eyebrow">WISSEN GRIFFBEREIT. ARBEIT IM FLUSS.</p>
-<h2 id="workshop-heading">Deine ganze Werkstatt.<br>Mit einem Klick dabei.</h2>
-</div>
-<p>Berechnen, nachschlagen und dokumentieren. Die Helfer für deinen Arbeitsalltag – mit gemeinsamen Vorlagen für deinen Betrieb.</p>
-</div>
-<div class="workshop-grid">
-<article class="tool-card" id="tool-rails">
-<div class="tool-preview">
-<div class="tool-window-title">Schienenrechner<span>PRODUKTDEMO</span>
-</div>
-<div class="clip mini-clip" id="clip-rails" data-clip>
-<div class="clip-stage">
-<div class="clip-frame " data-frame data-caption="165 mm · Standard" data-detail="">
-<div class="mock-field ">
-<small>Rahmenbreite</small>
-<strong>800 mm</strong>
-</div>
-<div class="mock-field ">
-<small>Verteilungstiefe</small>
-<strong>165 mm</strong>
-</div>
-<table class="mock-table ">
-<thead>
-<tr>
-<th>Schiene</th>
-<th>Abzug</th>
-<th>Länge</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>DIN</td>
-<td>15 mm</td>
-<td>785 mm</td>
-</tr>
-<tr>
-<td>Galip</td>
-<td>30 mm</td>
-<td>770 mm</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="110 mm · Beispiel-Firmenvorlage" data-detail="">
-<div class="mock-field ">
-<small>Rahmenbreite</small>
-<strong>800 mm</strong>
-</div>
-<div class="mock-field typed">
-<small>Verteilungstiefe</small>
-<strong>110 mm</strong>
-</div>
-<table class="mock-table ">
-<thead>
-<tr>
-<th>Eigene Schiene</th>
-<th>Abzug</th>
-<th>Länge</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Profil A</td>
-<td>65 mm</td>
-<td>735 mm</td>
-</tr>
-<tr>
-<td>Profil B</td>
-<td>30 mm</td>
-<td>770 mm</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Speichern &amp; gemeinsam verwenden" data-detail="">
-<div class="mini-success">✓</div>
-<h4>Eine Vorlage.<br>Für die ganze Firma.</h4>
-<div class="depth-pills">
-<span>110 mm</span>
-<span>165 mm</span>
-</div>
-<p>Eigene Schienen und Abzüge je Tiefe.</p>
-</div>
-</div>
-<div class="mini-controls">
-<span data-clip-caption>165 mm · Standard</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-</div>
-<div class="tool-copy">
-<p class="eyebrow">Schienenrechner</p>
-<h3>Masse hinein. Zuschnitt heraus.</h3>
-<p>Je Verteilungstiefe die passenden Schienen mit euren Abzügen. Stückzahlen ergänzen, Liste drucken oder als CSV exportieren.</p>
-<a class="product-detail-link" href="/produkte/schienenrechner.html">Funktionen entdecken</a></div></article>
-<article class="tool-card" id="tool-ew">
-<div class="tool-preview">
-<div class="tool-window-title">EW-Vorschriften<span>PRODUKTDEMO</span>
-</div>
-<div class="clip mini-clip" id="clip-ew" data-clip>
-<div class="clip-stage">
-<div class="clip-frame " data-frame data-caption="EW auswählen" data-detail="">
-<div class="search-mock">Elektrizitätswerk suchen<span class="typing-dot">
-</span>
-</div>
-<div class="folder-list">
-<span class="chosen">AEW</span>
-<span>EKZ</span>
-<span>Eigene Unterlagen</span>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Unterlagen finden" data-detail="">
-<div class="search-mock">AEW</div>
-<div class="document-list">
-<span>
-<b>PDF</b> Werkvorschriften</span>
-<span>
-<b>PDF</b> Zähleranschluss</span>
-<span>
-<b>PDF</b> Ergänzende Unterlagen</span>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="PDF direkt im Browser öffnen" data-detail="">
-<div class="paper-mock">
-<b>PDF</b>
-<strong>Werkvorschriften</strong>
-<small>Beispiel einer Dokumentansicht</small>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<span class="paper-highlight">
-</span>
-</div>
-</div>
-</div>
-<div class="mini-controls">
-<span data-clip-caption>EW auswählen</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-</div>
-<div class="tool-copy">
-<p class="eyebrow">EW-Vorschriften</p>
-<h3>Die passende Vorschrift finden.</h3>
-<p>EW auswählen, hinterlegte PDFs öffnen und firmeneigene Unterlagen ergänzen. Alles an einem Ort für die Werkstatt.</p>
-<a class="product-detail-link" href="/produkte/ew-vorschriften.html">Funktionen entdecken</a></div></article>
-<article class="tool-card" id="tool-spacing">
-<div class="tool-preview">
-<div class="tool-window-title">Aufbauabstände<span>PRODUKTDEMO</span>
-</div>
-<div class="clip mini-clip" id="clip-spacing" data-clip>
-<div class="clip-stage">
-<div class="clip-frame " data-frame data-caption="Zeichnung auswählen" data-detail="">
-<div class="spacing-illustration">
-<div class="spacing-plate">Zählerplatte</div>
-<div class="spacing-line">
-<span>Aufbauabstand</span>
-</div>
-<div class="spacing-rail">
-</div>
-<div class="spacing-rail">
-</div>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Abstände nachschlagen" data-detail="">
-<div class="spacing-illustration focus-spacing">
-<div class="spacing-plate">Zählerplatte</div>
-<div class="spacing-line">
-<span>Detail ansehen</span>
-</div>
-<div class="spacing-rail">
-</div>
-<div class="spacing-rail">
-</div>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Firmenunterlagen ergänzen" data-detail="">
-<div class="mini-success">✓</div>
-<h4>Eure Zeichnungen.<br>Für eure Werkstatt.</h4>
-<p>Eigene Unterlagen ergänzen und im Betrieb teilen.</p>
-</div>
-</div>
-<div class="mini-controls">
-<span data-clip-caption>Zeichnung auswählen</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-</div>
-<div class="tool-copy">
-<p class="eyebrow">Aufbauabstände</p>
-<h3>Ein Blick auf das richtige Detail.</h3>
-<p>Technische Zeichnungen und Aufbauabstände nachschlagen. Eigene Zeichnungen im Betrieb zur Verfügung stellen.</p>
-<a class="product-detail-link" href="/produkte/aufbauabstaende.html">Funktionen entdecken</a></div></article>
-<article class="tool-card" id="tool-colors">
-<div class="tool-preview">
-<div class="tool-window-title">Drahtfarben<span>PRODUKTDEMO</span>
-</div>
-<div class="clip mini-clip" id="clip-colors" data-clip>
-<div class="clip-stage">
-<div class="clip-frame " data-frame data-caption="Anwendung nachschlagen" data-detail="">
-<div class="wire-preview">
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-</div>
-<table class="mock-table ">
-<thead>
-<tr>
-<th>Anwendung</th>
-<th>Leiterfarbe</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Steuerung</td>
-<td>Firmeneintrag</td>
-</tr>
-<tr>
-<td>Versorgung</td>
-<td>Firmeneintrag</td>
-</tr>
-<tr>
-<td>Signalisierung</td>
-<td>Firmeneintrag</td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Farben &amp; Angaben anpassen" data-detail="">
-<span class="mini-kicker">FIRMENVORLAGE</span>
-<h4>Eigene Regeln.<br>Ein gemeinsamer Stand.</h4>
-<div class="mock-field ">
-<small>Kategorie</small>
-<strong>Steuerung</strong>
-</div>
-<div class="mock-field typed">
-<small>Anwendung / Querschnitt</small>
-<strong>Eintrag bearbeiten</strong>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Im Betrieb teilen" data-detail="">
-<div class="mini-success">✓</div>
-<h4>Für das Team<br>gespeichert.</h4>
-<p>Mitarbeitende sehen die Farben und Angaben ihrer Firma.</p>
-</div>
-</div>
-<div class="mini-controls">
-<span data-clip-caption>Anwendung nachschlagen</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-</div>
-<div class="tool-copy">
-<p class="eyebrow">Drahtfarben</p>
-<h3>Ein gemeinsamer Standard im Team.</h3>
-<p>Anwendungen, Querschnitte und Leiterfarben übersichtlich nachschlagen. Firmenvorgaben zentral anpassen.</p>
-<a class="product-detail-link" href="/produkte/drahtfarben.html">Funktionen entdecken</a></div></article>
-<article class="tool-card" id="tool-tables">
-<div class="tool-preview">
-<div class="tool-window-title">Technische Tabellen<span>PRODUKTDEMO</span>
-</div>
-<div class="clip mini-clip" id="clip-tables" data-clip>
-<div class="clip-stage">
-<div class="clip-frame " data-frame data-caption="Litzen · Strombelastbarkeit nachschlagen" data-detail="">
-<span class="mini-kicker">LITZENQUERSCHNITTE</span>
-<div class="mock-field ">
-<small>Litzenart</small>
-<strong>H05Z-K</strong>
-</div>
-<div class="mock-field typed">
-<small>Gesuchter Strom</small>
-<strong>Eingabe in A</strong>
-</div>
-<div class="reference-rows">
-<span>Querschnitt</span>
-<span>Tabellenwert</span>
-<span>Passende Zeilen hervorheben</span>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Kupfer · Dimensionen vergleichen" data-detail="">
-<span class="mini-kicker">KUPFERSCHIENEN</span>
-<div class="mock-field ">
-<small>Schienendimension</small>
-<strong>Breite × Dicke</strong>
-</div>
-<div class="mock-field ">
-<small>Gesuchter Strom</small>
-<strong>Eingabe in A</strong>
-</div>
-<div class="copper-bars">
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-</div>
-</div>
-<div class="clip-frame " data-frame hidden data-caption="Smissline · Schienen &amp; Platzeinheiten" data-detail="">
-<span class="mini-kicker">ABB SMISSLINE</span>
-<div class="mock-field ">
-<small>Stromschiene</small>
-<strong>40 A / 100 A</strong>
-</div>
-<div class="mock-field typed">
-<small>Benötigte Platzeinheiten</small>
-<strong>Auswahl eingeben</strong>
-</div>
-<div class="smissline-strip">
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-<i>
-</i>
-</div>
-</div>
-</div>
-<div class="mini-controls">
-<span data-clip-caption>Litzen · Strombelastbarkeit nachschlagen</span>
-<button type="button" data-clip-toggle aria-label="Vorführung pausieren">Pause</button>
-</div>
-</div>
-</div>
-<div class="tool-copy">
-<p class="eyebrow">Technische Tabellen</p>
-<h3>Litzen. Kupfer. Smissline.</h3>
-<p>Strombelastbarkeit für Litzen und Kupferschienen sowie Schienenlängen und Platzeinheiten für ABB Smissline.</p>
-</div>
-</article>
-<!-- inventory-card:start -->
-<article class="tool-card" id="tool-inventory"><div class="tool-preview"><div class="tool-window-title">Lager<span>PRODUKTDEMO</span></div><div class="clip mini-clip flow-mini" id="clip-stock-mini" data-clip data-step-ms="6000"><div class="clip-stage"><div class="clip-frame" data-frame data-caption="Bestand für den Betrieb erfassen" data-detail=""><div class="flow-scene"><div class="flow-head"><div><p>LAGER / ARTIKELBESTAND</p><h4>Alles an seinem Platz.</h4></div><span class="flow-badge neutral">Firmenbestand</span></div><div class="flow-row"><div><strong>Leitungsschutzschalter</strong><small>LS 1P · B13 · Stückartikel</small></div><b><span class="flow-badge ok">24 Stk.</span></b></div><div class="flow-row"><div><strong>DIN-Schiene</strong><small>DIN-35 · 2 Stangen à 6000 mm</small></div><b><span class="flow-badge ok">12 m</span></b></div><div class="flow-row"><div><strong>FI/LS 1P+N</strong><small>B13 · 30 mA · Bedarf: 2 Stück</small></div><b><span class="flow-badge pending">2 fehlen</span></b></div><div class="flow-note ">Artikel aus eurem Katalog oder manuell erfassen. Lagerplätze lassen sich optional einschalten.</div></div></div>
-<div class="clip-frame" data-frame hidden data-caption="Material automatisch abbuchen" data-detail=""><div class="flow-scene"><div class="flow-head"><div><p>LAGER / ABGEBUCHTE AUFTRÄGE</p><h4>AU-00028</h4></div><span class="flow-badge ok">Gebucht</span></div><div class="flow-counter"><div><span>Vorher</span><strong>24</strong></div><div class="flow-deduction"><span>Auftrag</span><strong>−6</strong></div><div><span>Jetzt im Lager</span><strong>18<small> Stück</small></strong></div></div><div class="flow-row"><div><strong>LS 1P · B13</strong><small>UV Werkstatt · aus dem Lager</small></div><b>6 Stk.</b></div><div class="flow-note ">Beim Eröffnen des Auftrags wurden die sechs LS vom Bestand abgezogen.</div></div></div></div><div class="mini-controls"><span data-clip-caption>Bestand für den Betrieb erfassen</span><button type="button" data-clip-toggle aria-label="Lagervorführung pausieren">Pause</button></div></div></div><div class="tool-copy"><p class="eyebrow">Lagerverwaltung</p><h3>Wissen, was noch da ist.</h3><p>Geräte, Platten und Schienen verwalten. Mit optionalen Lagerplätzen, nachvollziehbaren Auftragsbuchungen und Reststücken aus dem Zuschnitt.</p><a class="product-detail-link" href="/produkte/lager.html">Funktionen entdecken</a></div></article>
-<!-- inventory-card:end -->
-</div>
-<p class="reference-note">Technische Tabellen und Beispieldarstellungen unterstützen die Arbeit. Die aktuellen Vorschriften, Herstellerangaben und die fachgerechte Auslegung bleiben massgebend.</p>
+
+<p class="demo-note">Alle Beispiele verwenden fiktive Projekte, Artikel und Preise.</p>
+<noscript>Für die Vorführung bitte JavaScript aktivieren.</noscript>
 </div>
 </section>
-<section class="team-section section-wrap" id="team">
-<div class="team-visual">
-<div class="team-hub">
-<img class="sb-icon" src="platform/schaltbase-icon.png" width="52" height="52" alt="">
-<strong>Ein Betrieb.<br>Ein gemeinsamer Stand.</strong>
-</div>
-<div class="team-roles">
-<span>Planung</span>
-<span>Werkstatt</span>
-<span>Büro</span>
-</div>
-<div class="team-record">
-<span class="mini-check">✓</span>
-<div>
-<strong>Vorlagen &amp; Unterlagen</strong>
-<small>Zentral gepflegt. Im Team verfügbar.</small>
-</div>
-</div>
-<div class="team-record">
-<span class="mini-check">✓</span>
-<div>
-<strong>Gemeinsame Betriebsdaten</strong>
-<small>Kunden, Offerten, Aufträge und Lager im Überblick.</small>
-</div>
-</div>
-</div>
-<div>
-<p class="eyebrow">DEINE FIRMA. DEINE ABLÄUFE.</p>
-<h2>Gemeinsam arbeiten.<br>Alles im Blick.</h2>
-<p class="section-description">Planung, Werkstatt und Büro arbeiten mit denselben Vorlagen, Unterlagen und Betriebsdaten. Über persönliche Konten und passende Berechtigungen legst du fest, wer welche Werkzeuge nutzen und Inhalte bearbeiten darf.</p>
-<ul class="team-benefits">
-<li>Eure Vorlagen und Unterlagen an einem Ort</li>
-<li>Kundendaten, Offerten und Aufträge gemeinsam nutzen</li>
-<li>Lagerbestände und Materialbedarf im Blick behalten</li>
-<li>Werkzeuge und Bearbeitungsrechte gezielt freigeben</li>
-</ul>
-</div>
+<section class="wrap company" id="team" aria-labelledby="team-title">
+  <div>
+    <p class="eyebrow">Firmenverwaltung</p>
+    <h2 id="team-title">Dein Betrieb, deine Regeln.</h2>
+    <p>Lege fest, wer welche Werkzeuge nutzen darf. Dein Team arbeitet mit gemeinsamen Vorlagen und jeder sieht seine eigenen Favoriten.</p>
+    <ul>
+      <li>Rechte für jede Rolle individuell vergeben</li>
+      <li>Eigene Nummernkreise für Offerten und Aufträge</li>
+      <li>Projekte zuweisen und Stellvertretungen einrichten</li>
+    </ul>
+  </div>
+  <div class="number-example">
+    <p>Auftragsnummer im Beispiel</p>
+    <!-- order-number:start -->
+<div class="segments" translate="no" aria-label="AU-0100-100000"><b>AU-</b><b>0100-</b><b>100</b><b>000</b></div>
+<!-- order-number:end -->
+    <ul><li>Präfix</li><li>Kostenstelle</li><li>Projektleiter</li><li>Laufnummer</li></ul>
+  </div>
 </section>
-<section class="home-product-directory section-wrap"><p class="eyebrow">JEDES WERKZEUG IM DETAIL</p><h2>Was möchtest du genauer kennenlernen?</h2><div class="home-product-links"><a href="/produkte/schema.html"><strong>Schema</strong><span>Makros & Stromkreise</span></a><a href="/produkte/dispo.html"><strong>Disposition</strong><span>Aufbau & Anordnung</span></a><a href="/produkte/offerten.html"><strong>Offerten</strong><span>Material & Kalkulation</span></a><a href="/produkte/auftraege.html"><strong>Aufträge</strong><span>Bestätigung & Material</span></a><a href="/produkte/lager.html"><strong>Lager</strong><span>Bestände & Zuschnitt</span></a><a href="/produkte/regierapport.html"><strong>Regierapporte</strong><span>Einsatz & Kundenbestätigung</span></a><a href="/produkte/schienenrechner.html"><strong>Schienenrechner</strong><span>Masse & Zuschnitt</span></a><a href="/produkte/ew-vorschriften.html"><strong>EW-Vorschriften</strong><span>Unterlagen & Wissen</span></a><a href="/produkte/aufbauabstaende.html"><strong>Aufbauabstände</strong><span>Zeichnungen & Vorgaben</span></a><a href="/produkte/drahtfarben.html"><strong>Drahtfarben</strong><span>Leiter & Anwendungen</span></a><a href="/produkte/litzenquerschnitte.html"><strong>Litzenquerschnitte</strong><span>Technische Tabellen</span></a><a href="/produkte/kupferschienen.html"><strong>Kupferschienen</strong><span>Dimensionen & Strom</span></a><a href="/produkte/abb-smissline.html"><strong>ABB Smissline</strong><span>Schienen & Einheiten</span></a><a href="/produkte/hager-uniway.html"><strong>Hager Uniway</strong><span>Stecksockel & Systemlängen</span></a></div></section><section class="closing contact" id="kontakt" aria-labelledby="contact-title">
-<p class="eyebrow light">Kontakt</p>
-<h2 id="contact-title">SchaltBase live kennenlernen</h2>
-<p class="contact-intro">In einer persönlichen Demo zeigen wir dir, wie du eine Offerte erstellst und im Web-CAD vom Schema zur Dispo kommst. Dabei ist auch Platz für deine Fragen.</p>
-<a class="button primary" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Persönliche Demo anfragen</a>
-<p class="contact-email">Du hast eine andere Frage? Schreib uns an <a href="mailto:Info@schaltbase.ch">Info@schaltbase.ch</a>.</p>
+<section class="closing" id="kontakt" aria-labelledby="contact-title">
+  <div class="wrap">
+    <div><h2 id="contact-title">SchaltBase live kennenlernen</h2>
+    <p>Wir zeigen dir die Werkzeuge, die zu deinem Betrieb passen.</p></div>
+    <div class="contact-buttons">
+      <a class="button primary" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Persönliche Demo anfragen</a>
+      <a href="mailto:Info@schaltbase.ch">Info@schaltbase.ch</a>
+    </div>
+  </div>
 </section>
 </main>
-<footer class="home-footer">
-<a class="home-brand" href="home.html">
-<img class="sb-icon" src="platform/schaltbase-icon.png" width="30" height="30" alt="">SchaltBase</a>
-<a class="footer-contact" href="#kontakt">Kontakt</a>
-<a href="login.html">Anmelden</a>
-</footer>
-<script type="module" src="platform/home-demo.mjs?v=20261126-cadtour">
-</script>
-<script type="module" src="/platform/public-nav.mjs"></script></body>
+<footer class="home-footer"><a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite"><img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase</a><a href="/home.html#kontakt">Kontakt</a><a href="/login.html">Anmelden</a></footer>
+<script type="module" src="/platform/public-nav.mjs"></script>
+<script type="module" src="/platform/home-demo.mjs"></script>
+</body>
 </html>

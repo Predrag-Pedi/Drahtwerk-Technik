@@ -41,16 +41,16 @@ Firmendaten gelten für alle Benutzer des Betriebs. Neue Betriebe starten ohne L
 ## Projektleiter und Nummernkreise
 
 1. Unter **Mitarbeitende → Mitarbeiter bearbeiten → Rechte bearbeiten** die Rolle **Projektleiter** auswählen. Kostenstelle und Projektleiternummer sind freiwillig und dürfen unabhängig voneinander bis zu 64 Zeichen lang sein. Beide beginnen mit einem Buchstaben oder einer Ziffer. Dazwischen sind auch Leerzeichen, Punkte, Bindestriche, Unterstriche, Pluszeichen und Schrägstriche möglich. Führende Nullen bleiben erhalten. Die Rechte je Werkzeug vergibt der Firmenadministrator separat.
-2. Unter **Dokumente & Nummernkreise → Auftrag** die Variante **Kostenstelle + Projektleiter** wählen. Für das Beispiel das Präfix `A.`, den Punkt als Trennzeichen, drei Laufziffern, Startwert `0` und **Ohne Jahr** wählen. Projektleiter für die Vorschau wechseln und dann **Vorlagen speichern**. Die Vorschau zeigt bis zu drei zuletzt vergebene und drei freie Nummern, ohne eine Nummer zu reservieren.
+2. Unter **Dokumente & Nummernkreise → Auftrag** die Variante **Kostenstelle + Projektleiter** wählen. Für das Beispiel das Präfix `AU-`, den Bindestrich als Trennzeichen, drei Laufziffern, Startwert `0` und **Ohne Jahr** wählen. Projektleiter für die Vorschau wechseln und dann **Vorlagen speichern**. Die Vorschau zeigt bis zu drei zuletzt vergebene und drei freie Nummern, ohne eine Nummer zu reservieren.
 3. Beim Umwandeln einer genehmigten Offerte den Projektleiter bestätigen oder wechseln. Wer selbst als aktiver Projektleiter mit den erforderlichen Nummern angemeldet ist, ist vorausgewählt. Der Abbruch des Auswahldialogs verbraucht keine Nummer. Neue Kunden und Regierapporte mit betrieblicher Nummerierung erhalten ihre Nummer beim ersten Speichern. Beim direkten Unterschreiben wird der gültige Entwurf vor der Unterschrift gespeichert. Bereits vergebene Nummern bleiben reserviert.
 
 | Kostenstelle | Projektleiternummer | Erster Auftrag | Zweiter Auftrag |
 | --- | --- | --- | --- |
-| 1324 | 811 | `A.1324.811000` | `A.1324.811001` |
-| 1324 | 812 | `A.1324.812000` | `A.1324.812001` |
-| 1325 | 811 | `A.1325.811000` | `A.1325.811001` |
-| 07 | 00012345 | `A.07.00012345000` | `A.07.00012345001` |
-| ZH-0042 | PL-MK | `A.ZH-0042.PL-MK000` | `A.ZH-0042.PL-MK001` |
+| 0100 | 100 | `AU-0100-100000` | `AU-0100-100001` |
+| 0100 | 101 | `AU-0100-101000` | `AU-0100-101001` |
+| 0200 | 100 | `AU-0200-100000` | `AU-0200-100001` |
+| 07 | 00012345 | `AU-07-00012345000` | `AU-07-00012345001` |
+| ZH-0042 | PL-MK | `AU-ZH-0042-PL-MK000` | `AU-ZH-0042-PL-MK001` |
 
 Die Beispielwerte sind frei wählbar. Das Feld **Stellen der Laufnummer** betrifft nur die letzten Ziffern. Die Schreibweise der Kennungen bleibt im Dokument erhalten. Ein Wechsel zwischen Gross- und Kleinschreibung setzt den Zähler nicht zurück. Würden zwei verschiedene Kombinationen im gewählten Format gleich aussehen, verlangt SchaltBase eine andere Kennung oder ein anderes Trennzeichen.
 
