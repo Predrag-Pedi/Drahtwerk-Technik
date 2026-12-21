@@ -1,3 +1,5 @@
+import {assignFields,requiredFields} from './field-plan.mjs';
+import {deviceFacts,sourceKey} from './device-facts.mjs';
 import {addDispositionDescription} from './dispo-description.mjs?v=20261119-7';
 import {smisslineTemplate,smisslineFeed,smisslineProjectSupply,commonProjectSupply} from './smissline-packing.mjs?v=20261119-7';
 import {smisslineRails,onSmissline} from './system-layout.mjs?v=20261119-7';
@@ -39,7 +41,9 @@ export function templateTextEdits(t,d){
 }
 export async function buildAutomaticDispo(doc,p,fetcher=fetch){
  let c=validateDispoConfig({...defaultConfig(),...p.dispoConfig});assertConfiguredDistribution(c);
- const {devices,warnings}=schemaDevices(doc);
+ const {devices,warnings,duplicates}=schemaDevices(doc);
+ if(duplicates.length)throw Error('Doppelte Kennzeichen in dieser Verteilung auflösen oder eine eigene Verteilung anlegen. '+[...new Set(duplicates.map(d=>d.tag))].join(', '));
+ const facts=new Map(devices.map(d=>[sourceKey(d.source),deviceFacts(d)]));
  // Variant changes affect the derived disposition only; schema overrides remain
  // available when returning to individual settings.
  if(c.systemScope==='all')for(const d of devices){
@@ -47,17 +51,25 @@ export async function buildAutomaticDispo(doc,p,fetcher=fetch){
   if(d.kind==='fuse'){d.fuseSystem='conventional';d.fuseSystemExplicit=false;}
  }
 
+ // Apply fixed systems before the global conversion of fuse sizes.
+ assignFields(doc,devices,c.fieldPlan);
  if(c.buildSystem==='smissline')for(const d of devices.filter(d=>['ls','fils','spd','switch'].includes(d.kind)&&!d.breakerSystemExplicit))d.breakerSystem='smissline';
  if(['silas60','vertigroup185'].includes(c.buildSystem))for(const d of devices.filter(d=>d.kind==='fuse'&&!d.fuseSystemExplicit)){d.fuseSystem=c.buildSystem;if(c.buildSystem==='vertigroup185'&&['DII','DIII','NH000'].includes(d.fuseType))d.fuseType='NH00';}
-for(const d of devices)if(['ls','fils'].includes(d.kind)&&c.breakerManufacturer!=='auto'){d.manufacturer=c.breakerManufacturer;d.lsMode='allpole';}
+ if(c.fieldPlan?.length&&c.construction!=='drahtwerk')throw Error('Für feste Feldzuordnungen den automatischen Rahmenaufbau wählen.');
+ if(c.cabinetFieldCount&&c.distributionType!=='sbr'&&requiredFields(c)>c.cabinetFieldCount)throw Error('Feldzuordnung verlangt mehr Felder als im Schrank eingestellt.');
+ for(const d of devices)if(['ls','fils'].includes(d.kind)&&c.breakerManufacturer!=='auto'){d.manufacturer=c.breakerManufacturer;d.lsMode='allpole';}
  // A project may omit the incoming schematic sheet; its rated current still
  // defines the required supply block. Never infer it by adding outgoing currents.
  const rated=Number(String(doc.ratedCurrent||'').match(/\d+(?:[.,]\d+)?/)?.[0]?.replace(',','.'));
- const ordinary=c.buildSystem==='standard'&&!c.reserveMeters&&devices.some(d=>d.kind==='switch')&&devices.some(d=>d.incoming)&&!devices.some(d=>d.include!==false&&(['meter','fuse','rse-fuse'].includes(d.kind)||d.measurementOwner));
+ const smissline=c.fieldPlan?.length?devices.some(onSmissline):c.buildSystem==='smissline';
+ const ordinary=!smissline&&c.buildSystem==='standard'&&!c.reserveMeters&&devices.some(d=>d.kind==='switch')&&devices.some(d=>d.incoming)&&!devices.some(d=>d.include!==false&&(['meter','fuse','rse-fuse'].includes(d.kind)||d.measurementOwner));
  if(ordinary){const supply=commonProjectSupply(devices);if(supply)for(const d of devices)if(!d.circuitName&&!d.meterFed&&!d.smisslineFeedFrom)d.supplyKey=supply.key;}
- if(!ordinary&&c.buildSystem!=='smissline'&&(devices.some(d=>d.incoming)||rated>0))devices.push({kind:'terminal',incoming:true,current:rated,tag:'',name:'Einspeisblock',width:53,height:320,depth:70,source:{page:p.id,element:'incoming-supply',key:'$'}});
- devices.push(...reserveMeters(devices,c.reserveMeters,p.id));
- const commonSupply=smisslineProjectSupply(devices,c);
+ if(!ordinary&&!smissline&&(devices.some(d=>d.incoming)||rated>0))devices.push({kind:'terminal',incoming:true,current:rated,tag:'',name:'Einspeisblock',width:53,height:320,depth:70,source:{page:p.id,element:'incoming-supply',key:'$'}});
+ const extra=reserveMeters(devices,c.reserveMeters,p.id);
+ if(c.emptyReserveMeters>extra.length)throw Error('Nur zusätzliche Reserveplätze ohne Schemaanschluss können unausgebaut bleiben. Reserve erhöhen oder weniger unausgebaute Plätze angeben.');
+ for(const d of extra.slice(0,c.emptyReserveMeters||0))d.meterState='empty';
+ devices.push(...extra);
+ const commonSupply=smissline?smisslineProjectSupply(devices,{...c,buildSystem:'smissline'}):null;
  if(commonSupply?.directMain&&!(rated>63)){commonSupply.directInput.include=false;commonSupply.directMain.directSmisslineInput=true;}
  const selected=devices.filter(d=>d.include!==false&&(d.kind!=='terminal'||d.incoming));
  if(!selected.length)throw Error('Keine Geräte im Schema erkannt.');
@@ -75,6 +87,7 @@ for(const d of devices)if(['ls','fils'].includes(d.kind)&&c.breakerManufacturer!
  for(const d of selected.filter(copperFuse)){const n=templates.get(neutralTemplate(d));d.neutralTemplateId=n.id;d.neutralWidth=n.width;d.neutralHeight=n.height;}
  c.fuseHeight=fuseZoneHeight(selected,c.fuseHeight);
  c=siteConfig(selected,c);
+ if(c.fields<requiredFields(c))throw Error('Feldzuordnung verlangt mehr Felder. Anzahl anpassen oder Varianten vergleichen.');
  if(c.fields>1&&!selected.some(d=>d.source?.element==='incoming-supply'))warnings.push('Feldübergabeblöcke fehlen: Bemessungsstrom in den Projektdaten ergänzen und neu erzeugen.');
  const g=generateDispo(p,selected,c),bySource=new Map(selected.map((d,i)=>[JSON.stringify(d.source),templates.get(ids[i])])),choices=new Map();
  const originalFor=e=>e.dispoTemplateId&&!(e.dispoKind==='fuse'&&e.fuseType==='NH00'&&e.fuseSystem==='conventional')?templates.get(e.dispoTemplateId):e.frameStyle?.startsWith('transfer-')?bySource.get(JSON.stringify(selected.find(d=>d.source?.element==='incoming-supply')?.source)):e.dispoKind==='fuse'&&e.fuseType==='NH00'?templates.get(e.neutral?'tl-0581':'tl-0580'):bySource.get(JSON.stringify(e.dispoSource));
@@ -82,7 +95,12 @@ for(const d of devices)if(['ls','fils'].includes(d.kind)&&c.breakerManufacturer!
  // so RSE and ordinary meters of identical dimensions never share a mistaken mapping.
  for(const e of g.elements)if(e.dispoSource||e.profile==='smissline')choices.set(assemblyKey(e),originalFor(e));
  const assembled=templateAssembly(g,choices),factor=1200/420/g.scale;
- for(const e of assembled.elements)if(e.dispoSource){const t=originalFor(e);e.template=structuredClone(t);e.text='';e.textEdits=templateTextEdits(t,e);
+ for(const e of assembled.elements)if(e.dispoSource){const t=originalFor(e);const source=facts.get(sourceKey(e.dispoSource));if(source)e.schemaFacts=source;
+  if(commonSupply?.directMain?.directSmisslineInput&&e.dispoKind==='switch'&&sourceKey(e.dispoSource)===sourceKey(commonSupply.directMain.source)){
+   const key=sourceKey(commonSupply.directInput.source);
+   e.directInputFacts=JSON.stringify([key,commonSupply.directInput.tag,facts.get(key)]);
+  }
+  e.template=structuredClone(t);e.text='';e.textEdits=templateTextEdits(t,e);
   if(e.dispoKind==='smissline-feed')for(const l of e.template.details?.texts||[])if(l.text.trim()==='BMK')for(const run of l.runs){const value=e.textEdits[l.key]||'',unit=Math.max(Math.abs(run.matrix[0]),Math.abs(run.matrix[1]),1);run.fontSize=Math.min(run.fontSize,t.viewWidth*.8/Math.max(1,value.length*.6*unit));}
   // ORT is a centred plate caption in the source drawing. Keep longer group names
   // inside the plate instead of extending the original three-letter placeholder.

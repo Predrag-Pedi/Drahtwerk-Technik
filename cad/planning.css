@@ -1,0 +1,135 @@
+/* Distribution switcher and the printable documents share the CAD palette. */
+.suite-cad #editor .canvas-caption :is(.board-switch,.cad-plan-action) {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;flex:none;
+ border-radius:6px;padding:5px 9px;min-height:32px;font-size:12px
+}
+.suite-cad #editor .canvas-caption .board-switch {background:var(--theme-blue-soft,#e5effe);color:var(--theme-link,#174c90)}
+#activeBoard {max-width:128px;overflow:hidden;text-overflow:ellipsis}
+#editor .canvas-caption #pageCaption{flex:1 1 auto;overflow-x:auto}
+#editor #projectMenu .project-commands{max-height:70dvh;overflow:auto}
+.suite-cad dialog.plan-dialog{
+ --rule:var(--theme-line,#d9e1ea);--label:var(--theme-muted,#516781);--active:var(--theme-link,#124eac);
+ width:min(690px,96vw);max-width:96vw;max-height:94dvh;margin:auto;padding:0;border-radius:14px;
+ color:var(--theme-text,#182f49);background:var(--theme-panel,#fff);border:1px solid var(--rule);
+ box-shadow:0 24px 80px #091d3940;overflow:hidden;text-align:left
+}
+.suite-cad dialog.plan-dialog[open]{display:flex;flex-direction:column}
+.suite-cad dialog.plan-dialog::backdrop{background:#07142b88;backdrop-filter:blur(2px)}
+.plan-dialog header,.plan-dialog footer,.plan-bar,.board-row,.compare-row,.check-summary,.compare-targets,.board-edit{
+ display:flex;align-items:center;gap:10px
+}
+.plan-dialog header,.plan-dialog footer{flex:none;padding:14px 20px}
+.plan-dialog header{justify-content:space-between;border-bottom:1px solid var(--rule)}
+.plan-dialog h2{font-size:20px;letter-spacing:-.45px;line-height:1.3;margin:3px 0 0}
+.plan-dialog h3{margin:0 0 14px;font-size:14px;letter-spacing:-.15px}
+.plan-dialog header>div,.plan-dialog .board-pick,.compare-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.plan-dialog small,.plan-dialog .plan-hint,.plan-dialog .plan-empty{color:var(--label);font-size:12px;line-height:1.55}
+.plan-dialog header small{font-weight:600;color:var(--active)}
+.plan-dialog .plan-hint{margin:4px 0 14px}
+.plan-dialog .plan-empty{padding:40px;text-align:center;max-width:400px;margin:auto}
+.plan-dialog footer{border-top:1px solid var(--rule);justify-content:flex-end;flex-wrap:wrap}
+.plan-dialog .plan-error{margin:0 auto 0 0;color:var(--theme-danger,#b62b33);flex:1 1 120px;font-size:13px}
+.plan-dialog .plan-error:empty,.plan-dialog footer:has(>.plan-error:only-child:empty){display:none}
+.plan-dialog .plan-close{font-size:22px;line-height:1;padding:6px 10px}
+.plan-body{padding:16px 20px;min-height:0;overflow:auto}
+.board-row,.compare-row{padding:10px;border-bottom:1px solid var(--rule)}
+.board-row.is-current{border-radius:8px;background:var(--theme-blue-soft,#eaf3ff)}
+.plan-dialog .board-pick{border:0;text-align:left;background:transparent;font-size:15px;padding:2px;flex:1}
+.plan-dialog .board-pick small,.plan-dialog .compare-row small{display:block;font-weight:400}
+.plan-dialog .plan-remove{color:var(--theme-danger,#ad3443);border-color:transparent;background:transparent}
+.plan-dialog .plan-tag{font-size:12px;font-weight:600;color:var(--active)}
+.plan-dialog .board-edit{margin:18px 0 4px;align-items:flex-end}
+.plan-field{display:block;min-width:0;flex:1;font-size:12px;font-weight:600}
+.plan-dialog .plan-field span{display:block;margin-bottom:5px}
+.plan-dialog .plan-field :is(input,textarea,select){width:100%;max-width:100%;font-size:14px;min-width:0;font-weight:400}
+.plan-dialog .check-summary{background:var(--theme-raised,#edf3fb);padding:16px;border-radius:9px;flex-wrap:wrap;margin-bottom:10px}
+.plan-dialog .check-summary strong{font-size:20px;font-variant-numeric:tabular-nums}
+.plan-dialog .check-summary b{margin-left:auto;font-size:12px}
+.needs-check{color:var(--theme-danger,#b04f16)}.checked{color:var(--theme-success,#087456)}
+.plan-dialog .compare-list{margin-bottom:12px}
+.plan-dialog .compare-targets{flex:none;gap:5px}
+.plan-dialog .compare-row{justify-content:space-between;flex-wrap:wrap}
+.compare-row>div:first-child{flex:1 1 240px}
+.suite-cad dialog.plan-book{width:min(1380px,96vw);height:min(956px,94dvh)}
+.plan-book .plan-body{display:grid;grid-template-columns:clamp(245px,24vw,310px) minmax(0,1fr);padding:0;flex:1;overflow:hidden}
+.plan-book .plan-menu{padding:18px 14px;overflow:auto;min-width:0;border-right:1px solid var(--rule)}
+.plan-book .plan-option{display:flex;align-items:center;gap:7px;margin:3px 0}
+.plan-book .plan-option input{flex:none;width:16px;height:16px;accent-color:var(--theme-brand,#215dd0)}
+.plan-book .plan-option button{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1;font-size:13px;text-align:left;border:1px solid transparent;background:transparent;padding:7px 9px}
+.plan-book .plan-option button:is(:hover,[aria-current=true]){background:var(--theme-blue-soft,#e7f0ff);color:var(--active)}
+.plan-book .plan-option small{font-variant-numeric:tabular-nums}
+.plan-book .plan-menu>button{display:block;margin:7px 0;width:100%;text-align:left}
+.plan-book .plan-menu .plan-back{color:var(--active);margin:0 0 15px}
+.plan-book .plan-menu .plan-field{margin-bottom:10px}
+.plan-book .cut-card{border-top:1px solid var(--rule);padding:12px 0 6px}
+.plan-book .cut-values{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.plan-book .plan-main{min-width:0;min-height:0;display:flex;flex-direction:column}
+.plan-bar{padding:9px 16px;min-height:52px;flex-wrap:wrap;font-size:13px;gap:6px;border-bottom:1px solid var(--rule)}
+.plan-bar strong{margin-right:auto}.plan-bar span{font-variant-numeric:tabular-nums}
+.plan-book .plan-bar button{min-height:32px;padding:5px 10px}
+.plan-view{display:flex;align-items:flex-start;flex:1;overflow:auto;background:var(--theme-inset,#e1e9f3);padding:18px}
+.plan-view .plan-paper{width:100%;margin:auto;flex:none}
+.plan-view .plan-paper svg{width:100%;height:auto;display:block;box-shadow:0 2px 14px #1a334526;background:white;color-scheme:light}
+.plan-view.large .plan-paper{width:max(1360px,145%)}
+@media(max-width:1530px){#editor .cad-plan-action span{display:none}#activeBoard{max-width:92px}}
+@media(max-width:920px){
+ .plan-book .plan-body{display:flex;flex-direction:column}
+ .plan-book .plan-menu{border:none;border-bottom:1px solid var(--rule);max-height:35%;padding:10px 14px}
+ .plan-book .plan-menu h3{margin:0 0 7px}
+ .plan-book .plan-items{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+ .plan-book .plan-menu>button{display:inline-block;width:auto;margin:3px 5px 3px 0}
+ .plan-book .plan-main{flex:1}
+ .plan-view{padding:10px}
+}
+@media(max-width:680px){
+ .suite-cad #editor .canvas-caption .cad-plan-action{display:none}
+ .suite-cad #editor .canvas-caption .board-switch{padding:4px;gap:2px}
+ #activeBoard{max-width:64px}
+ .plan-dialog header,.plan-dialog footer,.plan-dialog .plan-body:not(.plan-book .plan-body){padding:12px}
+ .plan-dialog h2{font-size:17px}
+ .plan-book .plan-menu .plan-hint{font-size:11px;margin-bottom:4px}
+ .plan-book .plan-option button{font-size:11px;min-height:32px;padding:4px 2px}
+ .plan-book .plan-option{gap:1px}
+ .plan-bar{padding:6px 10px}
+ .plan-bar strong{width:100%}
+ .board-edit,.board-row{flex-wrap:wrap;gap:5px}
+ .board-row .board-pick{flex-basis:100%}
+ .plan-dialog .plan-field{flex-basis:100%}
+ .plan-dialog footer .plan-error{flex-basis:100%}
+}
+
+.plan-allocation .page-field,.field-allocation{display:grid;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.plan-allocation .page-field{grid-template-columns:1fr minmax(146px,32%);overflow-wrap:anywhere}
+.plan-allocation .field-options h3{margin-top:20px}
+.field-allocation{grid-template-columns:65px 1fr 30%}
+.field-allocation .plan-field{min-width:0}
+@media(max-width:520px){
+ .field-allocation{grid-template-columns:1fr 33%}
+ .field-allocation strong{grid-column:1/-1}
+ .plan-allocation footer{gap:6px}
+ .plan-allocation footer button{flex:auto}
+}
+
+
+/* Keep the drawing visible when the door controls wrap on a phone. */
+@media(max-width:680px),(max-height:540px){
+ .suite-cad .dispo-3d[open]{height:96dvh;max-height:96dvh;gap:6px;overflow:auto;padding:9px}
+ .suite-cad .dispo-3d header{gap:5px;font-size:12px}
+ .suite-cad .dispo-3d header span{display:none}
+ .suite-cad .dispo-3d header strong{order:-2}
+ .suite-cad .dispo-3d header [data-close]{order:-1}
+ .suite-cad .dispo-3d header [data-view]{flex:auto}
+ .suite-cad .dispo-3d button{padding:5px 8px;font-size:12px;min-height:33px}
+ .suite-cad .dispo-3d .door-controls{padding:6px 0 0;gap:6px;font-size:12px;display:grid;grid-template-columns:1fr 1fr auto}
+ .dispo-3d .door-controls :is(label,button):first-child{grid-column:1/-1}
+ .dispo-3d .door-controls label{display:flex;align-items:center;gap:6px}
+ .dispo-3d .door-controls label:last-of-type{grid-column:1/3}
+ .dispo-3d .door-controls [data-shut]{grid-column:2/4}
+ .dispo-3d .door-controls :is(input,select){flex:1;min-width:0;width:60px;max-height:35px}
+ .dispo-3d .door-controls output{min-width:34px}
+ .suite-cad .dispo-3d .entry-summary{font-size:11px;max-height:38px;flex:none;margin:0}
+ .suite-cad .dispo-3d canvas{min-height:200px}
+ .suite-cad .dispo-3d footer{font-size:10px;line-height:1.35}
+ .plan-menu .plan-items .plan-option button{min-width:0;overflow-wrap:anywhere}
+ .plan-menu .plan-items .plan-option button span{min-width:0}
+}

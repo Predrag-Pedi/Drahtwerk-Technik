@@ -1,3 +1,4 @@
+import {fieldSettings,requiredFields} from './field-plan.mjs';
 import {fieldLayout} from './field-layout.mjs?v=20261119-7';
 import {systemLayout} from './system-layout.mjs?v=20261119-7';
 import {anBodyWidths,anDepths,fieldExtra,cabinetField} from './cabinet-options.mjs?v=20261119-7';
@@ -42,7 +43,7 @@ export function cabinetLayout(devices,c){
   const dx=(cfg.width-innerWidth)/2,dy=cabinetVerticalMargin;
   return {...l,parts:l.parts.map(p=>({...p,x:p.x+dx,y:p.y+dy})),placed:l.placed.map(d=>({...d,x:d.x+dx,y:d.y+dy}))};
  };
- const result=c.fields>1?fieldLayout(devices,c,single):single(devices,c);
+ const result=c.fields>1?fieldLayout(devices,c,single):single(devices,fieldSettings(c,1));
  let offset=0;for(const [i,width]of (c.fieldWidths||Array(c.fields).fill(c.width/c.fields)).entries()){
   const field=cabinetField(c.cabinetOptions,i),body=c.height-(c.plinthHeight||0);
   for(const shelf of field.shelves){const y=body-shelf;if(shelf>body-80||result.placed.some(d=>d.x+d.width>offset+25&&d.x<offset+width-25&&d.y+d.height>y-10&&d.y<y+10)||result.parts.some(p=>p.kind==='duct'&&p.x+p.width>offset+25&&p.x<offset+width-25&&p.y+p.height>y&&p.y<y+3))throw Error(`Feld ${i+1}: Tablar bei ${shelf} mm kollidiert mit dem Innenaufbau oder liegt ausserhalb des Korpus.`);}
@@ -62,7 +63,7 @@ export function cabinetSiteConfig(devices,c){
  const widths=(standing?anBodyWidths:Array.from({length:33},(_,i)=>400+i*50).concat(Math.min(2000,maxW))).filter(w=>w<=maxW);
  if(!depth||depth>maxD||depth<neededDepth||!widths.length||!heights.some(h=>h<=maxH))throw Error('Kein Katalogschrank erfüllt Einbau-, Durchgangs- und Tiefenmasse. AN benötigt 2000 mm Korpus; AP/UP ist 230 mm tief.');
  // Increasing total outer width. Balanced fields first, then unequal pairs.
- for(let fields=c.cabinetFieldCount||1;fields<=(c.cabinetFieldCount||Math.min(standing?10:12,Math.floor(c.maxWidth/400)));fields++){
+ for(let fields=c.cabinetFieldCount||requiredFields(c);fields<=(c.cabinetFieldCount||Math.min(standing?10:12,Math.floor(c.maxWidth/400)));fields++){
   const combinations=[];const append=ws=>{const outer=ws.map((w,i)=>w+(standing?fieldExtra(c.cabinetOptions,i,fields):0));if(outer.reduce((a,b)=>a+b,0)<=c.maxWidth&&outer.every(w=>w<=maxW))combinations.push(outer);};
   for(const w of widths){append(Array(fields).fill(w));if(fields===2)for(const b of widths)if(b!==w)append([w,b]);}
   // Prefer three apparatus columns in a full-height conventional cabinet when
@@ -87,7 +88,7 @@ function customCabinetSiteConfig(devices,c){
  const widths=[...new Set([400,Math.floor(maxW),...[20,60].flatMap(m=>Array.from({length:12},(_,i)=>Math.ceil(((i+1)*250+8+2*m)/25)*25))])].filter(w=>w>=400&&w<=maxW).sort((a,b)=>a-b);
  const heights=[...new Set([Math.floor(maxH),...Array.from({length:Math.max(0,Math.floor((maxH-600)/25)+1)},(_,i)=>600+i*25)])].sort((a,b)=>a-b);
  const conventional=conventionalCabinet(devices,c);
- for(let fields=c.cabinetFieldCount||1;fields<=(c.cabinetFieldCount||Math.min(10,Math.floor(c.maxWidth/400)));fields++){
+ for(let fields=c.cabinetFieldCount||requiredFields(c);fields<=(c.cabinetFieldCount||Math.min(10,Math.floor(c.maxWidth/400)));fields++){
   // Prefer a low, useful cabinet: search height first, then increasing width.
   for(const height of heights)for(const w of widths){if(w*fields>c.maxWidth)continue;
    const candidate={...c,construction:'drahtwerk',fields,fieldWidths:Array(fields).fill(w),width:w*fields,height,depth};

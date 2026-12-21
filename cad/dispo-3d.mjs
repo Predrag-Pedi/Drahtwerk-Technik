@@ -1,3 +1,4 @@
+import {builtFields,checkCuts,fieldCuts,leaves} from './door-layout.mjs';
 import {cableEntryBoxes} from './cable-entry-3d.mjs?v=20261119-7';
 import {createDoorMotion} from './door-motion.mjs?v=20261119-7';
 import {cabinetOptions,cabinetField,ralColors} from './cabinet-options.mjs?v=20261119-7';
@@ -8,12 +9,14 @@ import {createGpuRenderer} from './dispo-gpu.mjs?v=20261119-7';
 import {boxMesh,meterConduits} from './dispo-mesh.mjs?v=20261119-7';
 import {frameBoxes} from './frame-render.mjs?v=20261119-7';
 // Orthographic 3D: real XYZ geometry, orbit camera, depth-sorted faces. No network dependency.
-export function sceneBoxes(p,doorAngles={}){
+export function sceneBoxes(p,doorAngles={},cuts=[]){
+ const fields=builtFields({pages:[p]}),local=cuts.filter(c=>c.page===p.id);
+ const invalid=new Set(checkCuts(fields,local).map(error=>error.cut));
  const factor=420*p.scale/1200,boxes=[];
  const add=(e,x,y,z,w,h,d,color)=>{const a=(e.rotation||0)*Math.PI/180,dx=x+w/2-(e.x*factor+e.width/2),dy=y+h/2-(e.y*factor+e.height/2);boxes.push({shape:e.shape,cutout:e.cutout,plate:e.kind==='plate'||!!e.plateMounted,id:e.id,label:e.kind==='module'?e.tag:'',x:e.x*factor+e.width/2+dx*Math.cos(a)-dy*Math.sin(a)-w/2,y:e.y*factor+e.height/2+dx*Math.sin(a)+dy*Math.cos(a)-h/2,z:z-(e.cabinetSetback||0),w,h,d,color,rotation:e.rotation||0});};
  for(const tube of meterConduits(p))add({...tube.e,tag:'',shape:'meterTube',cutout:tube.cutout,plateMounted:false},tube.x,tube.y,-95,40,tube.length,40,'#d8d8d2');
  const sources=p.elements.flatMap(e=>[e,...joinDinRails(e.dispoStructure||[]).map(part=>{const a=(e.rotation||0)*Math.PI/180,dx=part.x+part.width/2-e.width/2,dy=part.y+part.height/2-e.height/2;return {...part,id:e.id,x:e.x+(e.width/2+dx*Math.cos(a)-dy*Math.sin(a)-part.width/2)/factor,y:e.y+(e.height/2+dx*Math.sin(a)+dy*Math.cos(a)-part.height/2)/factor,rotation:e.rotation||0};})]);
- for(const source of sources){const e=source.kind==='template'&&source.dispoGeometryKind?{...source,kind:source.dispoGeometryKind}:{...source};if(source.kind==='template'&&source.dispoKind==='meter'&&['tl-0740','tl-0741','tl-0743','tl-0744'].includes(source.template?.id)){e.x+=35/factor;e.y+=45/factor;e.width=180;e.height=260;}const enclosure=p.elements.find(c=>c.kind==='cabinet'&&c.frameStyle?.startsWith('almatec-')&&e.x+e.width/2/factor>=c.x&&e.x+e.width/2/factor<c.x+c.width/factor);if(enclosure&&e.kind!=='cabinet')e.cabinetSetback=enclosure.doorClearance?enclosure.doorClearance+3:50;const x=e.x*factor,y=e.y*factor,w=e.width,h=e.height,d=e.depth||({cabinet:400,rail:15,duct:60,module:80,plate:3})[e.kind];if(!d)continue;
+ for(const source of sources){if(source.dispoKind==='meter'&&source.meterState==='empty')continue;const e=source.kind==='template'&&source.dispoGeometryKind?{...source,kind:source.dispoGeometryKind}:{...source};if(source.kind==='template'&&source.dispoKind==='meter'&&['tl-0740','tl-0741','tl-0743','tl-0744'].includes(source.template?.id)){e.x+=35/factor;e.y+=45/factor;e.width=180;e.height=260;}const enclosure=p.elements.find(c=>c.kind==='cabinet'&&c.frameStyle?.startsWith('almatec-')&&e.x+e.width/2/factor>=c.x&&e.x+e.width/2/factor<c.x+c.width/factor);if(enclosure&&e.kind!=='cabinet')e.cabinetSetback=enclosure.doorClearance?enclosure.doorClearance+3:50;const x=e.x*factor,y=e.y*factor,w=e.width,h=e.height,d=e.depth||({cabinet:400,rail:15,duct:60,module:80,plate:3})[e.kind];if(!d)continue;
   if(e.kind==='module'&&e.dispoKind==='meter')e.plateMounted=true;
   if(manualInterior(e)){
    const m=manualInterior(e),base=e.manualPart.plinth,body=h-base;
@@ -39,13 +42,22 @@ export function sceneBoxes(p,doorAngles={}){
    if(o.thirdLevel)for(const xx of [x+35,x+w-45])add(e,xx,y+40,-d+75,10,body-80,10,'#a4adb4');
    for(const height of f.shelves)add(e,x+25,y+body-height,-d+20,w-50,3,d-45,'#c9ccce');
    if(base){const t=Math.min(16,w/8,d/8);for(const [xx,zz,ww,dd]of [[x,-d,w,t],[x,-t,w,t],[x,-d+t,t,d-2*t],[x+w-t,-d+t,t,d-2*t]])add(e,xx,y+body,zz,ww,base,dd,'#111111');}
-   if(f.door){const wings=f.wings==='2-flüglig'?2:1,leaf=(w-20)/wings,angle=Math.max(0,Math.min(f.angle,doorAngles[e.id]??90));
-    for(let i=0;i<wings;i++){const left=wings===2?i===0:f.hinge==='Links',hinge=left?0:leaf-2;
-     const part=(dx,dy,z,pw,ph,pd,color,door=false)=>{add(e,x+10+i*leaf+dx,y+10+dy,z,pw,ph,pd,color);Object.assign(boxes.at(-1),{door,hingeX:hinge-dx,hingeZ:-z,doorDirection:left?1:-1,doorLimit:f.angle,doorAngle:angle===0?0:left?angle:-angle});};
-     part(0,0,0,leaf-2,body-20,8,color,true);
-     const handleX=left?leaf-45:20,handleH=f.lock.includes('Griff')||f.lock.includes('griff')?100:35;
-     part(handleX,(body-handleH)/2,8,18,handleH,12,'#42484c');
-     if(f.pocket!=='Ohne'){const pw=Math.min(leaf-60,f.pocket.includes('A5')?230:320),ph=f.pocket.includes('Hoch')?320:230;part((leaf-pw)/2,body-ph-100,-16,pw,ph,3,f.pocket.includes('Aluminium')?'#aeb4b6':'#ecece7');}
+   if(f.door){
+    const field=fields.find(v=>v.element.id===e.id),angle=Math.max(0,Math.min(f.angle,doorAngles[e.id]??90));
+    const valid=field?fieldCuts(field,local).filter(c=>!invalid.has(c)):[];
+    for(const leaf of leaves(w,body,f)){
+     const {left,pocket,handle}=leaf,hinge=left?0:leaf.w;
+     const part=(dx,dy,z,pw,ph,pd,color,door=false)=>{add(e,x+leaf.x+dx,y+leaf.y+dy,z,pw,ph,pd,color);Object.assign(boxes.at(-1),{door,hingeX:hinge-dx,hingeZ:-z,doorDirection:left?1:-1,doorLimit:f.angle,doorAngle:angle===0?0:left?angle:-angle});};
+     part(0,0,0,leaf.w,leaf.h,8,color,true);
+     const openings=valid.filter(c=>c.x>=leaf.x&&c.x<=leaf.x+leaf.w).map(c=>({...c,x:c.x-leaf.x,y:c.y-leaf.y}));
+     if(openings.length)Object.assign(boxes.at(-1),{shape:'doorPanel',openings});
+     for(const c of openings.filter(c=>c.type==='window')){
+      const a=c.x-c.width/2,b=c.y-c.height/2,t=Math.min(10,c.width/4,c.height/4);
+      for(const dy of [b,b+c.height-t])part(a,dy,0,c.width,t,11,'#3d5665');
+      for(const dx of [a,a+c.width-t])part(dx,b+t,0,t,c.height-2*t,11,'#3d5665');
+     }
+     part(handle.x-leaf.x,handle.y-leaf.y,8,handle.w,handle.h,12,'#42484c');
+     if(pocket)part(pocket.x-leaf.x,pocket.y-leaf.y,-16,pocket.w,pocket.h,3,f.pocket.includes('Aluminium')?'#aeb4b6':'#ecece7');
     }
    }
    continue;
@@ -61,9 +73,12 @@ export function sceneBoxes(p,doorAngles={}){
  return boxes;
 }
 export function projectPoint(point,camera){const [x,y,z]=point,{yaw,pitch}=camera;const a=x*Math.cos(yaw)+z*Math.sin(yaw),b=-x*Math.sin(yaw)+z*Math.cos(yaw);return [a,y*Math.cos(pitch)-b*Math.sin(pitch),y*Math.sin(pitch)+b*Math.cos(pitch)];}
-export function openDispo3D(p,onSelect){
- let boxes=sceneBoxes(p);if(!boxes.length)throw Error('Zuerst einen Schrank, Rahmen oder Geräte in der Dispo platzieren.');
+export function openDispo3D(p,onSelect,cuts=[]){
+ const errors=checkCuts(builtFields({pages:[p]}),cuts.filter(c=>c.page===p.id));
+ let boxes=sceneBoxes(p,{},cuts);if(!boxes.length)throw Error('Zuerst einen Schrank, Rahmen oder Geräte in der Dispo platzieren.');
  const dialog=document.createElement('dialog');dialog.className='dispo-3d';dialog.innerHTML='<header><strong>Disposition · 3D</strong><span>Planungsmodell</span><button data-view="front">Vorne</button><button data-view="side">Seite</button><button data-view="rear">Hinten</button><button data-view="top">Oben</button><button data-view="bottom">Unten</button><button data-view="iso">Einpassen</button><button data-view="plus" aria-label="Vergrössern">+</button><button data-view="minus" aria-label="Verkleinern">−</button><label><input type="checkbox" checked data-labels> BMK</label><label><input type="checkbox" checked data-plates> Platten</label><button data-close>Zurück zu 2D ✕</button></header><canvas tabindex="0" aria-label="3D-Anlage. Ziehen dreht, Mausrad zoomt, Mitteltaste verschiebt. Pfeiltasten drehen."></canvas><footer>Linke Maustaste: drehen · Mausrad: zoomen · Mitteltaste / Umschalt: verschieben · Doppelklick auf Gerät: Eigenschaften in 2D</footer>';
+ if(window.matchMedia('(max-width:680px)').matches)dialog.querySelector('footer').textContent='Ziehen zum Drehen · + / − zum Zoomen · Doppeltippen für die Eigenschaften';
+ if(errors.length)dialog.querySelector('footer').textContent+=' · Ungültige Ausschnitte ausgeblendet. Zuordnung in den Planunterlagen prüfen.';
  const omitted=p.elements.filter(e=>e.kind==='template'&&!e.dispoGeometryKind).length;if(omitted)dialog.querySelector('footer').textContent+=` · ${omitted} Grafikvorlagen ohne 3D-Körper`;document.body.append(dialog);const canvas=dialog.querySelector('canvas'),ctx=canvas.getContext('2d');if(!ctx){dialog.remove();throw Error('3D-Zeichenfläche konnte nicht gestartet werden.');}
  const {center,extent}=doorMotionBounds(boxes);
  let camera={yaw:-.45,pitch:.2},zoom=1,pan=[0,0],pointer=null,faces=[],labels=true,showPlates=true,hitMap=null,hitWidth=0;

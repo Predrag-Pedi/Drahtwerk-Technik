@@ -1,9 +1,15 @@
+import {fieldSystems} from './field-plan.mjs';
 import {cabinetOptions,cabinetField} from './cabinet-options.mjs?v=20261119-7';
 import {createElement} from './model.mjs?v=20261119-9';
 import {DRAW} from './geometry.mjs?v=20261119-7';
 // Construction facts only. A generated plan never declares a completed test,
 // delivery, electrical certification or contract scope from a reference project.
-export function dispositionDescription(c,title=''){
+export function meterTotals(elements){
+ const meters=elements.filter(e=>e.dispoKind==='meter'&&!['tl-0743','tl-0744'].includes(e.template?.id||e.dispoTemplateId));
+ const reserves=meters.filter(e=>e.template?.id==='tl-0741'||e.dispoTemplateId==='tl-0741'||/^dispo-reserve-meter-/.test(e.dispoSource?.element));
+ return {total:meters.length,reserve:reserves.length,empty:reserves.filter(e=>e.meterState==='empty').length};
+}
+export function dispositionDescription(c,title='',elements){
  const lines=[title,c.distributionType==='standing'?`Alu-Reihenschrank · ${c.cabinetMode==='custom'?'Individualschrank':'AN-Standardschrank'}`:'Selbstbaurahmen (SBR)',`B ${c.width} × H ${c.height} × T ${c.depth} mm`];
  if(c.distributionType==='standing'){
   const o=cabinetOptions(c.cabinetOptions,c.plinthHeight);lines.push(`Korpus ${c.height-(c.plinthHeight||0)} mm`,c.plinthHeight?`${c.plinthHeight} mm Sockel ${o.plinth}, schwarz`:'Ohne Sockel',`RAL ${o.ral} strukturlackiert`,`Rückwand: ${o.back}`,`Seitenwände: links ${o.sideLeft}, rechts ${o.sideRight}`);
@@ -19,11 +25,14 @@ export function dispositionDescription(c,title=''){
   if(o.thirdLevel)lines.push('3. Gleiterebene');if(o.ip54)lines.push('Gehäuseausführung IP54 angefordert');if(o.accessory!=='Kein')lines.push(o.accessory);
  }else lines.push(c.rearPanel?'Rückwand PVC':'Ohne Rückwand');
  lines.push(c.buildSystem==='standard'?'Frontseite PVC hellgrau':'Innenausbau gemäss Disposition',`Aufbau: ${{standard:'konventionell',smissline:'Smissline',silas60:'Silas 60 mm',vertigroup185:'Vertigroup 185 mm'}[c.buildSystem]||c.buildSystem}${c.buildSystem==='standard'&&c.breakerManufacturer!=='auto'?' · '+({hager:'Hager',schneider:'Schneider'}[c.breakerManufacturer]||''):''}`,`${c.fields} Feld(er) · Geräte-Platzreserve ${c.reserve} %`);
- if(c.reserveMeters)lines.push(`${c.reserveMeters} Zählerplätze insgesamt vorgesehen`);
+ for(const row of c.fieldPlan||[])lines.push(`Feld ${row.field} · ${fieldSystems[row.system==='auto'?c.buildSystem:row.system]} · ${row.reserve??c.reserve} % Reserve`);
+ const meters=elements&&meterTotals(elements);
+ if(meters?.total)lines.push(`${meters.total} ${meters.total===1?'Zählerplatz':'Zählerplätze'}, davon ${meters.reserve} ${meters.reserve===1?'Reserveplatz':'Reserveplätze'}`+(meters.empty?` (${meters.empty} unausgebaut)`:''));
+ else if(!elements&&c.reserveMeters)lines.push(`${c.reserveMeters} Reserve-Zählerplätze vorgesehen`);
  lines.push('Einbauten und Verdrahtung gemäss Schema');return lines.filter(Boolean).join('\n');
 }
 export function addDispositionDescription(g,p,doc){
- const text=dispositionDescription(g.config,doc.name),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,height=lines.length*11+8,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
+ const text=dispositionDescription(g.config,doc.name,g.elements),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,height=lines.length*11+8,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
  if(!cabinets.length)return;
  const left=Math.min(...cabinets.map(e=>e.x)),right=Math.max(...cabinets.map(e=>e.x+e.width*f)),top=Math.min(...cabinets.map(e=>e.y));
  // Keep model scale. Shift the assembled drawing together to make room on the

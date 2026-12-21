@@ -1,3 +1,5 @@
+import {checkPlan} from './plan-check.mjs';
+import {checkCuts,builtFields} from './door-layout.mjs';
 import {drawingPageTitle} from './template-language.mjs';
 import {allFunctions,functionBmk,functionData,findFunction,contactsFor,configureContacts,referenceLocation} from './references.mjs?v=20261119-7';
 import {uid} from './model.mjs?v=20261119-9';
@@ -43,17 +45,21 @@ export function openContacts({getDoc,change,place,navigate,selected}){
 export function openReports(doc){
  const {body}=modal('Auswertungen');body.append(node('p','Die Listen übernehmen Kennzeichen, Typen, Funktionen und Blattverweise aus dem aktuellen Projekt.'));
  for(const [kind,name]of [['devices','Geräteliste'],['terminals','Klemmenliste'],['contacts','Kontakt-Belegung'],['measurement','Messprotokoll-Vorlage']]){
-  const rows=reportRows(doc,kind);button(body,`${name} · ${rows.length-1} Einträge · CSV`,()=>download(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),`${doc.order||doc.name} - ${name}.csv`));
+  const rows=reportRows(doc,kind);button(body,`${name} · ${rows.length-1} Einträge · CSV`,()=>download(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),`${doc.order||doc.name} - ${doc.distribution?.name||'CAD'} - ${name}.csv`));
  }
  body.append(node('p','Die Messprotokoll-Vorlage enthält die Schutzgeräte und leere Messfelder. Messwerte und Prüfergebnis werden nach der tatsächlichen Prüfung eingetragen. CSV-Dateien lassen sich in Excel öffnen.','hint'));
 }
 
-export function openPrintSelection(doc,currentId,exportPages){
- const {dialog,body,error}=modal('PDF / Seitenauswahl'),selected=new Set(doc.pages.map(p=>p.id)),controls=[];
+export function openPrintSelection(doc,currentId,exportPages,onlyAppendix=false){
+ const {dialog,body,error}=modal('PDF / Seitenauswahl'),selected=new Set(doc.pages.filter(p=>!onlyAppendix||p.type==='report').map(p=>p.id)),controls=[];
+ if(doc.distribution)body.append(node('strong',doc.name+' · '+doc.distribution.name));
+ const count=checkPlan(doc).issues.length,invalid=checkCuts(builtFields(doc),doc.planning?.cuts||[]);
+ if(count)body.append(node('p',`${count} Hinweise im Schema-Abgleich. Unter «Abgleich» prüfen.`,'hint'));
+ if(invalid.length)body.append(node('p','Türansicht prüfen. '+invalid[0].message,'workflow-error'));
  const bar=node('div',undefined,'workflow-actions');body.append(bar);
- for(const [title,predicate]of [['Alle Seiten',()=>true],['Aktuelle Seite',p=>p.id===currentId],['Nur Schema',p=>p.type==='schema'],['Nur Dispo',p=>p.type==='dispo']])button(bar,title,()=>{selected.clear();for(const p of doc.pages)if(predicate(p))selected.add(p.id);controls.forEach(([p,c])=>c.checked=selected.has(p.id));});
+ for(const [title,predicate]of [['Alle Seiten',()=>true],['Aktuelle Seite',p=>p.id===currentId],['Nur Schema',p=>p.type==='schema'],['Nur Dispo',p=>p.type==='dispo'],...(doc.pages.some(p=>p.type==='report')?[['Nur Anhang',p=>p.type==='report']]:[])])button(bar,title,()=>{selected.clear();for(const p of doc.pages)if(predicate(p))selected.add(p.id);controls.forEach(([p,c])=>c.checked=selected.has(p.id));});
  const list=node('div',undefined,'print-page-list');body.append(list);
- for(const p of doc.pages){const l=node('label'),c=node('input');c.type='checkbox';c.checked=true;c.onchange=()=>c.checked?selected.add(p.id):selected.delete(p.id);const name=node('span',`${p.number} · ${drawingPageTitle(p,doc.drawingLanguage)}`);name.setAttribute('translate','no');l.append(c,name);list.append(l);controls.push([p,c]);}
+ for(const p of doc.pages){const l=node('label'),c=node('input');c.type='checkbox';c.checked=selected.has(p.id);c.onchange=()=>c.checked?selected.add(p.id):selected.delete(p.id);const name=node('span',`${p.number} · ${drawingPageTitle(p,doc.drawingLanguage)}`);name.setAttribute('translate','no');l.append(c,name);list.append(l);controls.push([p,c]);}
  body.append(node('p','A3 quer · Seitenmassstäbe bleiben erhalten · Lesezeichen und enthaltene Querverweise sind anklickbar.','hint'));
- button(body,'PDF erstellen',()=>{if(!selected.size){error.textContent='Mindestens eine Seite auswählen.';return;}dialog.close();exportPages(doc.pages.filter(p=>selected.has(p.id)).map(p=>p.id));}).className='primary';
+ button(body,'PDF erstellen',()=>{if(!selected.size){error.textContent='Mindestens eine Seite auswählen.';return;}if(invalid.length&&doc.pages.some(p=>p.sheet?.kind==='door'&&selected.has(p.id))){error.textContent='Ungültige Ausschnitte in den Planunterlagen korrigieren oder die Türansicht abwählen.';return;}dialog.close();exportPages(doc.pages.filter(p=>selected.has(p.id)).map(p=>p.id));}).className='primary';
 }

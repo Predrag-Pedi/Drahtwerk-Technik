@@ -3,18 +3,28 @@
 Erste browserbasierte CAD-Version für den Büro-Bereich. Einstieg über `cad.html` oder die gemeinsame Navigation.
 
 ## Bedienung
-- Projekt erstellen oder Beispielprojekt öffnen; Änderungen werden in IndexedDB (`drahtwerk-cad`) im aktuellen Browser gespeichert.
+- Projekt erstellen oder Beispielprojekt öffnen. Im Firmenbetrieb werden Änderungen am gemeinsamen Projektdatensatz gespeichert, im lokalen Modus in IndexedDB (`drahtwerk-cad`).
 - Seiten: Deckblatt, Inhaltsverzeichnis, Elektroschema und Disposition; Nummern, Reihenfolge, Kopien und Titel bearbeiten.
 - Symbol auswählen, auf dem Blatt platzieren und mit Auswahl verschieben. Rechts Kennzeichen, Typ, Text, Position und Drehung bearbeiten.
 - Verbindungen: Anschluss oder freien Startpunkt anklicken, Zwischenpunkte setzen, am Zielanschluss oder mit Enter abschliessen. An Symbolen befestigte Enden folgen Verschiebungen und Drehungen.
 - Dispo: Abmessungen von Schränken, Schienen, Kanälen und Einbaugeräten in mm; Darstellung über den Seitenmassstab. Zeichnungspositionen verwenden Blattkoordinaten.
 - Der Dispo-Massstab bleibt beim automatischen Erzeugen und beim Wechsel des Aufbausystems (z. B. Smissline ↔ Standard) erhalten. Neue Seiten starten bei 1:10; Änderungen erfolgen manuell unter **Massstab 1 :**. Die automatische Schrankdimensionierung passt weiterhin die realen Schrankmasse an, ohne den Seitenmassstab zu ändern.
 - Seitenverweise zeigen Zielblatt und Pfad 0–9; Blattnummeränderungen aktualisieren die Verweise.
-- Sichern exportiert ein JSON-Projekt; Import legt eine unabhängige Kopie an. SVG exportiert die aktuelle Seite als Vektor. PDF lädt alle Seiten in Projekt-Reihenfolge als A3 quer herunter (gerenderte Rasterseiten).
+- Sichern exportiert ein JSON-Projekt mit allen Verteilungen. Ein Import legt eine unabhängige Kopie an. SVG exportiert das aktuelle Blatt als Vektorgrafik. PDF exportiert die gewählten Blätter der aktiven Verteilung in A3 quer als Rasterseiten.
 - Tastatur: V Auswahl, W Verbindung, R Drehen, Entf Löschen, Strg+D Duplizieren, Strg+Z/Strg+Y Rückgängig/Wiederholen, Esc Abbrechen.
 
+## Verteilungen und Planunterlagen
+
+1. Beim Erstellen die erste Verteilung benennen. Der Vorschlag ist **HV**. Bestehende Projekte öffnen als **Verteilung 1**. Über den Namen links neben den Blattreitern oder **Projekt → Verteilungen** weitere Verteilungen anlegen und umbenennen. Nur inaktive Verteilungen lassen sich nach Bestätigung löschen.
+2. Projekt, Auftrag und Kunde bleiben gemeinsam. Jede Verteilung besitzt eigene Blätter, Verbindungen, Schemanummer, Bemessungsstrom, Ausführungsdaten und Druckauswahl für den Anhang. Kennzeichen können in anderen Verteilungen erneut verwendet werden. Beim Wechsel beginnt ein eigener Rückgängig-Verlauf.
+3. Unter **Dispo → Felder zuordnen** bei Bedarf Schemablätter festen Feldern zuweisen. Die Feldnummer gilt von links nach rechts. System und Platzreserve lassen sich pro Feld festlegen. Freie Angaben übernehmen die jeweilige Variante. Unter **Einbaumasse / Reserve** umfasst die Zahl der Reserve-Zählerplätze auch vorhandene Schemareserven. Nur zusätzliche Plätze ohne Schemaanschluss können unausgebaut bleiben.
+4. **Varianten vergleichen** zeigt die möglichen Aufbauten und Gründe für abgelehnte Varianten. Erst **Diese Variante übernehmen** ersetzt den generierten Aufbau. Bis dahin beschreibt die Ausführungsspezifikation den zuletzt übernommenen Stand.
+5. **Projekt → Schema und Dispo abgleichen** vergleicht die Geräte der aktiven Verteilung und springt bei Hinweisen zur betreffenden Stelle. Bei älteren Dispos sind Vergleiche auf die gespeicherten Merkmale beschränkt. Neu übernommene Varianten speichern zusätzlich die zugehörigen Gerätedaten. Doppelte Gerätekennzeichen innerhalb der Verteilung vor dem automatischen Aufbau auflösen.
+6. **Projekt → Planunterlagen** zeigt den PDF-Anhang. Ausführung ergänzen und bei Schranktüren die Mittelpunkte von Bohrungen, Sichtfenstern und Ausschnitten in Millimetern ab der linken oberen Feldecke eingeben. Die Vorschau prüft Türflügel, Verschluss, Schematasche und Überschneidungen. Beim Wechsel des Schranktyps die Zuordnung erneut prüfen.
+7. Klemmenplan, Kabelliste, Stückliste und Geräte- und Abgangslegende entstehen aus den gespeicherten Angaben. Bei manuellen Verbindungen unter **Kabeldaten für die Kabelliste** ergänzen. Jedes Verzeichnis kann einzeln als CSV exportiert werden. Mit den Häkchen den PDF-Anhang je Verteilung einstellen. Leere Verzeichnisse entfallen. Beim PDF-Export ist auch **Nur Anhang** möglich.
+
 ## Grenzen
-Kein Ersatz für den vollständigen TinLine-Funktionsumfang: keine Normzertifizierung oder elektrische Prüfung, keine automatische Stromkreis-/Klemmenlistenberechnung, kein DWG/DXF/PDF-Import, kein Hindernisrouting. Bestehende TinLine-Pläne werden nicht automatisch übernommen. Speicherung ist lokal im Browser; JSON-Sicherungen für Gerätewechsel und Datensicherung verwenden. Maximal 200 Seiten und 5000 Zeichnungsobjekte pro Seite beim Import. Grosse PDF-Exporte benötigen entsprechend Browser-Arbeitsspeicher.
+Die Unterlagen dienen der Planung. Herstellerdaten, Montagefreiräume, Artikel, Zubehör, Zuschnitt und elektrische Auslegung vor Fertigung oder Bestellung fachlich prüfen. Eine Makro-Klemmenleiste ohne Einzelanschlüsse liefert keine verlässliche Polzahl. Fehlende Kabellängen werden nicht geschätzt. Keine Normzertifizierung, kein Hindernisrouting oder Import fremder DWG-, DXF-, TinLine- und PDF-Pläne. Der JSON-Import erlaubt bis zu 200 Zeichnungsblätter je Verteilung und 5000 Zeichnungsobjekte je Blatt. Automatische Unterlagen werden beim Export erzeugt. Grosse PDF-Exporte benötigen entsprechend Browser-Arbeitsspeicher.
 
 ## Prüfung
 `node --test tests/cad*.test.mjs`
