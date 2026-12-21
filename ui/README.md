@@ -12,6 +12,8 @@ Neue Seiten laden `ui/theme.js` synchron vor dem ersten Stylesheet, danach `ui/t
 
 Ohne Auswahl gilt die Systemeinstellung. Homepage, Produktseiten und Login teilen sich den Eintrag `schaltbase.ui.theme` in `localStorage`. Die Werkzeuge übernehmen diesen Wert, bis das angemeldete Konto eine eigene Auswahl unter `schaltbase.ui.theme.user.<id>` speichert. Die Einstellung gilt im jeweiligen Browserprofil. Die Zeichenfläche hat einen eigenen Eintrag mit dem Zusatz `.paper` und folgt standardmässig der Oberfläche.
 
+Bei einem Farbwechsel blendet die sichtbare Seite während 250 ms über. Die View Transitions API erfasst auch Farbverläufe und das geöffnete CAD-Blatt. Ältere Browser animieren die Farben mit CSS. Beim Laden, bei der Rückkehr aus dem Seiten-Cache und mit aktivierter Einstellung «Bewegung reduzieren» erscheint die Ansicht sofort.
+
 Die dunkle Palette gilt nur am Bildschirm. Komponenten verwenden die bisherigen hellen Farben als Rückfallwerte, etwa `background:var(--theme-panel,white)`. Fachliche Farbwerte wie die Leiterfarben bleiben unabhängig davon. In Schema und Dispo gelten die Regeln für dunkles Papier nur innerhalb von `#paper`. Die Exporte erzeugen ihre eigenen Zeichnungen.
 
 Mit `node --test tests/interface-theme.test.mjs` lassen sich Startwerte, Kontowechsel und die Einbindung in die Seiten prüfen.
