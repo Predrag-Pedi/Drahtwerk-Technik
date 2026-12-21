@@ -34,17 +34,24 @@ export function periodLabel(days,day,month) {
   return `<b><span>KW</span> ${weekNumber(start)}</b><span translate="no">${a} – ${fmt(end,{day:'numeric',month:'short',year:'numeric'})}</span>`;
 }
 
-function card(e,people,clash,style='',compact=false,adjustable=false,mobile=false) {
+function card(e,people,clash,{style='',compact=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
   const name = title(e), label = labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
   const time=compact?e.from:times(e);
   const showDates=!compact&&!time&&(isAway(e.kind)&&name===label||mobile&&e.start!==e.end&&e.kind==='work');
-  const heading=showDates?rangeLabel(e):time;
   const sub=compact ? people.map(p=>p.name).join(', ') : (e.number!==name?e.number:'');
-  const grips=adjustable&&!e.linked?'<span aria-hidden="true" class="grip" data-edge="start"></span><span aria-hidden="true" class="grip" data-edge="end"></span>':'';
+  const heading=showDates?rangeLabel(e):time;
+  const info=stackSize===2&&!heading&&sub
+    ? `<span class="booking-number" translate="no"><bdi dir="ltr">${esc(sub)}</bdi></span>`
+    : `<span>${heading?esc(heading)+' ':''}${!compact && heading?'':`<span>${label}</span>`}</span>`;
+  const grip=edge=>`<span aria-hidden="true" class="grip" data-edge="${edge}"></span>`;
+  const grips=adjustable&&!e.linked?(starts?grip('start'):'')+(ends?grip('end'):''):'';
   const ink=people.length&&darkInk(colour)?' bright':'';
+  const description=esc(longTitle(e,people));
   return `<button type="button" class="booking${ink} kind-${e.kind}${compact?' compact':''}${people.length?'':' vacant'}"
-    ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${esc(longTitle(e,people))}">
-    <span class="booking-top">${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}<span>${heading?esc(heading)+' ':''}${!compact && heading?'':`<span>${label}</span>`}</span>${clash?alert:''}</span>
+    ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${description}"
+    ${stackSize>1?`aria-label="${description}${clash?' · '+esc(uiText('Doppelbelegung')):''}"`:''}>
+    <span class="booking-top">${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
+    ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
     <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(name)}</strong>${grips}
     ${sub?`<small translate="no">${esc(sub)}</small>`:compact&&!people.length?'<small>Ohne Zuteilung</small>':''}
   </button>`;
@@ -54,8 +61,21 @@ function empty(text,action,label) {
   return `<div class="plan-empty">${icon('calendar')}<strong>${text}</strong>${action?`<button class="primary" data-${action}>${label}</button>`:''}</div>`;
 }
 
-// One bar per assignment. Give overlapping date ranges separate lanes even for
-// morning/afternoon shifts, but only flag a conflict when the times also overlap.
+// Only share space on days with multiple bookings. Keep a continuous bar across
+// adjacent days with the same assignments, even for a pair of recurring shifts.
+export function bookingGroups(events,dates) {
+  const groups=[];
+  for (const [index,day] of dates.entries()) {
+    const entries=events.filter(e=>onDay(e,day)).sort((a,b)=>(a.from||'').localeCompare(b.from||''));
+    if (!entries.length) continue;
+    const prev=groups.at(-1);
+    if (prev && prev.end===index-1 && prev.entries.length===entries.length && entries.every((e,i)=>e===prev.entries[i])) {
+      prev.end=index;
+    } else groups.push({start:index,end:index,entries});
+  }
+  return groups;
+}
+
 export function weekView({days,day,today,staff,events,writable,mobile,all,canMoveDelivery,load,calendar}) {
   const dates = mobile?[day]:days, last=dates.at(-1), first=dates[0];
   const header=`<div class="week-heading">${!mobile?'<strong>Mitarbeitende</strong>':''}${days.map((d,i)=>
@@ -64,23 +84,24 @@ export function weekView({days,day,today,staff,events,writable,mobile,all,canMov
   const people = staff.map(p=>{
     const assigned=events.filter(e=>e.staffIds.includes(p.id) && e.end>=first && e.start<=last);
     const unfiltered=all.filter(e=>e.staffIds.includes(p.id));
-    const lanes=[];
-    const bars=assigned.map(e=>{
-      const start=e.start<first?first:e.start;
-      const end=e.end>last?last:e.end;
-      let row=lanes.findIndex(d=>d<start);
-      if (row<0) row=lanes.length;
-      lanes[row]=end;
-      const style=`grid-column:${dates.indexOf(start)+2}/span ${dates.indexOf(end)-dates.indexOf(start)+1};grid-row:${row+1}`;
-      return card(e,[p],collision(e,unfiltered,first,last),style,false,writable&&!e.weekdays&&e.kind!=='publicDay'&&(!e.linked||canMoveDelivery),mobile);
+    const bars=bookingGroups(assigned,dates).map(({start,end,entries})=>{
+      const style=`grid-column:${start+2}/span ${end-start+1}`;
+      const split=entries.length>1;
+      const cards=entries.map(e=>card(e,[p],collision(e,unfiltered,dates[start],dates[end]),{
+        style:split?'':style,mobile,stackSize:entries.length,
+        starts:start===0||e.start===dates[start],ends:end===dates.length-1||e.end===dates[end],
+        adjustable:writable&&!e.weekdays&&e.kind!=='publicDay'&&(!e.linked||canMoveDelivery)
+      })).join('');
+      if (!split) return cards;
+      const more=entries.length>3?`<button type="button" class="stack-more" style="${style}" title="Weitere anzeigen">${entries.length} <span>Einsätze</span>${icon('down')}</button>`:'';
+      return `<div class="booking-stack${entries.length>2?' many':''}" style="${style}">${cards}</div>${more}`;
     });
-    const count=Math.max(lanes.length,1);
     const loadRow=load.people.get(p.id);
     const cost=loadRow?`<small class="person-hours${loadRow.remaining<0?' over-limit':''}">${hours(loadRow.planned)} / ${hours(loadRow.available)}</small>`:'';
     const label=avatar(p)+`<span class="person-label"><strong translate="no">${esc(p.name)}</strong>${cost}${!p.active?'<small>Inaktiv</small>':''}</span>`;
-    const identity=`<div class="person-head" title="${esc([p.name,p.role].filter(Boolean).join(' · '))}" style="grid-row:1/span ${count}">${writable?`<button data-staff="${p.id}">${label}</button>`:label}</div>`;
+    const identity=`<div class="person-head" title="${esc([p.name,p.role].filter(Boolean).join(' · '))}">${writable?`<button data-staff="${p.id}">${label}</button>`:label}</div>`;
     const cells=dates.map((d,i)=>{
-      const style=`grid-column:${i+2};grid-row:1/span ${count}`;
+      const style=`grid-column:${i+2}`;
       const hidden=unfiltered.some(e=>onDay(e,d)&&!events.includes(e));
       const booked=loadRow?.dates.get(d);
       const cls='day-slot'+(d===today?' is-today':'')+(!calendar.week[days.indexOf(d)]?' weekend':'')+
@@ -99,7 +120,7 @@ export function monthView({days,day,today,events,people,writable,mobile,all,cale
   const details=(e,d)=>{
     const team=e.staffIds.map(id=>people.get(id));
     const clash=team.length && collision(e,all.filter(o=>o.staffIds.some(id=>e.staffIds.includes(id))),d,d);
-    return card(e,team,clash,'',true);
+    return card(e,team,clash,{compact:true});
   };
   const headings=days.slice(0,7).map(d=>`<strong>${abbreviated(d)}</strong>`).join('');
   const cells=days.map((d,i)=>{

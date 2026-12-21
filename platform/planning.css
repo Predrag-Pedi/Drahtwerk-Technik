@@ -70,6 +70,7 @@
 .planner button.week-day {min-height:49px;border:0;border-left:var(--stroke);background:none;border-radius:0;color:var(--sb-muted);font-size:12px}
 .week-day b,.month-day b {display:grid;place-items:center;width:27px;height:27px;border-radius:50%;font-size:14px;color:var(--sb-ink)}
 .week-row {grid-auto-rows:minmax(90px,auto);border-bottom:var(--stroke)}
+.week-row>* {grid-row:1}
 .week-row:last-child {border:0}
 .planner .person-head button {width:100%;padding:6px 0;justify-content:start;text-align:left;gap:10px;min-width:0;border:none}
 .planner .day-slot {display:flex;align-items:flex-end;justify-content:flex-end;gap:5px;background:none;border:none;border-left:var(--stroke);border-radius:0;padding:3px;color:var(--sb-blue)}
@@ -193,6 +194,7 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner button.week-day {flex-direction:column;gap:2px;padding:6px 0;border:none}
   .planner .week-day[aria-pressed=true],.planner .month-day[aria-pressed=true] {background:var(--selected);box-shadow:inset 0 -3px var(--sb-blue)}
   .planner .week-row {grid-template-columns:40% minmax(0,1fr);min-width:0;grid-auto-rows:minmax(77px,auto)}
+  .planner .week-row:has(.booking) {grid-auto-rows:minmax(88px,auto)}
   .planner .person-head {padding:0 8px}
   .planner .person-head button {gap:6px}
   .planner .avatar {width:26px;height:26px;font-size:11px}
@@ -200,8 +202,6 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner .person-label small {font-size:11px}
   .planner .day-slot {justify-content:center;align-items:center;font-weight:500;color:var(--sb-muted)}
   .planner .day-slot svg {opacity:1}
-  .planner .day-slot:has(~ .booking) {justify-content:flex-end;align-items:flex-end}
-  .planner .day-slot:has(~ .booking) svg {height:11px}
   .planner button.booking {margin:5px 5px 12px;padding:6px 8px}
   .planner button.month-day {display:grid;justify-items:center;border:none;border-radius:0;min-height:49px;padding:2px;gap:1px}
   .planner .month-day span {display:flex;gap:2px;min-height:6px}
@@ -261,9 +261,11 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 .grip[data-edge=end] {right:0}
 .grip::after {content:"";height:17px;width:3px;background:var(--accent);opacity:.42;border-radius:4px}
 .booking:is(:hover,:focus) .grip::after {opacity:.8}
-.planner button.booking.dragging {z-index:2;cursor:grabbing;box-shadow:0 4px 14px #10295030;outline:2px solid var(--accent)}
+.planner button.booking.drag-source {opacity:0;cursor:grabbing}
+.planner button.booking.dragging {z-index:2;pointer-events:none;min-height:0;contain:size;box-shadow:0 4px 14px #10295030;outline:2px solid var(--accent)}
 .plan-drag-tip {position:fixed;z-index:1000;background:var(--theme-primary,#175bda);color:white;box-shadow:0 4px 15px #0c1d3940;border-radius:7px;pointer-events:none;padding:7px 12px;font:600 13px/1.4 var(--dw-font)}
 .planner .is-compact .week-row {grid-auto-rows:minmax(52px,auto)}
+.planner .is-compact .week-row:has(.booking) {grid-auto-rows:minmax(67px,auto)}
 .is-compact .avatar {width:27px;height:27px;font-size:11px}
 .is-compact .person-label {gap:0}
 .planner .is-compact button.booking {margin:4px 4px 7px;padding-block:4px;gap:1px;line-height:1.15}
@@ -413,4 +415,56 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner .capacity-default {grid-column:1/-1;padding:0;background:none}
   .planner .day-slot.has-booking svg {width:19px;height:19px}
   .planner .week-row button.booking {margin-bottom:23px}
+}
+
+/* Share one day's height, including the same space for the add button as a
+   single booking. A fourth entry scrolls inside the cell, never the row. */
+.booking-stack {
+  display:grid;contain:size;container-type:inline-size;min-width:0;min-height:0;z-index:1;margin-block:6px 18px;
+  grid-auto-rows:minmax(calc((100% - 4px)/3),1fr);gap:2px;overflow:auto;scrollbar-width:thin;
+}
+.is-compact .booking-stack {margin-block:4px 13px}
+@media(max-width:720px){
+  .booking-stack {margin-block:5px 23px}
+}
+.planner .week-row .booking-stack button.booking {
+  min-height:0;margin-block:0;padding-block:0;gap:0 4px;border-radius:4px;line-height:1.1;
+}
+.booking-stack .booking small,.booking .start-time {display:none}
+.booking-stack .booking-top {font-size:10.5px}
+.booking-stack .booking-top>span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Keep the distinguishing last digits when a shared prefix is too long. */
+.booking-stack .booking-number {direction:rtl;text-align:left}
+.booking-stack .booking strong {font-size:12px}
+.booking-stack .booking .clash {width:14px;line-height:14px}
+.booking-stack .grip::after {height:55%;max-height:16px}
+.is-compact .booking-stack .booking-top {font-size:10px;line-height:1;height:11px;gap:3px}
+.is-compact .booking-stack .booking .clash {width:11px;line-height:11px}
+.is-compact .booking-stack .booking strong {font-size:11.5px;line-height:1}
+.is-compact .booking-stack .booking .sb-ic {height:10px;width:10px}
+.is-compact .booking-stack .booking .is-repeat {font-size:10px}
+
+/* With three or more entries, use one line per booking. */
+.booking-stack.many button.booking {flex-direction:row;align-items:center;justify-content:flex-start}
+.booking-stack.many .booking-top {display:contents}
+.booking-stack.many .booking-top>span:not(.clash),.booking-stack.many .booking:has(.start-time) svg {display:none}
+.booking-stack.many .booking .sb-ic {width:12px;height:12px;flex:none;color:var(--accent)}
+.booking-stack.many .start-time {display:block;color:var(--sb-muted);font:600 10.5px/1 var(--dw-font);white-space:nowrap}
+.booking-stack.many .booking .clash {order:1}
+@container (max-width:130px){
+  .booking-stack:not(.many) .booking-top .sb-ic {display:none}
+  .booking-stack .booking-top {gap:2px}
+  .planner .booking-stack button.booking[data-adjustable] {padding-inline:9px}
+  .booking-stack .booking .clash {width:11px;line-height:11px}
+}
+.planner button.stack-more {
+  align-self:end;justify-self:start;z-index:1;margin-left:5px;max-width:calc(100% - 26px);
+  min-height:0;height:18px;border:0;padding:0 2px;gap:2px;background:none;
+  font-size:11px;line-height:1;color:var(--sb-blue);
+}
+.stack-more span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack-more .sb-ic {width:12px;height:12px}
+.planner .is-compact button.stack-more {height:13px;font-size:10px}
+@media(max-width:720px){
+  .planner button.stack-more {height:23px;font-size:12px}
 }

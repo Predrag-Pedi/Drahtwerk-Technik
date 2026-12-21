@@ -10,6 +10,7 @@ import {token,digest} from '../server/security.mjs';
 import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours,shiftBooking,durationDays,darkInk,validateStaff} from '../platform/planning-model.mjs';
 import {calendarOf,defaultWeek,weekTotal,validateWeek,distribute,validateYear,publicEvents,suggestions,weekLoad,plannedMinutes,weekdayCounts} from '../platform/planning-hours.mjs';
 import {firstOccurrence,visibleRuns,occurs} from '../platform/planning-model.mjs';
+import {bookingGroups,weekView} from '../platform/planning-view.mjs';
 import {swissData} from '../server/swiss-holidays.mjs';
 import {pageTool,permissionsFor} from '../platform/model.mjs';
 
@@ -44,6 +45,46 @@ test('staff, date ranges, custom work and adjacent shifts are validated',()=>{
   assert.ok(overlaps(morning,booking));
   assert.ok(!overlaps(morning,{...booking,start:next,end:next,from:'11:00',to:'17:00'}));
   assert.ok(overlaps(morning,{...booking,start:next,end:next,from:'10:59',to:'12:00'}));
+});
+test('shared cells sort by time and only split multi-day bars where the assignments change',()=>{
+  const days=calendarDays(start);
+  const pm={...booking,id:'pm',start:addDays(start,-1),end:days[4],from:'13:00',to:'17:00'};
+  const am={...booking,id:'am',start:next,end:days[2],from:'07:30',to:'12:00'};
+  const extra={...am,id:'other',start:days[3],end:days[3]};
+  assert.deepEqual(bookingGroups([pm,am,extra],days),[
+    {start:0,end:0,entries:[pm]},
+    {start:1,end:2,entries:[am,pm]},
+    {start:3,end:3,entries:[extra,pm]},
+    {start:4,end:4,entries:[pm]}
+  ]);
+  assert.deepEqual(bookingGroups([pm,am],[next]),[{start:0,end:0,entries:[am,pm]}]);
+  assert.deepEqual(bookingGroups([pm],days),[{start:0,end:4,entries:[pm]}]);
+  assert.deepEqual(bookingGroups([pm,am],[days[6]]),[]);
+});
+test('one staff row keeps both jobs editable and only the outer resize handles for a split booking',t=>{
+  const previous=globalThis.document;
+  globalThis.document={documentElement:{lang:'de-CH'}};
+  t.after(()=>{globalThis.document=previous;});
+  const days=calendarDays(start),staff=[{...person,id:'p'}],calendar=calendarOf({});
+  const pm={...booking,id:'pm',end:days[2],from:'13:00',to:'17:00'};
+  const am={...booking,id:'am',start:next,end:next,from:'07:30',to:'12:00'};
+  const all=[pm,am];
+  const view={days,staff,day:next,calendar,events:all,all,load:weekLoad(staff,all,days,calendar),writable:true};
+  const html=weekView(view);
+  assert.equal(html.match(/class="week-row"/g).length,1);
+  assert.equal(html.match(/class="booking-stack"/g).length,1);
+  assert.equal(html.match(/data-event="pm"/g).length,3);
+  assert.equal(html.match(/data-edge="start"/g).length,2);
+  assert.equal(html.match(/data-edge="end"/g).length,2);
+  assert.doesNotMatch(html,/class="clash"/);
+  const phone=weekView({...view,mobile:true,writable:false});
+  assert.match(phone,/booking-stack[\s\S]*data-event="am"[\s\S]*data-event="pm"/);
+  assert.doesNotMatch(phone,/data-edge|data-add|data-adjustable/);
+  const crowded=[...all,{...am,id:'extra'},{...pm,id:'other'}];
+  const full=weekView({...view,events:crowded,all:crowded,mobile:true});
+  assert.equal(full.match(/data-event=/g).length,4);
+  assert.match(full,/class="stack-more"/);
+  assert.match(full,/class="clash"/);
 });
 test('licence upgrade adds planning once to Komplett and keeps custom plans and existing staff grants',t=>{
   const dir=mkdtempSync(join(tmpdir(),'planning-')),file=join(dir,'test.sqlite');

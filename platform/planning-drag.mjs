@@ -21,11 +21,11 @@ export function enableDrag(calendar,{find,drop}) {
   hint.className='plan-drag-tip';
   function cancel() {
     if (!drag) return;
-    const {bar,style,pointer}=drag;
+    const {bar,preview,parts,pointer}=drag;
     drag=null;
     if (bar.hasPointerCapture(pointer)) bar.releasePointerCapture(pointer);
-    bar.style.gridColumn=style;
-    bar.classList.remove('dragging');
+    preview?.remove();
+    for (const part of parts) part.classList.remove('drag-source');
     hint.remove();
   }
   calendar.addEventListener('pointerdown',e=>{
@@ -39,7 +39,8 @@ export function enableDrag(calendar,{find,drop}) {
     // Inactive staff have no add buttons, but existing bookings can still be adjusted.
     const dates=Array.from(grid.querySelectorAll('.week-day'),el=>el.dataset.day);
     const edge=e.target.closest('[data-edge]')?.dataset.edge||'move';
-    drag={bar,event,edge,staffId:row.dataset.row,style:bar.style.gridColumn,pointer:e.pointerId,
+    const parts=Array.from(row.querySelectorAll('[data-adjustable]')).filter(b=>b.dataset.event===event.id);
+    drag={bar,event,edge,staffId:row.dataset.row,parts,pointer:e.pointerId,
       slots,dates,x:e.clientX,y:e.clientY,grid,left:grid.scrollLeft};
     bar.setPointerCapture(e.pointerId);
   });
@@ -54,11 +55,20 @@ export function enableDrag(calendar,{find,drop}) {
     suppress=true;
     const range=shiftBooking(event,edge,dayOffset(slots,x,dx));
     drag.range=range;
+    // A booking can run through several shared cells. Draw one preview over
+    // the whole range, keeping pointer capture and the other bookings in place.
+    if (!drag.preview) {
+      const preview=drag.preview=bar.cloneNode(true);
+      preview.classList.add('dragging');
+      preview.setAttribute('aria-hidden','true');
+      preview.tabIndex=-1;
+      for (const part of drag.parts) part.classList.add('drag-source');
+      bar.closest('.week-row').append(preview);
+    }
     if (slots.length>1) {
       const clamp=d=>d<dates[0]?0:d>dates[6]?6:dates.indexOf(d);
-      bar.style.gridColumn=`${clamp(range.start)+2} / ${clamp(range.end)+3}`;
-    }
-    bar.classList.add('dragging');
+      drag.preview.style.gridColumn=`${clamp(range.start)+2} / ${clamp(range.end)+3}`;
+    } else drag.preview.style.gridColumn='2';
     const n=durationDays(range);
     hint.textContent=fmt(range.start)+(n>1?' – '+fmt(range.end):'')+' · '+n+' '+uiText(n===1?'Tag':'Tage');
     if (!hint.isConnected) document.body.append(hint);

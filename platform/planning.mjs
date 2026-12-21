@@ -209,6 +209,12 @@ $('summary').onclick=e=>{
 $('calendar').onclick=e=>{
   const button=e.target.closest('button');
   if (!button || busy) return;
+  if (button.classList.contains('stack-more')) {
+    const stack=button.previousElementSibling;
+    const atEnd=stack.scrollTop+stack.clientHeight>=stack.scrollHeight-1;
+    stack.scrollTop=atEnd?0:stack.scrollTop+stack.clientHeight;
+    return;
+  }
   const data=button.dataset;
   if(data.public&&writable)openHolidays({state,save,day:data.public});
   if (data.event) edit({event:state.events.find(item=>item.id===data.event)});
