@@ -1,0 +1,124 @@
+/* Components keep their light colours as var() fallbacks. Only screen UI
+   inherits this palette. Print, PDF/SVG renderers and wire values stay native. */
+@media screen {
+  :root[data-theme=dark] {
+    color-scheme:dark;
+    --theme-nav:#0b182c;
+    --theme-page:#0f172a;
+    --theme-panel:#1e293b;
+    --theme-raised:#25344b;
+    --theme-field:#263449;
+    --theme-inset:#162136;
+    --theme-hover:#2c405c;
+    --theme-line:#384a63;
+    --theme-border:#526784;
+    --theme-text:#f1f5f9;
+    --theme-label:#d4e2f3;
+    --theme-muted:#a9bfd7;
+    --theme-link:#81b6ff;
+    --theme-focus:#60a5fa;
+    --theme-brand:#3b82f6;
+    --theme-primary:#2064dc;
+    --theme-blue-soft:#1b385e;
+    --theme-teal:#5ee2c3;
+    --theme-teal-soft:#133e40;
+    --theme-violet:#c0afff;
+    --theme-violet-soft:#322f52;
+    --theme-warning:#ffca83;
+    --theme-warning-soft:#47341e;
+    --theme-danger:#ffa69e;
+    --theme-danger-soft:#4b2935;
+    --theme-shadow:#02091b66;
+    --theme-dots:#425774;
+    background:var(--theme-page);
+    color:var(--theme-text);
+  }
+  html[data-theme=dark] ::placeholder {color:var(--theme-muted);opacity:1}
+  html[data-theme=dark] :focus-visible {outline-color:var(--theme-focus)}
+  html[data-theme=dark] dialog {background:var(--theme-panel);color:var(--theme-text)}
+  html[data-theme=dark] ::selection {color:white;background:#1e57ae}
+  html[data-theme=dark] :is(.offer-preview,.quote-document,#documentPreview,#reportPrint,#signatureCanvas,.signature-image) {
+    color-scheme:light;
+    color:#172c43;
+    background:white;
+  }
+  html[data-theme=dark] :is(.quote-document,#reportPrint) :is(h1,h2,h3,th,td) {color:#172c43}
+  html[data-theme=dark] :is(.quote-document,#reportPrint) :is(table,thead,tbody,tr,td,th):not([style*="background"]) {background-color:transparent}
+  html[data-theme=dark] .sb-language::before {filter:brightness(0) invert(.9)}
+  html[data-theme=dark] .product-page {--product-soft:var(--theme-blue-soft)!important}
+  html[data-theme=dark] :is(.product-window-bar,.demo-window-bar) {background:var(--theme-nav)}
+  html[data-theme=dark] :is(.public-home .intro,.product-hero) {background:linear-gradient(110deg,#0f1b31,#122543 60%,#18365b)}
+  html[data-theme=dark] .public-home .intro::after {opacity:.28}
+  html[data-theme=dark] .area-intro img[src$="cabinet.svg"] {filter:brightness(2) saturate(.7)}
+  html[data-theme=dark] .preview-signature path {stroke:var(--theme-label)}
+  html[data-theme=dark] :is(.preview-panel,.product-showcase) {
+    box-shadow:0 24px 52px -12px #030c2070,0 0 0 1px #5385c050,0 0 0 6px #5e96e015;
+  }
+}
+
+/* The theme selector uses the header's foreground in both app and CAD mode. */
+html body :is(header,#editor .editor-heading) button.sb-theme {
+  display:inline-grid;place-items:center;flex:0 0 auto;
+  margin:0;padding:0;min-width:0;min-height:0;width:40px;height:40px;
+  background:transparent;color:inherit;border:none;border-radius:8px;
+  box-shadow:none;cursor:pointer;touch-action:manipulation;
+}
+html body.sb-workspace header.dw-header button.sb-theme {order:2}
+html body :is(header,#editor .editor-heading) button.sb-theme:is(:hover,[aria-expanded=true]) {
+  background:var(--theme-blue-soft,#eaf2ff);color:var(--theme-link,#1255bf);
+}
+html body :is(header,#editor .editor-heading) button.sb-theme:focus-visible,
+#sb-appearance label:has(input:focus-visible) {outline:2px solid var(--theme-focus,#2873df);outline-offset:1px}
+html body :is(header,#editor .editor-heading) .sb-theme svg,#sb-appearance svg {
+  width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
+}
+html body :is(header,#editor .editor-heading) .sb-theme svg {display:none}
+html body :is(header,#editor .editor-heading) .sb-theme[data-mode=light] .mode-light,
+html body :is(header,#editor .editor-heading) .sb-theme[data-mode=dark] .mode-dark,
+html body :is(header,#editor .editor-heading) .sb-theme[data-mode=system] .mode-system {display:block}
+#sb-appearance[hidden] {display:none!important}
+#sb-appearance {
+  position:fixed;z-index:10001;box-sizing:border-box;width:min(242px,calc(100vw - 16px));
+  max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain;
+  padding:8px;border:1px solid var(--theme-border,#d5e1ee);border-radius:14px;
+  color:var(--theme-text,#17344e);background:var(--theme-panel,white);
+  font:500 14px/1.35 system-ui,sans-serif;box-shadow:0 14px 38px var(--theme-shadow,#15365526);
+}
+#sb-appearance fieldset {border:0;padding:0;min-width:0;margin:0}
+#sb-appearance fieldset+fieldset {margin-top:10px}
+#sb-appearance legend {
+  display:block;box-sizing:border-box;float:none;padding:7px 10px;color:var(--theme-muted,#526982);
+  font:650 12px/1.5 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+}
+#sb-appearance label {
+  position:relative;display:flex;align-items:center;box-sizing:border-box;gap:11px;cursor:pointer;
+  min-height:43px;padding:8px 10px;border-radius:7px;margin:0;font:inherit;color:inherit;
+}
+#sb-appearance input {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#sb-appearance label:hover {background:var(--theme-hover,#f2f6fc)}
+#sb-appearance label:has(:checked) {color:var(--theme-link,#1456c0);background:var(--theme-blue-soft,#eaf3ff);font-weight:650}
+#sb-appearance label:has(:checked)::after {
+  content:"";margin:0 4px 3px auto;width:5px;height:10px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+@media (max-width:1050px) {
+  html body .home-header:has(.sb-language) {gap:8px}
+  html body .home-header nav {gap:14px}
+}
+@media (max-width:650px) {
+  html body :is(header,#editor .editor-heading) button.sb-theme {width:35px}
+}
+@media (max-width:440px) {
+  html body .home-header:has(.sb-language),html body .signin-header:has(.sb-language) {gap:4px;padding-inline:8px}
+  html body .signin-header .signin-back {font-size:0;gap:0;justify-content:center;width:36px}
+  html body .signin-header .signin-back svg {display:block;width:19px}
+  html body .dw-header .workspace-search input::placeholder {text-overflow:ellipsis}
+}
+@media (max-width:372px) {
+  html body .home-header:has(.sb-language) .home-brand {font-size:0;gap:0}
+  html body .home-header:has(.sb-language) .home-brand img {width:30px;height:30px}
+}
+@media print {
+  :root[data-theme] {color-scheme:light;background:white}
+  .sb-theme,#sb-appearance {display:none!important}
+}

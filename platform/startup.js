@@ -7,7 +7,7 @@
    panel.id = 'schaltbase-startup-error'; panel.setAttribute('role', 'alertdialog');
    panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'schaltbase-startup-title');
    panel.setAttribute('aria-describedby', 'schaltbase-startup-detail');
-   panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:12vh max(24px,calc((100vw - 640px)/2));background:#f3f6fa;color:#173c62;font:16px/1.6 system-ui,sans-serif';
+   panel.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:auto;box-sizing:border-box;padding:12vh max(24px,calc((100vw - 640px)/2));background:var(--theme-page,#f3f6fa);color:var(--theme-text,#173c62);font:16px/1.6 system-ui,sans-serif';
    const brand = document.createElement('p'); brand.textContent = 'SchaltBase';
    const heading = document.createElement('h1'); heading.id = 'schaltbase-startup-title'; heading.textContent = title;
    const message = document.createElement('p'); message.id = 'schaltbase-startup-detail'; message.textContent = detail;
