@@ -11,9 +11,8 @@
 .uniway-values dt{font-size:14px;color:var(--theme-label,#476474);line-height:1.5}
 .uniway-values dd{font-size:21px;font-weight:700;color:var(--theme-text,#133e53);margin:5px 0 0}
 #uniwayNote{padding:12px 15px;border-left:3px solid var(--theme-warning,#b58022);background:var(--theme-warning-soft,#fff6df);color:var(--theme-warning,#74541c);font-size:14px;line-height:1.5;border-radius:6px}
-.suite-technik #panel-uniway .tablewrap{max-height:65dvh;overflow:auto}
 .suite-technik #panel-uniway table{font-size:14px}
-.suite-technik #panel-uniway thead th{font-size:14px;position:sticky;top:0;white-space:normal;min-width:105px;line-height:1.4}
+.suite-technik #panel-uniway thead th{font-size:14px;white-space:normal;min-width:105px;line-height:1.4}
 .suite-technik #panel-uniway tbody th{position:static;background:transparent;font-size:14px;color:inherit;font-weight:700}
 .suite-technik #panel-uniway td,.suite-technik #panel-uniway tbody th{padding:11px 12px}
 .suite-technik #panel-uniway tr.selected{background:var(--theme-blue-soft,#d8eeee);color:var(--theme-text,#103e4d)}

@@ -269,15 +269,11 @@
   body.sb-workspace:not(.suite-cad):not(.suite-offerten) main :is(.intro,.ew-intro) {font-size:14px;line-height:1.4;margin:6px 0 15px}
   .sb-workspace.suite-technik main .panel .result {margin:14px 0;padding:14px 16px;border-radius:9px;background:var(--theme-raised,#f0f5ff);color:var(--sb-ink);border:0;font-size:14px}
   .sb-workspace.suite-technik main .panel .result strong {color:var(--theme-link,#1554ca);font-size:20px}
-  .sb-workspace.suite-technik main .tablewrap {border:1px solid var(--sb-line);border-radius:10px;overflow:auto}
+  .sb-workspace.suite-technik main .tablewrap {border:1px solid var(--sb-line);border-radius:10px}
   .sb-workspace.suite-technik main .tablewrap :is(th,td) {padding:10px 12px;font-size:14px;line-height:1.35}
   .sb-workspace.suite-technik main .tablewrap thead th {background:var(--theme-raised,#f3f6fa);font-size:13px;color:var(--sb-muted)}
   .sb-workspace.suite-technik main .tablewrap tr.selected>* {color:var(--sb-ink);background:var(--theme-blue-soft,#eff5ff);font-weight:700}
   .sb-workspace.suite-technik main .tablewrap tr.selected>:first-child {box-shadow:inset 3px 0 var(--sb-blue)}
-  .sb-workspace.suite-technik .outside-excerpt {display:none}
-  .sb-workspace.suite-technik .table-expand {border:0;background:none;color:var(--theme-link,#155ac8);padding:8px 0;margin-top:5px;box-shadow:none;font-size:14px;cursor:pointer}
-  .sb-workspace.suite-technik .table-expand:hover {text-decoration:underline}
-  .sb-workspace.suite-technik .table-expand[hidden] {display:none}
   .sb-workspace.suite-ew .ew-folder,.sb-workspace.suite-aufbauabstaende .folder {border:1px solid var(--sb-line);padding:15px;border-radius:10px;background:var(--theme-panel,white);color:var(--sb-ink)}
 }
 @media screen and (min-width:900px) {
@@ -313,9 +309,6 @@
   .sb-workspace.suite-schienenrechner .panel th:nth-child(2) {width:19%}
   .sb-workspace.suite-schienenrechner .panel th:nth-child(3) {width:19%}
   .sb-workspace.suite-schienenrechner .panel td.rail-name {font-size:12px}
-}
-@media print {
-  .sb-workspace .table-expand {display:none!important}
 }
 @media screen {
   .sb-workspace.suite-drahtfarben main .tools {

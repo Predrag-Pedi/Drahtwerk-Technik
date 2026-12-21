@@ -1,3 +1,21 @@
+.suite-technik main .tablewrap { max-height:none; overflow-x:auto; }
+.suite-technik :is(#panel-litzen,#panel-kupfer) :is(th,td) { white-space:normal; hyphens:auto; }
+@media screen {
+  .suite-technik .panel { container-type:inline-size; }
+  @container (max-width:52rem) {
+    .sb-workspace.suite-technik main .tablewrap table :is(th,td) { padding-inline:6px; font-size:13px; }
+  }
+  @container (max-width:23rem) {
+    .suite-technik :is(#panel-litzen,#panel-kupfer) :is(th,td) { padding-inline:4px; font-size:12px; }
+    .suite-technik :is(#panel-litzen,#panel-kupfer) th { font-size:clamp(11px,4cqi,12px); letter-spacing:0; }
+  }
+  /* Let the headings follow the page where the table fits without horizontal scrolling. */
+  @container (min-width:46rem) {
+    .suite-technik main .tablewrap { overflow:clip; }
+    .suite-technik main .tablewrap :is(th,td) { white-space:normal; overflow-wrap:anywhere; }
+    .suite-technik main .tablewrap thead th { top:var(--suite-header-height,64px); }
+  }
+}
 .suite-technik .table-source {
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
   gap:8px 20px; margin:0 0 16px; color:var(--theme-muted,#516782); font-size:14px; line-height:1.5;
@@ -19,7 +37,6 @@
 }
 #abbJump:disabled { opacity:.5; cursor:default; }
 @media (max-width:700px) {
-  .suite-technik #panel-kupfer .tablewrap { overflow-x:auto; }
   .suite-technik #panel-abb .field, .suite-technik #panel-kupfer .field { min-width:0; flex-basis:100%; }
   .suite-technik #abbResult strong { font-size:18px; }
   #abbJump { width:100%; }
