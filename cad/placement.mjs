@@ -40,6 +40,6 @@ export function placement(page,kind,point,grid=true,rotation=0,template=null,aut
  return e;
 }
 export const placementAnchors={'bottom-left':[0,1],'bottom-right':[1,1],'top-left':[0,0],'top-right':[1,0],center:[.5,.5]};
-export function placementMarkup(e,page,doc){if(!e)return '';const q=e.insertionPoint||e;return `<g id="placementPreview" opacity=".6" pointer-events="none" aria-hidden="true"><g fill="none" stroke="#2463eb" stroke-width="1.4">${elementMarkup(e,page,doc)}</g>${snapGuidesMarkup(e.snapGuides)}<path d="M${q.x-7} ${q.y}h14 M${q.x} ${q.y-7}v14" stroke="#2463eb" stroke-width="1" fill="none"/><circle cx="${q.x}" cy="${q.y}" r="2" fill="#2463eb"/></g>`;}
+export function placementMarkup(e,page,doc,zoom=1){if(!e)return '';const q=e.insertionPoint||e;return `<g id="placementPreview" opacity=".6" pointer-events="none" aria-hidden="true"><g fill="none" stroke="#2463eb" stroke-width="1.4">${elementMarkup(e,page,doc,false,false,false,zoom)}</g>${snapGuidesMarkup(e.snapGuides)}<path d="M${q.x-7} ${q.y}h14 M${q.x} ${q.y-7}v14" stroke="#2463eb" stroke-width="1" fill="none"/><circle cx="${q.x}" cy="${q.y}" r="2" fill="#2463eb"/></g>`;}
 
 export function snapGuidesMarkup(g){return g?`<g stroke="#1688a0" stroke-width=".8" stroke-dasharray="4 3" pointer-events="none">${g.x===null?'':`<path d="M${g.x} ${DRAW.top}V${DRAW.bottom}"/>`}${g.y===null?'':`<path d="M${DRAW.left} ${g.y}H${DRAW.right}"/>`}</g>`:'';}

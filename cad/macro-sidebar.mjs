@@ -5,11 +5,11 @@ import {terminalBands} from './terminal-markers.mjs?v=20261119-7';
 import {templateFit} from './template-fit.mjs?v=20261119-7';
 import {isSchemaMacro,macroAtPath} from './macro-workflow.mjs?v=20261119-7';
 import {macroFields,macroBindings,outgoingFields,createMacroDraft,setMacroValue,terminalForCable,numericValue,sectionForCurrent,initializeMacroArticles,validateMacroArticles} from './macro-config.mjs?v=20261119-7';
-import {templateMarkup} from './template.mjs?v=20261119-7';
+import {templatePreview} from './template.mjs?v=20261119-7';
 import {templateName,libraryName,libraryFacets,searchText} from './library.mjs?v=20261119-9';
 
 // All choices are drafts until inserted. Each placement receives a fresh copy.
-export function macroSidebar(root,{manual,place,changed,currentPage,interfaceLanguage=()=>'de',drawingLanguage=()=>'de',choose,getPercent,setPercent}){
+export function macroSidebar(root,{manual,place,changed,currentPage,enlarge,interfaceLanguage=()=>'de',drawingLanguage=()=>'de',choose,getPercent,setPercent}){
  let template=null,draft=null,busy=false,fields=[],bindings=[];const drafts=new Map();
  const $=selector=>root.querySelector(selector),title=$('[data-macro-title]'),preview=$('[data-macro-preview]'),form=$('[data-macro-fields]'),extra=$('[data-macro-extra]'),status=$('[data-macro-status]'),notice=$('[data-macro-notice]'),names=$('[data-macro-names]'),fieldSearch=$('[data-macro-field-search]');
  const value=key=>draft.values[key]??fields.find(f=>f.key===key)?.value??'';
@@ -21,7 +21,9 @@ export function macroSidebar(root,{manual,place,changed,currentPage,interfaceLan
  };
  const showStatus=(text,error=false)=>{status.textContent=text;status.classList.toggle('macro-error',error);};
  const filterFields=()=>{const q=searchText(fieldSearch.value);for(const label of extra.children)label.hidden=!searchText(label.textContent+' '+label.querySelector('input').value).includes(q);$('[data-macro-no-fields]').hidden=[...extra.children].some(l=>!l.hidden);};
- const redraw=()=>{if(!template)return;const factor=Math.min(64/template.width,60/template.height);preview.innerHTML=templateMarkup(template,template.width*factor,template.height*factor,{},draft.values,false,'',{},draft.side,drawingLanguage());};
+ const previewOptions=()=>({edits:draft.values,terminalSide:draft.side,language:drawingLanguage()});
+ const redraw=()=>{if(template)preview.innerHTML=templatePreview(template,previewOptions());};
+ preview.onclick=()=>{if(template)enlarge(template,previewOptions());};
  function sync(){
   for(const input of root.querySelectorAll('[data-macro-value]'))if(document.activeElement!==input)input.value=fieldValue(input.dataset.macroValue);
   for(const group of root.querySelectorAll('[data-choice-field]')){
@@ -89,6 +91,8 @@ export function macroSidebar(root,{manual,place,changed,currentPage,interfaceLan
  $('[data-macro-paths]').onclick=e=>{const b=e.target.closest('[data-macro-path]');if(b)action((t,v)=>place(t,Number(b.dataset.macroPath),v));};
  $('[data-macro-reset]').onclick=()=>{draft=initializeMacroArticles(template,createMacroDraft(template));build();showStatus('Vorlagenwerte und automatische Kabelzuordnung wiederhergestellt.');};
  function refreshHeading(){
+  preview.title=caption('Vorschau vergrössern');
+  preview.setAttribute('aria-label',preview.title);
   title.setAttribute('translate','no');title.textContent=libraryCaption(templateName(template),interfaceLanguage(),true);
   const meta=$('[data-macro-meta]');meta.setAttribute('translate','no');meta.textContent=caption(libraryFacets(template).group);
  }

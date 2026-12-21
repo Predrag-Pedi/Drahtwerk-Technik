@@ -27,6 +27,12 @@ Beim Einfügen folgt eine halbtransparente Vorschau dem Mauszeiger. Vorschau und
 ## TinLine-Vorlagenbibliothek
 Der Tab **Vorlagen** öffnet standardmässig eine visuelle Bibliothek mit 4’291 Bildkacheln, Suche sowie Filter für Schema/Dispo, Fachbereich, Hersteller und Funktion. Die Trennkante rechts von der Bibliothek lässt sich ziehen oder mit den Pfeiltasten verschieben. Die Breite wird im Browser gespeichert; je nach Breite erscheinen mehrere Spalten. Vorschaubilder werden bei Bedarf aus den geprüften Vektordaten erzeugt. 3’149 weitere Vorlagen wurden ergänzt; 33 nicht vollständig konvertierbare Dateien sind im Katalog und im [Importbericht](../docs/cad-tinline-basics.md) ausgewiesen.
 
+### Vorschau und Lesbarkeit
+
+In **Vorlagen** und **Symbole** öffnet die Lupe bei Bibliotheksvorlagen eine vergrösserte Ansicht mit den Originalmassen. Die Vorlage bleibt dabei in der Liste. Im geöffneten Makro zeigt ein Klick auf das Vorschaubild auch die aktuell eingestellten Werte. Mit Esc oder dem Schliessen-Symbol kehrst du zur Auswahl zurück.
+
+Die Vorschau verwendet die Farben der Oberfläche. Für die Zeichenfläche gilt die separate Papiereinstellung. Bei verkleinerter Ansicht verstärkt der Editor feine Schemalinien und zeigt die Rasterpunkte ohne Umrandung. Masse, Anschlusspunkte und Strichstärken in SVG und PDF bleiben erhalten.
+
 ### Blatt und Platzierung
 A3 quer ist exakt 420 × 297 mm. Der Zeichenbereich endet oberhalb des Schriftfelds. Neue Vorlagen werden innerhalb dieses Bereichs gehalten; zu grosse Vorlagen werden nicht unbemerkt abgeschnitten. Die Mausvorschau verwendet dieselbe Platzierungsfunktion wie der Klick. Dispo-Abmessungen bleiben in realen mm und folgen dem Seitenmassstab.
 

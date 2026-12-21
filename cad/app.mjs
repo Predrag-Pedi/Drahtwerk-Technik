@@ -44,7 +44,7 @@ import {functionKeys,functionData,functionBmk,allFunctions,findFunction,referenc
 import {artworkLanguage,filterLibrary,libraryCategory,templateName,libraryName,libraryFacets,rememberTemplate,readLibrarySettings} from './library.mjs?v=20261119-9';
 import {alignMacro,alignPage} from './alignment.mjs?v=20261119-7';
 import {MM,BUS,DRAW,pathAt,bounds} from './geometry.mjs?v=20261119-7';
-import {enrichedDetails,validateTemplate,templateMarkup,templateLabels} from './template.mjs?v=20261119-7';
+import {enrichedDetails,validateTemplate,templatePreview,templateLabels} from './template.mjs?v=20261119-7';
 import {placement,placementMarkup,snapGuidesMarkup} from './placement.mjs?v=20261119-7';
 import {uid,clone,W,H,symbols,project,page,createElement,ports,snap,size,wirePoints,endpoint,canLinkWire,removeWire,removeElement,duplicatePage,validateProject,demo,contactDemo} from './model.mjs?v=20261119-9';
 import {svgPage,glyph,esc} from './render.mjs?v=20261119-7';
@@ -135,10 +135,10 @@ function startSelection(event,pt){const hit=selectionTarget(event.target),add=ev
  $('paper').setPointerCapture(event.pointerId);render();}
 function drawPaper(){const p=current();
  $('zoomSelection').disabled=$('moveExact').disabled=!multi.length;
- $('paper').innerHTML=svgPage(doc,p,{editor:true,selected,selection:multi,lineMode});$('paper').dataset.tool=tool;$('paper').style.width=W*zoom+'px';$('paper').style.height=H*zoom+'px';$('zoomLabel').value=Math.round(zoom*100)+' %';$('sheetInfo').textContent=`A3 · 420 × 297 mm${p.type==='dispo'?' · 1:'+p.scale:''}`;$('elementCount').textContent=`${p.elements.length} Elemente · ${p.wires.length} Verbindungen${p.bus?' · '+p.elements.filter(e=>e.autoConnect&&e.rotation===0).reduce((n,e)=>n+(e.template?.ports?.length||0),0)+' Auto-Anschlüsse':''}`;$('wireActions').hidden=!wire;wirePreview();drawPlacement();paintSelection();if(snapGuides)$('paper').querySelector('svg')?.insertAdjacentHTML('beforeend',snapGuidesMarkup(snapGuides));}
+ $('paper').innerHTML=svgPage(doc,p,{editor:true,selected,selection:multi,lineMode,zoom});$('paper').dataset.tool=tool;$('paper').style.width=W*zoom+'px';$('paper').style.height=H*zoom+'px';$('zoomLabel').value=Math.round(zoom*100)+' %';$('sheetInfo').textContent=`A3 · 420 × 297 mm${p.type==='dispo'?' · 1:'+p.scale:''}`;$('elementCount').textContent=`${p.elements.length} Elemente · ${p.wires.length} Verbindungen${p.bus?' · '+p.elements.filter(e=>e.autoConnect&&e.rotation===0).reduce((n,e)=>n+(e.template?.ports?.length||0),0)+' Auto-Anschlüsse':''}`;$('wireActions').hidden=!wire;wirePreview();drawPlacement();paintSelection();if(snapGuides)$('paper').querySelector('svg')?.insertAdjacentHTML('beforeend',snapGuidesMarkup(snapGuides));}
 function placementOptions(){const percent=Number($('templateScale').value),scaled=tool==='template'&&activeTemplate?.category==='Schema';return {anchor:current()?.type==='dispo'?$('placementAnchor').value:undefined,clip:$('objectSnap').checked,tolerance:8/zoom,dimensions:scaled?{width:activeTemplate.width*percent/100,height:activeTemplate.height*percent/100}:placementDimensions};}
 const macros=macroSidebar($('macroSidebar'),{
- currentPage:current,interfaceLanguage,drawingLanguage:()=>validLanguage(doc?.drawingLanguage),
+ currentPage:current,interfaceLanguage,drawingLanguage:()=>validLanguage(doc?.drawingLanguage),enlarge:showCatalogPreview,
  getPercent:()=>Number($('templateScale').value),
  setPercent(value){$('templateScale').value=String(value);drawPlacement();},
  choose(){libraryView('browse');$('templateSearch').focus();$('templateSearch').select();},
@@ -155,7 +155,7 @@ function drawingPlacement(pt){
  if(pendingAssembly?.kind==='assigned-contact'){const owner=findFunction(doc,pendingAssembly.owner);if(!owner)throw Error('Zugehöriges Gerät fehlt.');assignContact(doc,{page:p,element:e,key:'$',data:functionData(e)},owner,pendingAssembly.slotId);}
  return {elements:[e],wires:[]};
 }
-function drawPlacement(){const svg=$('paper').querySelector('svg');svg?.querySelector('#placementPreview')?.remove();if(!svg||drag)return;if(twoPointPart()){drawLinearPlacement(svg);return;}if(tool==='dimension'){drawMeasure();return;}try{const g=drawingPlacement(hoverPoint);if(g)svg.insertAdjacentHTML('beforeend',`<g id="placementPreview" pointer-events="none">${g.elements.map(e=>placementMarkup(e,current(),doc).replace('id="placementPreview"','')).join('')}<g stroke="#2463eb" fill="none" opacity=".6">${g.wires.map(w=>`<polyline points="${w.points.map(q=>q.x+','+q.y).join(' ')}"/>`).join('')}</g></g>`);}catch(error){$('drawingHint').textContent=error.message;}}
+function drawPlacement(){const svg=$('paper').querySelector('svg');svg?.querySelector('#placementPreview')?.remove();if(!svg||drag)return;if(twoPointPart()){drawLinearPlacement(svg);return;}if(tool==='dimension'){drawMeasure();return;}try{const g=drawingPlacement(hoverPoint);if(g)svg.insertAdjacentHTML('beforeend',`<g id="placementPreview" pointer-events="none">${g.elements.map(e=>placementMarkup(e,current(),doc,zoom).replace('id="placementPreview"','')).join('')}<g stroke="#2463eb" fill="none" opacity=".6">${g.wires.map(w=>`<polyline points="${w.points.map(q=>q.x+','+q.y).join(' ')}"/>`).join('')}</g></g>`);}catch(error){$('drawingHint').textContent=error.message;}}
 $('alignTemplates').onclick=()=>{let count=0;change(()=>{count=alignPage(current());});toast(count?`${count} Vorlagen ausgerichtet.`:'Keine passenden versetzten Anschlüsse gefunden.');};
 $('snap').onchange=$('objectSnap').onchange=$('autoConnect').onchange=drawPlacement;
 $('paper').onpointerleave=()=>{hoverPoint=null;drawPlacement();};
@@ -312,6 +312,21 @@ function refreshTemplateLanguage(){
  if(activeTemplate)$('resumeMacro').textContent=caption('Zur Vorlage')+' · '+templateCaption(activeTemplate)+' →';
 }
 document.addEventListener('schaltbase-languagechange',()=>{refreshTemplateLanguage();if(doc)render();});
+function previewButton(t){
+ const label=esc(caption('Vorschau vergrössern'));
+ return `<button class="preview-open" type="button" disabled aria-haspopup="dialog" title="${label}" aria-label="${label} · ${esc(templateCaption(t))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6m-3-3v6"/></svg></button>`;
+}
+function showCatalogPreview(t,options){
+ const dialog=$('catalogPreview'),area=$('catalogDrawing');
+ $('catalogPreviewTitle').textContent=templateCaption(t);
+ $('catalogPreviewDimensions').textContent=`${t.width} × ${t.height} mm`;
+ dialog.style.setProperty('--art-ratio',t.width/t.height);
+ dialog.showModal();
+ // Re-render from the vectors. Enlarging a small image would also enlarge its minimum line weight.
+ area.innerHTML=templatePreview(t,{...options,width:area.clientWidth,height:area.clientHeight});
+}
+$('catalogPreview').onclose=()=>$('catalogDrawing').replaceChildren();
+$('catalogPreview').onclick=event=>{if(event.target===$('catalogPreview'))$('catalogPreview').close();};
 function symbolList(){
  const q=$('symbolSearch').value,previous=$('symbolGroup').value;
  const originals=templateCatalog?.items||[];
@@ -322,7 +337,7 @@ function symbolList(){
  const imported=filterLibrary(originals,{query:q,group,language:interfaceLanguage(),drawingLanguage:doc?.drawingLanguage});
  const items=[...basic,...imported],shown=items.slice(0,symbolLimit);
  $('symbolStatus').textContent=`${items.length} Einträge · ${Math.min(items.length,symbolLimit)} angezeigt${templateCatalog?'':' · Originalbibliothek wird geladen …'}`;
- $('symbolList').innerHTML=shown.map(t=>t.kind?`<button class="symbol-card" data-symbol="${t.kind}"><span class="symbol-picture"><svg viewBox="-10 -5 ${t.w+20} ${t.h+10}" fill="none" stroke="currentColor" stroke-width="2">${glyph(t.kind)||'<rect x="2" y="2" width="32" height="40"/>'}</svg></span><strong translate="no">${esc(caption(t.name))}</strong><small>${esc(caption('Grundsymbol'))} · ${esc(caption(t.group))}</small></button>`:`<button class="symbol-card" data-template="${esc(t.id)}"><span class="symbol-picture"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E" data-preview-id="${esc(t.id)}" loading="lazy" alt="${esc(templateCaption(t))}"></span><strong translate="no">${esc(templateCaption(t))}</strong><small>${esc(caption(t.category))} · ${esc(caption(libraryFacets(t).group))}${artworkLanguage(t)?' · '+languages[artworkLanguage(t)].name:''}</small></button>`).join('')||'<p class="hint">Keine Treffer. Suchbegriff oder Gruppe ändern.</p>';
+ $('symbolList').innerHTML=shown.map(t=>t.kind?`<button class="symbol-card" data-symbol="${t.kind}"><span class="symbol-picture"><svg viewBox="-10 -5 ${t.w+20} ${t.h+10}" fill="none" stroke="currentColor" stroke-width="2">${glyph(t.kind)||'<rect x="2" y="2" width="32" height="40"/>'}</svg></span><strong translate="no">${esc(caption(t.name))}</strong><small>${esc(caption('Grundsymbol'))} · ${esc(caption(t.group))}</small></button>`:`<div class="symbol-tile"><button class="symbol-card" data-template="${esc(t.id)}"><span class="symbol-picture"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E" data-preview-id="${esc(t.id)}" loading="lazy" alt="${esc(templateCaption(t))}"></span><strong translate="no">${esc(templateCaption(t))}</strong><small>${esc(caption(t.category))} · ${esc(caption(libraryFacets(t).group))}${artworkLanguage(t)?' · '+languages[artworkLanguage(t)].name:''}</small></button>${previewButton(t)}</div>`).join('')||'<p class="hint">Keine Treffer. Suchbegriff oder Gruppe ändern.</p>';
  $('moreSymbols').hidden=items.length<=symbolLimit;
 }
 
@@ -347,7 +362,7 @@ function renderTemplates(){
  $('templateGroup').innerHTML='<option value="">Alle Gruppen</option>'+groups.map(g=>`<option translate="no" value="${esc(g)}">${esc(caption(libraryName(g)))}</option>`).join('');$('templateGroup').value=groups.includes(previous)?previous:'';
  const items=filterLibrary(templateCatalog.items,{query:$('templateSearch').value,language:interfaceLanguage(),drawingLanguage:doc?.drawingLanguage,category,domain:$('templateDomain').value,manufacturer:$('templateManufacturer').value,group:$('templateGroup').value,scope:libraryScope,...librarySettings});
  $('templateStatus').textContent=`${items.length} Treffer · ${Math.min(items.length,templateLimit)} angezeigt`;const filterCount=['templateDomain','templateManufacturer','templateGroup'].filter(id=>$(id).value).length;$('toggleLibraryFilters').textContent=filterCount?`Filter (${filterCount})`:'Filter';$('clearLibraryFilters').hidden=!filterCount&&!$('templateSearch').value&&libraryScope==='all';
- $('templateList').innerHTML=items.slice(0,templateLimit).map(t=>`<div class="template-tile"><button class="favorite-toggle" data-favorite="${esc(t.id)}" aria-label="${esc(caption('Favorit'))} · ${esc(templateCaption(t))}" aria-pressed="${librarySettings.favorites.includes(t.id)}" title="Favorit merken">${librarySettings.favorites.includes(t.id)?'★':'☆'}</button><button class="template-card ${activeTemplate?.id===t.id?'active':''}" data-template="${esc(t.id)}" title="${esc(templateCaption(t))}"><span class="template-picture"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E" data-preview-id="${esc(t.id)}" loading="lazy" alt="${esc(templateCaption(t))}"></span><strong translate="no">${esc(templateCaption(t))}</strong><small>${esc(caption(libraryFacets(t).group))}${libraryFacets(t).manufacturer?' · '+esc(libraryFacets(t).manufacturer):''} · ${t.width} × ${t.height} mm${artworkLanguage(t)?' · '+languages[artworkLanguage(t)].name:''}</small><span class="template-badge">${t.supplyPorts?'↳ '+esc(caption('Sammelschienen'))+' · ':''}${t.liveLabels?esc(caption('Autom. Kennzeichen')):esc(caption(t.category))}</span></button></div>`).join('')||`<div class="library-empty"><strong>${libraryScope==='favorites'?'Noch keine passenden Favoriten':libraryScope==='recent'?'Noch keine passenden Vorlagen verwendet':'Keine passende Vorlage'}</strong><p>${libraryScope==='favorites'?'Mit ☆ auf einer Vorlage legst du sie hier ab.':'Suche oder Filter ändern. Unter «Alle» findest du die gesamte Bibliothek.'}</p><button id="resetLibrary">Alle Vorlagen anzeigen</button></div>`;
+ $('templateList').innerHTML=items.slice(0,templateLimit).map(t=>`<div class="template-tile"><button class="favorite-toggle" data-favorite="${esc(t.id)}" aria-label="${esc(caption('Favorit'))} · ${esc(templateCaption(t))}" aria-pressed="${librarySettings.favorites.includes(t.id)}" title="Favorit merken">${librarySettings.favorites.includes(t.id)?'★':'☆'}</button><button class="template-card ${activeTemplate?.id===t.id?'active':''}" data-template="${esc(t.id)}" title="${esc(templateCaption(t))}"><span class="template-picture"><img src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E" data-preview-id="${esc(t.id)}" loading="lazy" alt="${esc(templateCaption(t))}"></span><strong translate="no">${esc(templateCaption(t))}</strong><small>${esc(caption(libraryFacets(t).group))}${libraryFacets(t).manufacturer?' · '+esc(libraryFacets(t).manufacturer):''} · ${t.width} × ${t.height} mm${artworkLanguage(t)?' · '+languages[artworkLanguage(t)].name:''}</small><span class="template-badge">${t.supplyPorts?'↳ '+esc(caption('Sammelschienen'))+' · ':''}${t.liveLabels?esc(caption('Autom. Kennzeichen')):esc(caption(t.category))}</span></button>${previewButton(t)}</div>`).join('')||`<div class="library-empty"><strong>${libraryScope==='favorites'?'Noch keine passenden Favoriten':libraryScope==='recent'?'Noch keine passenden Vorlagen verwendet':'Keine passende Vorlage'}</strong><p>${libraryScope==='favorites'?'Mit ☆ auf einer Vorlage legst du sie hier ab.':'Suche oder Filter ändern. Unter «Alle» findest du die gesamte Bibliothek.'}</p><button id="resetLibrary">Alle Vorlagen anzeigen</button></div>`;
  $('moreTemplates').hidden=items.length<=templateLimit;
  $('resetLibrary')?.addEventListener('click',clearLibraryFilters);
 }
@@ -519,11 +534,18 @@ const previewObserver=new IntersectionObserver(entries=>{
    if(!response.ok)throw Error('Vorschau fehlt');
    const t=validateTemplate(await response.json());
    if(language!=='de'){const details=await loadDetails();if(details[id])t.details=enrichedDetails(id,details[id]);}
-   const factor=200/Math.max(t.width,t.height);
-   const body=templateMarkup(t,t.width*factor,t.height*factor,{}, {},false,'',{},'original',language);
-   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">${body}</svg>`);
+   return {template:t,src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(templatePreview(t,{language}))};
   })());
-  previewCache.get(key).then(src=>img.src=src).catch(()=>{previewCache.delete(key);img.alt='Vorschau nicht verfügbar';});
+  const pending=previewCache.get(key);
+  // Limit retained vector data when browsing thousands of library entries.
+  if(previewCache.size>80)previewCache.delete(previewCache.keys().next().value);
+  pending.then(({template,src})=>{
+   if(!img.isConnected)return;
+   img.src=src;
+   const button=img.closest('.template-tile,.symbol-tile').querySelector('.preview-open');
+   button.disabled=false;
+   button.onclick=()=>showCatalogPreview(template,{language});
+  }).catch(()=>{if(previewCache.get(key)===pending)previewCache.delete(key);img.alt='Vorschau nicht verfügbar';});
  }
 });
 new MutationObserver(()=>{for(const img of document.querySelectorAll('img[data-preview-id]:not([data-observed])')){img.dataset.observed='1';previewObserver.observe(img);}}).observe(document.body,{childList:true,subtree:true});
