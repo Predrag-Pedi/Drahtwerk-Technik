@@ -72,10 +72,43 @@ html body :is(header,#editor .editor-heading) button.sb-theme:focus-visible,
 html body :is(header,#editor .editor-heading) .sb-theme svg,#sb-appearance svg {
   width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
 }
-html body :is(header,#editor .editor-heading) .sb-theme svg {display:none}
+html body :is(header,#editor .editor-heading) .sb-theme svg {
+  display:block;grid-area:1/1;opacity:0;pointer-events:none;
+  transform:rotate(32deg) scale(.78);
+}
+html body :is(header,#editor .editor-heading) .sb-theme .mode-light {transform:rotate(-32deg) scale(.78)}
+html body :is(header,#editor .editor-heading) .sb-theme .mode-system {transform:scale(.86)}
 html body :is(header,#editor .editor-heading) .sb-theme[data-mode=light] .mode-light,
 html body :is(header,#editor .editor-heading) .sb-theme[data-mode=dark] .mode-dark,
-html body :is(header,#editor .editor-heading) .sb-theme[data-mode=system] .mode-system {display:block}
+html body :is(header,#editor .editor-heading) .sb-theme[data-mode=system] .mode-system {opacity:1;transform:none}
+
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root {--sb-theme-fade:250ms}
+  html body :is(header,#editor .editor-heading) .sb-theme svg {
+    transition:opacity var(--sb-theme-fade) ease,transform var(--sb-theme-fade) ease;
+  }
+
+  /* Fade the viewport in place. The toggle keeps its live icon transition. */
+  :root[data-theme-motion=fade]::view-transition {pointer-events:none}
+  :root[data-theme-motion=fade]::view-transition-group(root),
+  :root[data-theme-motion=fade]::view-transition-old(root),
+  :root[data-theme-motion=fade]::view-transition-new(root) {
+    animation-duration:var(--sb-theme-fade);animation-timing-function:ease;
+  }
+  :root[data-theme-motion=fade] .sb-theme[aria-expanded=true] {
+    view-transition-name:sb-theme-toggle;
+    transition:color var(--sb-theme-fade),background-color var(--sb-theme-fade);
+  }
+  :root[data-theme-motion=fade]::view-transition-old(sb-theme-toggle) {display:none}
+  :root[data-theme-motion=fade]::view-transition-new(sb-theme-toggle) {animation:none}
+
+  /* Older browsers animate only colours, leaving layout and zoom alone. */
+  :root[data-theme-motion=colors],
+  :root[data-theme-motion=colors] :where(body,body *:not(.sb-theme svg,svg *)) {
+    transition-property:background-color,color,border-color,box-shadow,fill,stroke;
+    transition-duration:var(--sb-theme-fade);
+  }
+}
 #sb-appearance[hidden] {display:none!important}
 #sb-appearance {
   position:fixed;z-index:10001;box-sizing:border-box;width:min(242px,calc(100vw - 16px));

@@ -9,13 +9,16 @@ const shared = 'schaltbase.ui.theme';
 const personal = shared + '.user.member';
 
 // Run the synchronous initialisation before the DOM and the user menu are ready.
-function start({user, saved = {}, dark = false, blocked = false} = {}) {
+function start({user, saved = {}, dark = false, blocked = false, reduced = false,
+                visibilityState = 'visible', startViewTransition, getAnimations, sheetVisible = false} = {}) {
   const dataset = {}, listeners = {}, changes = [];
   const media = {matches:dark, addEventListener(type,fn) { listeners[type] = fn; }};
   runInNewContext(script, {
     document: {
-      documentElement:{dataset},
+      visibilityState, startViewTransition,
+      documentElement:{dataset, getAnimations},
       getElementById(id) {
+        if (id === 'paper' && sheetVisible) return {getClientRects:() => [{}]};
         if (id === 'schaltbase-session' && user) return {textContent:JSON.stringify({user:{id:user}})};
         return null;
       },
@@ -23,9 +26,14 @@ function start({user, saved = {}, dark = false, blocked = false} = {}) {
       addEventListener() {}
     },
     window: {
-      matchMedia(query) { assert.equal(query, '(prefers-color-scheme: dark)'); return media; },
+      matchMedia(query) {
+        if (query === '(prefers-reduced-motion: reduce)') return {matches:reduced};
+        assert.equal(query, '(prefers-color-scheme: dark)');
+        return media;
+      },
       addEventListener(type,fn) { listeners[type] = fn; }
     },
+    setTimeout,
     localStorage: {getItem(key) {
       if (blocked) throw Error('storage disabled');
       return saved[key] ?? null;
@@ -38,7 +46,7 @@ function start({user, saved = {}, dark = false, blocked = false} = {}) {
 }
 
 test('the first paint follows the OS until a manual appearance is chosen', () => {
-  const {dataset, system, changes} = start();
+  const {dataset, system, changes} = start({reduced:true});
   assert.deepEqual(dataset, {theme:'light', paper:'light'});
   system(true);
   assert.deepEqual(dataset, {theme:'dark', paper:'dark'});
@@ -52,7 +60,7 @@ test('the first paint follows the OS until a manual appearance is chosen', () =>
 
 test('personal preferences and drawing areas stay separate from the public setting and other accounts', () => {
   const saved = {[shared]:'dark', [personal]:'system', [personal + '.paper']:'dark'};
-  const member = start({saved, user:'member'});
+  const member = start({saved, user:'member', reduced:true});
   assert.deepEqual(member.dataset, {theme:'light', paper:'dark'});
   assert.deepEqual(start({saved}).dataset, {theme:'dark', paper:'dark'});
   assert.deepEqual(start({saved, user:'other'}).dataset, {theme:'dark', paper:'dark'});
@@ -72,10 +80,70 @@ test('personal preferences and drawing areas stay separate from the public setti
 
 test('blocked or invalid storage safely falls back to system colours', () => {
   for (const opts of [{blocked:true}, {saved:{[shared]:'unknown', [shared + '.paper']:'invalid'}}]) {
-    const {dataset,system} = start({...opts, dark:true});
+    const {dataset,system} = start({...opts, dark:true, reduced:true});
     assert.deepEqual(dataset, {theme:'dark', paper:'dark'});
     system(false);
     assert.deepEqual(dataset, {theme:'light', paper:'light'});
+  }
+});
+
+test('only visible colour changes animate, never first paint or history restoration', async () => {
+  const saved = {}, fades = [];
+  function startViewTransition(update) {
+    update();
+    const finished = Promise.withResolvers();
+    fades.push(finished);
+    return {ready:Promise.resolve(), finished:finished.promise};
+  }
+  const page = start({saved, startViewTransition});
+  assert.equal(fades.length, 0);
+  page.system(false);
+  saved[shared + '.paper'] = 'dark';
+  page.listeners.storage({key:shared + '.paper'});
+  assert.equal(fades.length, 0);
+  page.system(true);
+  page.system(false);
+  assert.equal(fades.length, 2);
+  fades[0].resolve();
+  await fades[0].promise;
+  assert.equal(page.dataset.themeMotion, 'fade');
+  fades[1].resolve();
+  await fades[1].promise;
+  assert.deepEqual(page.dataset, {theme:'light', paper:'dark'});
+  saved[shared] = 'dark';
+  page.listeners.pageshow({persisted:true});
+  assert.equal(page.dataset.theme, 'dark');
+  assert.equal(fades.length, 2);
+});
+
+test('a visible drawing sheet can fade while the toolbar keeps its colour', async () => {
+  const saved = {};
+  const page = start({saved, sheetVisible:true, startViewTransition(update) {
+    update();
+    return {ready:Promise.resolve(), finished:Promise.resolve()};
+  }});
+  saved[shared + '.paper'] = 'dark';
+  page.listeners.storage({key:shared + '.paper'});
+  assert.equal(page.dataset.themeMotion, 'fade');
+  await Promise.resolve();
+  assert.deepEqual(page.dataset, {theme:'light', paper:'dark'});
+});
+
+test('older browsers follow the CSS transition until it finishes or is cancelled', async () => {
+  const transition = Promise.withResolvers();
+  const page = start({getAnimations:() => [{transitionProperty:'background-color', finished:transition.promise}]});
+  page.system(true);
+  assert.deepEqual(page.dataset, {theme:'dark', paper:'dark', themeMotion:'colors'});
+  transition.reject(Error('Interrupted'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(page.dataset, {theme:'dark', paper:'dark'});
+});
+
+test('hidden tabs and reduced motion apply the latest theme immediately', () => {
+  for (const options of [{visibilityState:'hidden'}, {reduced:true}]) {
+    const page = start({...options, startViewTransition:() => assert.fail('Unexpected animation')});
+    page.system(true);
+    assert.deepEqual(page.dataset, {theme:'dark', paper:'dark'});
   }
 });
 

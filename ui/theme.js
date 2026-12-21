@@ -18,26 +18,61 @@
   const savedPaper = () => valid(read(paperKey), 'auto');
   let mode = savedTheme(), paper = savedPaper();
   const triggers = [];
+  const currentTheme = () => mode === 'system' ? (system.matches ? 'dark' : 'light') : mode;
+  const currentPaper = theme => paper === 'auto' ? theme : paper;
   function apply() {
-    const theme = mode === 'system' ? (system.matches ? 'dark' : 'light') : mode;
+    const theme = currentTheme();
     const changed = root.dataset.theme !== theme;
     root.dataset.theme = theme;
-    root.dataset.paper = paper === 'auto' ? theme : paper;
+    root.dataset.paper = currentPaper(theme);
     for (const button of triggers) button.dataset.mode = mode;
     if (changed) document.dispatchEvent(new CustomEvent('schaltbase-themechange', {detail:theme}));
   }
+  // Paint the saved colours synchronously, including on back/forward navigation.
   apply();
-  system.addEventListener('change', apply);
-  function restore() {
+  let activeFade;
+  function changeAppearance() {
+    const theme = currentTheme();
+    const sheetOnly = theme === root.dataset.theme;
+    const sheet = sheetOnly ? document.getElementById('paper') : null;
+    if (document.visibilityState !== 'visible' ||
+        (sheetOnly && (currentPaper(theme) === root.dataset.paper || !sheet?.getClientRects().length)) ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return apply();
+
+    // One crossfade also covers gradients, canvas rulers and large SVG plans.
+    // Always read the latest selection in apply() if several changes overlap.
+    let finished;
+    if (document.startViewTransition) {
+      root.dataset.themeMotion = 'fade';
+      const fade = document.startViewTransition(apply);
+      fade.ready.catch(() => {}); // A second selection can skip this transition.
+      finished = fade.finished;
+    } else {
+      root.dataset.themeMotion = 'colors';
+      apply();
+      // Follow the actual CSS timing even when the first frame is slow.
+      const animations = (sheet || root).getAnimations?.().filter(a => a.transitionProperty);
+      finished = animations?.length ? Promise.allSettled(animations.map(a => a.finished))
+                                    : new Promise(resolve => setTimeout(resolve, 300));
+    }
+    activeFade = finished;
+    finished.then(() => {
+      if (activeFade !== finished) return;
+      activeFade = null;
+      delete root.dataset.themeMotion;
+    });
+  }
+  system.addEventListener('change', changeAppearance);
+  function restore(render) {
     mode = savedTheme();
     paper = savedPaper();
-    apply();
+    render();
     sync();
   }
   window.addEventListener('storage', e => {
-    if ([null, shared, key, paperKey].includes(e.key)) restore();
+    if ([null, shared, key, paperKey].includes(e.key)) restore(changeAppearance);
   });
-  window.addEventListener('pageshow', e => { if (e.persisted) restore(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) restore(apply); });
 
   const icons = {
     light:'<circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3L20 4"/>',
@@ -128,7 +163,7 @@
       if (sheet) paper = input.value;
       else mode = input.value;
       try { localStorage.setItem(sheet ? paperKey : key, input.value); } catch { /* Session-only selection. */ }
-      apply();
+      changeAppearance();
       sync();
     });
     panel.addEventListener('keydown', e => {
