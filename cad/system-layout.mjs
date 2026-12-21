@@ -1,5 +1,6 @@
 import {smisslineBlocks,smisslineFeed} from './smissline-packing.mjs?v=20261119-7';
 import {frameLayout,dinBodyCenter} from './frame-layout.mjs?v=20261119-7';
+import {fieldSettings} from './field-plan.mjs';
 import {fieldLayout} from './field-layout.mjs?v=20261119-7';
 // Verified ABB overall dimensions including end pieces. Only original library
 // rails agreeing within 2 mm are selected, reserving the larger ABB envelope.
@@ -13,7 +14,7 @@ export const smisslineMount={edge:45,stop:25};
 export const onSmissline=d=>['ls','fils','spd','switch'].includes(d.kind)&&d.breakerSystem==='smissline'&&(d.kind!=='switch'||d.current>0&&d.current<=63);
 // Separate incoming terminals and conventional mains need their own physical
 // mounting space, but do not reintroduce the conventional top/fuse zones.
-export const zoneFreeSmissline=devices=>{const ds=devices.filter(d=>d.include!==false);return ds.some(onSmissline)&&ds.every(d=>!d.measurementOwner&&(onSmissline(d)||['switch','coil','ls','fils','spd'].includes(d.kind)||d.kind==='terminal'&&d.incoming));};
+export const zoneFreeSmissline=devices=>{const ds=devices.filter(d=>d.include!==false);return ds.some(onSmissline)&&ds.every(d=>!d.measurementOwner&&(onSmissline(d)||['switch','coil','ls','fils','spd'].includes(d.kind)||d.kind==='terminal'&&d.incoming&&d.height<=180));};
 export const smisslineInputSpace=devices=>zoneFreeSmissline(devices)?devices.filter(d=>d.include!==false&&d.kind==='terminal'&&d.incoming).reduce((n,d)=>n+d.width+40,0):0;
 function incomingLayout(devices,c,start){
  const parts=[],placed=[],overflow=[],aux=devices.filter(d=>!d.incoming),inputs=devices.filter(d=>d.incoming);
@@ -38,6 +39,7 @@ function incomingLayout(devices,c,start){
 }
 export const smisslineCapacity=(used,reserve)=>{const occupied=Math.ceil(used-1e-9),spare=Math.ceil(occupied*reserve/100-1e-9);return {occupied,spare,required:occupied+spare};};
 export function systemLayout(devices,c){
+ if(c.fields===1&&c.fieldPlan?.length)c=fieldSettings(c,1);
  if(!devices.some(d=>d.include!==false&&onSmissline(d)))return frameLayout(devices,c);
  if(c.fields>1)return fieldLayout(devices,c,systemLayout);
  const active=devices.filter(d=>d.include!==false),smiss=active.filter(onSmissline),other=active.filter(d=>!onSmissline(d));

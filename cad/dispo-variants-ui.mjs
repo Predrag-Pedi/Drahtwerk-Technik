@@ -10,6 +10,7 @@ export function openDispoVariants({doc,page,onApply,initialError=''}){
  const variants=dispoVariants(page),base=variants[0].config;
  dialog.append(node('p',`Einbau: max. ${base.maxWidth} × ${base.maxHeight} mm${base.maxDepth?' × '+base.maxDepth+' mm tief':''} · Geräte-Platzreserve ${base.reserve} % · ${base.reserveMeters} Reserve-Zählerplätze · Massstab 1:${page.scale}`,'variant-limits'));
  dialog.append(node('p','Zuerst Varianten vergleichen und die gewünschte Anordnung wählen. Die Schrankausstattung legst du beim Übernehmen fest. Dein Schema bleibt erhalten.','hint'));
+ if(base.fieldPlan?.length)dialog.append(node('p','Feste Feldvorgaben gelten in jeder Variante. Die Systemauswahl gilt für die übrigen Geräte.','hint'));
  const filters=node('div',undefined,'variant-filters');
  function filter(label,options){const l=node('label',undefined,'field'),select=node('select');select.setAttribute('aria-label',label);l.append(node('span',label),select);for(const [value,title]of options){const o=node('option',title);o.value=value;select.append(o);}filters.append(l);return select;}
  const enclosure=filter('Verteilung vergleichen',[['all','SBR und Standschrank'],['sbr','SBR'],['standing','Standschrank']]);

@@ -1,6 +1,7 @@
 import {isCabinet,cabinetSiteConfig} from './cabinet-layout.mjs?v=20261119-7';
+import {requiredFields} from './field-plan.mjs';
 import {systemLayout,zoneFreeSmissline,smisslineRails,smisslineInputSpace,smisslineMount} from './system-layout.mjs?v=20261119-7';
-export const isReserveMeter=d=>d.kind==='meter'&&/\bRes(?:erve)?(?:\b|\.)/i.test((d.name||'')+' '+(d.circuitName||''));
+export const isReserveMeter=d=>d.kind==='meter'&&!/RSE|Rundsteuer|\bTRE\b/i.test(d.name||'')&&/\bRes(?:erve)?(?:\b|\.)/i.test((d.name||'')+' '+(d.circuitName||''));
 export function reserveMeters(devices,count,pageId){
  const present=devices.filter(isReserveMeter).length;
  return Array.from({length:Math.max(0,count-present)},(_,i)=>({kind:'meter',tag:'',name:'Reserve Zähler',circuitName:'Reserve',width:180,height:260,depth:120,include:true,source:{page:pageId,element:'dispo-reserve-meter-'+i,key:'$'}}));
@@ -22,7 +23,7 @@ export function siteConfig(devices,c){
  const conventional=c.buildSystem==='standard'&&active.some(d=>d.kind==='switch')&&active.some(d=>d.incoming)&&!active.some(d=>['meter','fuse','rse-fuse'].includes(d.kind)||d.measurementOwner);
  const heights=[...new Set([1,2,3,4,5,6,7,8].map(n=>(compact?20:c.topHeight)+(!compact&&!conventional&&devices.some(d=>d.kind==='fuse'||d.incoming)?c.fuseHeight:0)+20+n*400).filter(h=>h<=maxH).concat(maxH,compact?smisslineRails.map(r=>r.length+2*smisslineMount.edge+smisslineMount.stop+smisslineInputSpace(active)).filter(h=>h<=maxH&&h>=400):[]))].sort((a,b)=>a-b);
  // Prefer a slightly larger local circuit arrangement over cross-field wiring.
- for(const custom of [false,true])for(const [local,upper] of [[true,true],[true,false],[false,true],[false,false]])for(let fields=1;fields<=Math.min(12,Math.floor(c.maxWidth/258));fields++){
+ for(const custom of [false,true])for(const [local,upper] of [[true,true],[true,false],[false,true],[false,false]])for(let fields=requiredFields(c);fields<=Math.min(12,Math.floor(c.maxWidth/258));fields++){
   const maxCols=Math.min(fields*perField,Math.floor((c.maxWidth-fields*8)/250));
   const sizes=[];for(let cols=fields;cols<=maxCols;cols++)for(const height of heights)sizes.push([cols,height]);if(conventional)sizes.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
   for(const [cols,height] of sizes){

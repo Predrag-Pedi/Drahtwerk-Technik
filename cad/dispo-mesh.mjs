@@ -1,6 +1,8 @@
+import {doorMesh} from './door-mesh.mjs';
 // Open conduit with a front cable-entry cutout. Dimensions are visual planning
 // default diameter is 40 mm; paired length is the specified 740 mm.
 export function boxMesh(b){
+ if(b.shape==='doorPanel')return doorMesh(b);
  if(b.shape==='entryPerforated'){
   const vertices=[],surfaces=[],nx=Math.min(40,Math.max(2,Math.ceil(b.w/32))),nz=Math.min(16,Math.max(2,Math.ceil(b.d/32))),cw=b.w/nx,cd=b.d/nz,n=16,radius=Math.min(cw,cd)*.25;
   // Circular holes with equal diameter in both axes. The flat sheet has no
@@ -37,7 +39,7 @@ export function boxMesh(b){
 // Two vertically adjacent 400 mm meter bays share a pair of 740 mm conduits.
 // A solitary bay uses a short conduit so it cannot protrude into the next zone.
 export function meterConduits(p){
- const mm=420*p.scale/1200,meters=p.elements.filter(e=>e.dispoKind==='meter').map(e=>({e,cx:e.x*mm+e.width/2,top:e.y*mm-(e.width===250&&e.height===400?0:45)})).sort((a,b)=>a.cx-b.cx||a.top-b.top),used=new Set(),out=[];
+ const mm=420*p.scale/1200,meters=p.elements.filter(e=>e.dispoKind==='meter'&&e.meterState!=='empty').map(e=>({e,cx:e.x*mm+e.width/2,top:e.y*mm-(e.width===250&&e.height===400?0:45)})).sort((a,b)=>a.cx-b.cx||a.top-b.top),used=new Set(),out=[];
  for(const a of meters){if(used.has(a.e.id))continue;used.add(a.e.id);const b=meters.find(b=>!used.has(b.e.id)&&Math.abs(b.cx-a.cx)<1&&Math.abs(b.top-a.top-400)<1&&!a.e.rotation&&!b.e.rotation);
   if(b){used.add(b.e.id);for(const [i,owner]of[a,b].entries())out.push({e:owner.e,x:a.cx-42+i*44,y:a.top+30,length:740,cutout:i===0?'upper':'lower'});}
   else out.push({e:a.e,x:a.cx-20,y:a.top+30,length:340,cutout:'upper'});
