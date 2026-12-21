@@ -1,0 +1,222 @@
+/* The shared workbench supplies the page, navigation and theme palette. */
+.planner {
+  --soft:var(--theme-raised,#f5f8fc);
+  --selected:var(--theme-blue-soft,#e7efff);
+  --unfilled:#ba650b;
+  --warn:var(--theme-warning,#8b4b08);
+  --danger:var(--theme-danger,#b7282e);
+  --stroke:1px solid var(--sb-line);
+  --grid:minmax(155px,1.35fr) repeat(5,minmax(116px,1fr)) repeat(2,minmax(96px,.8fr));
+  color:var(--sb-ink);
+}
+.planner [hidden],.planner p:empty {display:none!important}
+.planner p {color:var(--sb-muted);font-size:13px;margin:6px 0;line-height:1.45}
+.planner :is(a,button) {color:var(--sb-blue);font:600 13px/1.3 var(--dw-font);text-decoration:none}
+.suite-page .planner :where(button) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border-radius:8px;
+  padding:7px 13px;background:var(--sb-paper);color:var(--sb-ink);border:var(--stroke);cursor:pointer;
+}
+.suite-page .planner :where(button:hover:not(:disabled)) {background:var(--soft);border-color:var(--theme-border,#b0c5df);box-shadow:none}
+.suite-page .planner button.primary {background:var(--theme-primary,#175bda);border-color:transparent;color:white}
+.suite-page .planner button.primary:hover {background:#164ebc}
+.planner :where(.plan-head,.plan-actions,.plan-bar,.plan-filters,.plan-date,.plan-tools,.plan-tabs,.plan-foot,#legend,#legend span,#summary,.modal-head,.modal-foot,.assignment-title,.inline,#orderFilter) {display:flex;align-items:center;gap:10px}
+.planner :where(.plan-head,.plan-bar,.plan-tools,.plan-foot,.modal-head,.assignment-title,#orderFilter) {justify-content:space-between;flex-wrap:wrap}
+.planner .plan-head {margin-bottom:20px}
+.planner .plan-head h1 {font-size:clamp(24px,2.2vw,30px);margin:0;letter-spacing:-.8px}
+.planner .plan-bar {margin-bottom:15px}
+.planner .plan-tabs {padding:4px;border-radius:11px;background:var(--theme-inset,#e3eaf4);gap:3px}
+.planner .plan-tabs button {border-color:transparent;min-height:34px;background:transparent;color:var(--sb-muted);font-size:14px}
+.planner .plan-tabs button[aria-pressed=true] {background:var(--sb-paper);color:var(--sb-blue);box-shadow:0 1px 4px #10295015}
+.plan-search {position:relative}
+.plan-search svg {position:absolute;top:50%;left:11px;transform:translateY(-50%);pointer-events:none}
+.planner .plan-filters #query,.planner .plan-filters #person {
+  min-height:39px;border:var(--stroke);border-radius:9px;background-color:var(--sb-paper);font-size:13px;
+  width:100%;min-width:0;padding:7px 11px;color:var(--sb-ink);margin:0;
+}
+.planner .plan-filters #query {padding-left:36px;max-width:242px}
+.planner .plan-filters #person {max-width:185px}
+.planner #orderFilter {padding:8px 12px;background:var(--selected);border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere}
+.planner #orderFilter button {min-height:30px}
+.planner #planStatus {color:var(--danger)}
+.plan-board {border:var(--stroke);background:var(--sb-paper);border-radius:15px;overflow:hidden;box-shadow:0 3px 9px #1e406005}
+.plan-tools {padding:15px 18px;border-bottom:var(--stroke)}
+.planner .plan-date {gap:6px}
+.planner .plan-date button {min-width:35px;min-height:35px;padding:6px}
+.planner .plan-date #today {padding-inline:12px}
+.planner .plan-picker {display:flex;align-items:center;position:relative;gap:5px;padding:5px 0;margin-left:7px;cursor:pointer}
+.planner .plan-picker input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.planner .plan-picker input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.planner .plan-picker:focus-within {outline:2px solid var(--sb-blue)}
+#period {font-size:17px;font-weight:650;color:var(--sb-ink);display:flex;align-items:center;gap:11px}
+#period b {border-radius:6px;background:var(--selected);color:var(--sb-blue);font-size:12px;padding:3px 7px}
+.planner #summary {gap:16px;font-size:13px;color:var(--sb-muted)}
+#summary b {color:var(--sb-ink)}
+.planner #summary button {min-height:29px;padding:3px 7px;background:var(--theme-warning-soft,#fff3dd);color:var(--warn);border-color:transparent;gap:5px}
+#summary button b {color:inherit}
+#summary .sb-ic {width:14px}
+.plan-foot {padding:10px 17px;border-top:var(--stroke);color:var(--sb-muted)}
+.planner #legend {gap:17px;font-size:12px;flex-wrap:wrap}
+.planner #legend span {gap:5px}
+#legend .sb-ic {width:16px}
+.planner #refresh,.planner #newPerson {min-height:30px;background:none;border:none;color:var(--sb-blue);padding:4px 0}
+.planner .plan-empty {display:grid;place-items:center;gap:16px;padding:54px 14px;color:var(--sb-muted);text-align:center}
+.planner .plan-empty svg {width:42px;height:42px;color:var(--sb-blue)}
+/* One shared grid for sticky labels, free slots and multi-day bars. */
+.week-grid {overflow:auto;max-height:max(395px,calc(100dvh - 327px));isolation:isolate}
+.week-heading,.week-row {display:grid;grid-template-columns:var(--grid);min-width:927px}
+.week-heading {position:sticky;top:0;z-index:4;background:var(--soft);border-bottom:var(--stroke);color:var(--sb-muted)}
+.week-heading>strong,.person-head {padding:0 14px;position:sticky;left:0;z-index:2;display:flex;align-items:center;gap:10px;font-size:13px;min-width:0;background:var(--sb-paper)}
+.week-heading>strong {background:var(--soft)}
+.planner button.week-day {min-height:49px;border:0;border-left:var(--stroke);background:none;border-radius:0;color:var(--sb-muted);font-size:12px}
+.week-day b,.month-day b {display:grid;place-items:center;width:27px;height:27px;border-radius:50%;font-size:14px;color:var(--sb-ink)}
+.week-row {grid-auto-rows:minmax(90px,auto);border-bottom:var(--stroke)}
+.week-row:last-child {border:0}
+.planner .person-head button {width:100%;padding:6px 0;justify-content:start;text-align:left;gap:10px;min-width:0;border:none}
+.planner .day-slot {display:flex;align-items:flex-end;justify-content:flex-end;gap:5px;background:none;border:none;border-left:var(--stroke);border-radius:0;padding:3px;color:var(--sb-blue)}
+.planner .weekend {background:color-mix(in srgb,var(--sb-muted) 5%,transparent)}
+.planner .is-today {background:color-mix(in srgb,var(--sb-blue) 6%,var(--sb-paper))}
+.planner .is-today b {background:var(--theme-primary,#175bda);color:white}
+.planner .day-slot:hover,.planner .day-slot:focus-visible {background:var(--selected)}
+.day-slot svg,.month-day>button[data-add] svg {opacity:0;width:15px;height:15px}
+.day-slot:is(:hover,:focus-visible) svg,.month-day:is(:hover,:focus-within)>button[data-add] svg {opacity:1}
+.avatar {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--person);color:white;font:700 12px/1 var(--dw-font)}
+.person-label {display:grid;gap:3px;overflow-wrap:anywhere;min-width:0;color:var(--sb-ink);font-size:13px;line-height:1.35}
+.person-label small {color:var(--sb-muted);font-weight:400;font-size:12px}
+.planner button.booking {
+  --accent:var(--person);--tint:11%;background:color-mix(in srgb,var(--person) var(--tint),var(--sb-paper));
+  border:none;border-left:3px solid var(--accent);border-radius:6px;display:flex;flex-direction:column;
+  justify-content:center;align-items:stretch;gap:3px;min-width:0;text-align:left;padding:8px 9px;
+  margin:6px 5px 14px 6px;z-index:1;font-weight:500;line-height:1.25;overflow:hidden;
+}
+:root[data-theme=dark] .planner .booking {--accent:color-mix(in srgb,var(--person) 52%,white);--tint:25%}
+.planner button.booking:hover:not(:disabled) {border-color:var(--accent);background:color-mix(in srgb,var(--person) 20%,var(--sb-paper));outline:1px solid var(--accent)}
+.booking-top {display:flex;align-items:center;gap:4px;font-size:11px;font-weight:650;color:color-mix(in srgb,var(--accent) 75%,var(--sb-ink));min-width:0}
+.booking strong,.booking small,.booking-top>span:first-of-type {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.booking strong {font-size:13px}
+.booking small {font-size:11px;color:var(--sb-muted)}
+.booking .sb-ic {width:14px;height:14px}
+.booking .clash {background:var(--theme-danger-soft,#ffded7);color:var(--danger);border-radius:50%;width:16px;line-height:16px;text-align:center;flex:none;margin-left:auto}
+.planner .kind-away {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8393aa18 6px,#8393aa18 8px)}
+
+
+.month-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--sb-line)}
+.month-grid>strong {text-align:center;padding:8px;background:var(--soft);color:var(--sb-muted);font-size:13px}
+.planner .month-day {background:var(--sb-paper);padding:5px;min-height:99px}
+.planner .month-day.weekend {background:var(--soft)}
+.planner .month-day.is-today {background:color-mix(in srgb,var(--sb-blue) 5%,var(--sb-paper))}
+.planner .month-day>button[data-add] {display:flex;justify-content:space-between;padding:1px 4px;width:100%;border:none;background:none;min-height:28px;color:var(--sb-blue)}
+.month-day b {font-size:13px}
+.outside b {color:var(--sb-muted);font-weight:400}
+.planner button.compact {margin:4px 0 0;width:100%;padding:6px 7px;gap:2px}
+.booking.compact strong {font-size:12px}
+.planner .agenda {display:grid;gap:7px;padding:14px;border-top:var(--stroke)}
+/* Booking and team forms */
+dialog.planner {border:var(--stroke);background:var(--sb-paper);width:min(570px,96vw);max-width:none;padding:0;max-height:92dvh;border-radius:17px;box-shadow:0 18px 70px #0a1b3555;overscroll-behavior:contain}
+dialog.planner::backdrop {background:#071a365e;backdrop-filter:blur(3px)}
+body:has(dialog.planner[open]) {overflow:hidden}
+.planner .modal-head {border-bottom:var(--stroke);padding:13px 20px}
+.planner h2,.planner h3 {margin:0;font-size:20px;letter-spacing:-.4px}
+.planner h3 {font-size:16px}
+.planner .modal-head button {padding:6px;min-height:34px;border:none}
+.planner .modal-foot {justify-content:flex-end;flex-wrap:wrap;padding:13px 20px;border-top:var(--stroke);background:var(--sb-paper)}
+#bookingForm>.modal-foot {position:sticky;bottom:0}
+.planner button.danger {color:var(--danger);margin-right:auto}
+.booking-body {padding:17px 20px}
+.planner fieldset {border:none;padding:0;margin:0;min-width:0}
+.planner .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 14px}
+.planner .wide {grid-column:1/-1}
+.planner .order-source:not(:has(>a:not([hidden]),label:not([hidden]),p:not(:empty))) {display:none}
+.planner .order-source a {float:right;display:inline-flex;align-items:center;gap:4px}
+.planner .order-source p {clear:both}
+.planner .order-source button {min-height:32px;color:var(--sb-blue)}
+dialog.planner :is(label,legend,.assignment-title) {display:block;font-size:13px;min-width:0;font-weight:650;color:var(--sb-ink)}
+dialog.planner :is(.inline,.assignment-title) {display:flex;align-items:center;gap:8px}
+dialog.planner .inline {cursor:pointer}
+dialog.planner :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  display:block;box-sizing:border-box;width:100%;min-width:0;margin:5px 0 0;padding:8px 10px;min-height:38px;line-height:1.4;
+  font:400 14px var(--dw-font);border:1px solid var(--theme-border,#ccd9e6);background:var(--theme-field,#fff);color:var(--sb-ink);border-radius:8px;
+}
+dialog.planner :is(input,select,textarea):disabled {opacity:1;color:var(--sb-muted);background:var(--soft)}
+dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-color:var(--theme-primary,#175bda);flex:none}
+.planner [role=alert] {color:var(--danger)}
+#assign {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:7px;max-height:184px;overflow:auto;margin-top:6px}
+#assign label {display:flex;align-items:center;gap:9px;border:var(--stroke);border-radius:9px;padding:8px;cursor:pointer}
+#assign label:has(:checked) {background:var(--selected);border-color:var(--sb-blue)}
+#assign .avatar {width:29px;height:29px;font-size:11px}
+#conflicts {background:var(--theme-warning-soft,#fff1d6);color:var(--warn);padding:10px 12px;border-radius:8px;font-size:13px;overflow-wrap:anywhere;margin:10px 0}
+#teamEditor:has(.team-list) {width:min(700px,96vw)}
+.team-body {display:flex}
+.team-list {width:38%;padding:14px 12px;border-right:var(--stroke);max-height:485px;overflow:auto}
+.planner .team-list button {width:100%;border:none;justify-content:start;text-align:left;gap:9px;padding:9px}
+.planner .team-list button[aria-pressed=true] {color:var(--sb-blue);background:var(--selected)}
+#personForm {flex:1;min-width:0;padding:20px}
+#personForm :is(label,fieldset) {margin:13px 0}
+#personForm .modal-foot {padding:14px 0 0;margin-top:18px}
+.planner .swatches {display:flex;gap:7px;flex-wrap:wrap}
+.planner .swatches legend {padding:0}
+#personForm .swatches label {position:relative;display:grid;place-items:center;margin:7px 0 0;width:28px;height:28px;border-radius:50%;color:white;background:var(--person)}
+#personForm .swatches input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.swatches label:has(:focus-visible) {outline:2px solid var(--sb-blue);outline-offset:2px}
+.swatches .sb-ic {pointer-events:none;stroke-width:3}
+.swatches input:not(:checked)+svg {visibility:hidden}
+@media(max-width:1240px){
+  .planner .plan-filters #query {max-width:200px}
+  .planner .plan-filters #person {max-width:164px}
+  .planner .week-heading,.planner .week-row {--grid:154px repeat(5,minmax(108px,1fr)) repeat(2,minmax(86px,.8fr));min-width:866px}
+  .planner button.booking {padding:7px 5px;margin-inline:4px}
+  .booking strong {font-size:12px}
+  .booking small,.booking-top {font-size:10.5px}
+  .booking .sb-ic {width:12px}
+  .planner .person-head {padding-inline:10px}
+  .planner .person-head button {gap:7px}
+}
+@media(max-width:720px){
+  body.sb-workspace.suite-page:not(.suite-offerten):not(.suite-cad)>main.planner {padding:16px 11px}
+  .planner .plan-head,.planner .plan-bar {margin-bottom:12px}
+  .planner .plan-head h1 {font-size:23px}
+  .planner .plan-tabs,.planner .plan-filters,.planner .plan-actions {width:100%}
+  .planner :is(.plan-tabs,.plan-actions) button {flex:1;white-space:normal;font-size:13px;padding:8px 4px;min-height:40px;gap:5px}
+  .planner .plan-filters {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  .planner .plan-filters #query,.planner .plan-filters #person {max-width:none;height:41px;padding-right:4px}
+  .planner .plan-filters #query {padding-left:29px}
+  .plan-search svg {left:7px;width:15px}
+  .planner .plan-tools {padding:10px;gap:8px}
+  .planner .plan-date {flex-wrap:wrap;gap:5px}
+  .planner .plan-date button {min-width:32px}
+  .planner .plan-date #today {padding-inline:7px}
+  .planner .plan-picker {margin:0 0 0 3px}
+  #period {font-size:13px;gap:6px}
+  #period b {font-size:11px;padding:3px}
+  .planner #summary {gap:9px;flex-wrap:wrap;font-size:12px}
+  .planner #summary button {font-size:12px}
+  .planner .week-heading {grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
+  .planner button.week-day {flex-direction:column;gap:2px;padding:6px 0;border:none}
+  .planner .week-day[aria-pressed=true],.planner .month-day[aria-pressed=true] {background:var(--selected);box-shadow:inset 0 -3px var(--sb-blue)}
+  .planner .week-row {grid-template-columns:40% minmax(0,1fr);min-width:0;grid-auto-rows:minmax(77px,auto)}
+  .planner .person-head {padding:0 8px}
+  .planner .person-head button {gap:6px}
+  .planner .avatar {width:26px;height:26px;font-size:11px}
+  .planner .person-label {font-size:12px}
+  .planner .person-label small {font-size:11px}
+  .planner .day-slot {justify-content:center;align-items:center;font-weight:500;color:var(--sb-muted)}
+  .planner .day-slot svg {opacity:1}
+  .planner .day-slot:has(~ .booking) {justify-content:flex-end;align-items:flex-end}
+  .planner .day-slot:has(~ .booking) svg {height:11px}
+  .planner button.booking {margin:5px 5px 12px;padding:6px 8px}
+  .planner button.month-day {display:grid;justify-items:center;border:none;border-radius:0;min-height:49px;padding:2px;gap:1px}
+  .planner .month-day span {display:flex;gap:2px;min-height:6px}
+  .planner .month-day i {width:6px;height:6px;background:var(--person);border-radius:50%}
+  .planner button.booking.compact {margin:0;padding:10px}
+  .planner .plan-foot {padding:9px 12px}
+  .planner #legend {gap:6px 12px}
+  .planner .team-body {display:block}
+  .planner .team-list {width:auto;max-height:142px;border-right:0;border-bottom:var(--stroke);padding:6px 10px}
+  .planner .modal-head,.planner .modal-foot,.planner .booking-body,#personForm {padding:12px}
+  .planner .modal-foot {gap:6px}
+  .planner .modal-foot button {font-size:12px;padding:8px}
+  .planner .fields {gap:11px 8px}
+  dialog.planner :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:16px;padding:7px 5px;min-height:42px}
+  #orderField,.fields>label:first-child {grid-column:1/-1}
+}
+
+.planner .day-slot.occupied {background-image:repeating-linear-gradient(135deg,transparent,transparent 7px,#8393aa22 7px,#8393aa22 10px)}

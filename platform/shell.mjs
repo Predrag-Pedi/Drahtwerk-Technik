@@ -1,3 +1,4 @@
+import {icon} from './tool-icons.mjs';
 import {mountNavigation} from './workspace-nav.mjs';
 import {mountSupport} from './support.mjs';
 import {account,serverMode,publicPage,can,canTool} from './client.mjs';
@@ -35,6 +36,7 @@ if(serverMode){
   }
   const stockIcon='<svg class="suite-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10M7 5l9 4"/></svg>';
   if(sidebar&&can('inventory')){const a=document.createElement('a');a.className='suite-nav-link';a.href='/lager.html';a.innerHTML=stockIcon+'<span>Lager</span>';if(location.pathname==='/lager.html')a.setAttribute('aria-current','page');const label=[...sidebar.querySelectorAll('.suite-nav-label')].find(l=>l.textContent.trim()==='Büro');if(label)label.before(a);else sidebar.append(a);}
+  if(sidebar&&can('planning'))sidebar.insertAdjacentHTML('beforeend','<a class="suite-nav-link" href="/planung.html">'+icon('calendar')+'<span>Einsatzplanung</span></a>');
   if(sidebar&&can('customers'))sidebar.insertAdjacentHTML('beforeend','<p class="suite-nav-label">Stammdaten</p><a class="suite-nav-link" href="kunden.html">'+navIcon+'<span>Kundenstamm</span></a>');
   if(dev)sidebar?.insertAdjacentHTML('beforeend','<p class="suite-nav-label">Entwickler</p><a class="suite-nav-link" href="/portal.html?section=businesses"><span>Lizenzen & Berechtigungen</span></a>');
   }

@@ -10,6 +10,10 @@ const paths={
 
  logo:'M18 3H4v9h16v9H6M17 3a2 2 0 1 0 4 0a2 2 0 1 0-4 0M3 21a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h5m-2 3h7',
+ plus:'M5 12h14M12 5v14',
+ truck:'M2 5h12v12H8m-5 0H2V5m12 4h4l4 5v3h-2m-4 0h-2M8 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+ prev:'m15 5-7 7 7 7',
  orders:'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6',
  quotes:'M5 2h10l4 4v16H5zM14 2v5h5M8 11h8m-8 4h5m-5 3h6',
  cad:'M3 3h18v18H3zM7 7h4v4H7zM13 13h4v4h-4zM11 9h4v4m-6-2v4h4',

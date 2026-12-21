@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <script src="ui/theme.js"></script>
+  <link rel="stylesheet" href="ui/theme.css">
+  <link rel="stylesheet" href="ui/language.css">
+  <script type="module" src="ui/language.mjs"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Einsatzplanung | SchaltBase</title>
+  <link rel="icon" href="/platform/schaltbase-icon.png">
+  <link rel="stylesheet" href="ui/design.css">
+  <link rel="stylesheet" href="platform/brand.css">
+  <link rel="stylesheet" href="ui/workbench.css">
+  <link rel="stylesheet" href="platform/planning.css">
+</head>
+<body class="suite-page sb-workspace" data-workspace="planning">
+<header class="dw-header"><div class="dw-brand"><img class="sb-icon" src="/platform/schaltbase-icon.png" alt="">SchaltBase</div></header>
+<aside class="suite-sidebar" aria-label="Werkzeugnavigation">
+  <nav><a href="index.html">Übersicht</a></nav><div class="suite-sidebar-foot"></div>
+</aside>
+<main class="planner" data-ui-text>
+  <div class="plan-head">
+    <h1>Einsatzplanung</h1>
+    <div class="plan-actions">
+      <button id="team" hidden><span data-icon="clients"></span>Team verwalten</button>
+      <button class="primary" id="create" hidden><span data-icon="plus"></span><span>Einsatz planen</span></button>
+    </div>
+  </div>
+  <div class="plan-bar">
+    <div class="plan-tabs" role="group" aria-label="Ansicht">
+      <button id="week" aria-pressed="true"><span data-icon="calendar"></span>Mitarbeiterplan</button>
+      <button id="month" aria-pressed="false"><span data-icon="truck"></span>Lieferplan</button>
+    </div>
+    <div class="plan-filters">
+      <label class="plan-search"><span data-icon="search"></span><input type="search" id="query" placeholder="Plan durchsuchen" aria-label="Plan durchsuchen"></label>
+      <select id="person" aria-label="Mitarbeitende filtern"><option value="">Alle Mitarbeitenden</option></select>
+    </div>
+  </div>
+  <div id="orderFilter" hidden></div>
+  <p id="planStatus" role="status">Planung wird geladen …</p>
+  <section class="plan-board" aria-labelledby="period">
+    <div class="plan-tools">
+      <div class="plan-date">
+        <button id="back" aria-label="Zurück"><span data-icon="prev"></span></button>
+        <button id="forward" aria-label="Weiter"><span data-icon="next"></span></button>
+        <button id="today">Heute</button>
+        <label class="plan-picker"><span id="period"></span><span data-icon="down"></span><input type="date" id="jump" aria-label="Datum auswählen" min="1000-01-01" max="9998-12-31"></label>
+      </div>
+      <div id="summary"></div>
+    </div>
+    <div id="calendar"></div>
+    <div class="plan-foot"><div id="legend"></div><button id="refresh">Aktualisieren</button></div>
+  </section>
+</main>
+<dialog id="editor" class="planner" data-ui-text aria-labelledby="editorTitle"></dialog>
+<dialog id="teamEditor" class="planner" data-ui-text aria-labelledby="teamTitle"></dialog>
+<script type="module" src="platform/planning.mjs"></script>
+<script src="ui/navigation.js" defer></script>
+</body>
+</html>
