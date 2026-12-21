@@ -20,7 +20,8 @@ function ruler(canvas,length,start,px,vertical,marker){
  if(vertical){ctx.translate(w,0);ctx.rotate(Math.PI/2);}
  const width=vertical?h:w,height=vertical?w:h;
  const step=rulerStep(px),delta=step*px/10;
- ctx.font='10px system-ui';ctx.fillStyle='#445d77';ctx.strokeStyle='#91a4ba';
+ const dark=document.documentElement.dataset.theme==='dark';
+ ctx.font='10px system-ui';ctx.fillStyle=dark?'#d4e2f3':'#445d77';ctx.strokeStyle='#91a4ba';
  ctx.beginPath();
  for(let i=Math.max(0,Math.ceil(-start/delta));i*delta<=length&&i*delta+start<width;i++){
   const x=Math.round(start+i*delta)+.5,major=i%10===0;
@@ -28,7 +29,7 @@ function ruler(canvas,length,start,px,vertical,marker){
   if(major)ctx.fillText(String(+((i/10)*step).toFixed(3)),x+3,11);
  }
  ctx.stroke();
- if(marker!=null){ctx.fillStyle='#0068e5';ctx.fillRect(Math.round(marker),0,1,height);}
+ if(marker!=null){ctx.fillStyle=dark?'#60a5fa':'#0068e5';ctx.fillRect(Math.round(marker),0,1,height);}
 }
 function installRulers(current,key){
  const layout=document.querySelector('.drawing-layout'),paper=$('paper'),view=$('viewport');
@@ -57,6 +58,7 @@ function installRulers(current,key){
  };
  const resize=new ResizeObserver(redraw);
  for(const node of [view,paper,$('rulerX')])resize.observe(node);
+ document.addEventListener('schaltbase-themechange',redraw);
  view.addEventListener('scroll',redraw,{passive:true});
  view.addEventListener('pointermove',e=>{
   if(!$('rulerX').offsetWidth)return;

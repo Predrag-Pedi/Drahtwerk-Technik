@@ -1,9 +1,9 @@
 /* Editor chrome only. The drawing itself and exported sheets keep their original geometry. */
 @media screen {
- #editor{--ink:#12314b;--line:#cfdae4;--blue:#145fbc;--active:#dbeafe;isolation:isolate}
+ #editor{--ink:var(--theme-text,#12314b);--line:var(--theme-line,#cfdae4);--blue:var(--theme-link,#145fbc);--active:var(--theme-blue-soft,#dbeafe);isolation:isolate}
  #editor :is(.editor-heading,.editor-tools,.mobile-panels,.canvas-status,.canvas-caption){flex-shrink:0}
  .suite-cad #editor .editor-heading{
-  background:#102b44;color:#f1f7ff;border-bottom:1px solid #264763;
+  background:var(--theme-nav,#102b44);color:#f1f7ff;border-bottom:1px solid #264763;
   gap:10px;padding:5px 12px;flex-flow:row nowrap;min-height:50px
  }
  #editor .editor-title{flex:1 1 auto;min-width:0;max-width:none}
@@ -12,56 +12,56 @@
  #editor .editor-heading .actions{width:auto;gap:8px;flex-wrap:nowrap;margin:0 0 0 auto}
  #editor .editor-heading :is(button,summary){color:#e5eff8;font-size:12px;padding:8px 10px;white-space:nowrap}
  #editor .editor-heading button.primary{background:#236bcb;color:white}
- #editor .editor-heading .editor-ribbon button.active{box-shadow:inset 0 -2px #6ccefa;background:#264967;color:white}
- #editor .editor-heading a.home{border-color:#648299!important}
+ #editor .editor-heading .editor-ribbon button.active{box-shadow:inset 0 -2px var(--theme-line,#6ccefa);background:#264967;color:white}
+ #editor .editor-heading a.home{border-color:var(--theme-border,#648299)!important}
  #editor .editor-heading button:hover,#editor .editor-heading summary:hover,#editor #projectMenu[open]>summary{background:#305576;color:white}
- #editor :is(button,summary,a):focus-visible{outline:2px solid #448eeb;outline-offset:-2px}
+ #editor :is(button,summary,a):focus-visible{outline:2px solid var(--theme-focus,#448eeb);outline-offset:-2px}
  #editor details:is(#projectMenu,#dispoMenu){position:relative;flex:none}
  #editor :is(#projectMenu,#dispoMenu) summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;border-radius:6px;font-weight:600}
  #editor summary::-webkit-details-marker{display:none}
  #editor :is(#projectMenu,#dispoMenu) summary:after{content:'';width:6px;height:6px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
- #editor .project-commands{position:absolute;top:calc(100% + 5px);right:0;z-index:25;padding:6px;background:white;border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px #112f4c30;min-width:186px;max-height:54dvh;overflow:auto}
- #editor .project-commands button{display:block;white-space:nowrap;text-align:left;width:100%;background:white;color:var(--ink);min-height:38px;font-size:13px;padding:7px 12px;border:0;border-radius:5px}
- #editor .project-commands button:hover{background:#e9f4ff;color:var(--blue)}
+ #editor .project-commands{position:absolute;top:calc(100% + 5px);right:0;z-index:25;padding:6px;background:var(--theme-panel,white);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px #112f4c30;min-width:186px;max-height:54dvh;overflow:auto}
+ #editor .project-commands button{display:block;white-space:nowrap;text-align:left;width:100%;background:var(--theme-panel,white);color:var(--ink);min-height:38px;font-size:13px;padding:7px 12px;border:0;border-radius:5px}
+ #editor .project-commands button:hover{background:var(--theme-hover,#e9f4ff);color:var(--blue)}
  .suite-cad #editor .editor-tools{
-  background:white;gap:8px;padding:5px 10px;flex-wrap:nowrap;overflow-x:auto;
+  background:var(--theme-panel,white);gap:8px;padding:5px 10px;flex-wrap:nowrap;overflow-x:auto;
   scrollbar-width:thin;scrollbar-color:#90aabe transparent;min-height:44px;border-color:var(--line)
  }
  #editor .editor-tools :is(.tool-group,.inline-check){flex:none;flex-wrap:nowrap;white-space:nowrap}
  #editor .editor-tools .tool-group{gap:2px}
- #editor .editor-tools button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;color:#2a4861;font-size:12px;min-height:34px}
- #editor .editor-tools button.active,#editor .editor-tools button[aria-pressed=true]{color:#074d9f;background:var(--active);border-color:#a9c9ef}
+ #editor .editor-tools button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;color:var(--theme-label,#2a4861);font-size:12px;min-height:34px}
+ #editor .editor-tools button.active,#editor .editor-tools button[aria-pressed=true]{color:var(--theme-link,#074d9f);background:var(--active);border-color:var(--theme-line,#a9c9ef)}
  #editor .editor-tools :is(svg,input){flex:none}
  #editor .editor-tools .inline-check{font-size:11px;cursor:pointer}
- #editor input[type=checkbox]{accent-color:#216cc6}
+ #editor input[type=checkbox]{accent-color:var(--theme-focus,#216cc6)}
  #editor .drawing-options:not([hidden]){flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;flex:none}
  #editor .drawing-options>*{flex:none}
- #editor .canvas-column{background:#d8e0e8;container-type:inline-size}
- #editor .canvas-caption{background:#f6f8fb;flex-wrap:nowrap;gap:6px;min-height:41px;padding:3px 8px 3px 5px;border-bottom:1px solid #bccbd9}
+ #editor .canvas-column{background:var(--theme-raised,#d8e0e8);container-type:inline-size}
+ #editor .canvas-caption{background:var(--theme-inset,#f6f8fb);flex-wrap:nowrap;gap:6px;min-height:41px;padding:3px 8px 3px 5px;border-bottom:1px solid var(--theme-line,#bccbd9)}
  #editor #pageCaption{padding:0;margin:0;background:transparent;border:0;min-width:0;scrollbar-width:thin}
- #editor #pageCaption button{border:0;border-radius:4px 4px 0 0;background:transparent;padding:8px 10px;color:#425d74;min-height:34px;font-size:12px}
- #editor #pageCaption button[aria-current=page]{color:#104f9b;background:#e0ecfb;box-shadow:inset 0 -2px #236dc7}
- #editor #dispoMenu summary,#editor #view3D{padding:6px 9px;font-size:12px;min-height:32px;white-space:nowrap;border:1px solid #c2d4e4;background:white;color:#244763;border-radius:5px}
+ #editor #pageCaption button{border:0;border-radius:4px 4px 0 0;background:transparent;padding:8px 10px;color:var(--theme-label,#425d74);min-height:34px;font-size:12px}
+ #editor #pageCaption button[aria-current=page]{color:var(--theme-link,#104f9b);background:var(--theme-blue-soft,#e0ecfb);box-shadow:inset 0 -2px var(--theme-brand,#236dc7)}
+ #editor #dispoMenu summary,#editor #view3D{padding:6px 9px;font-size:12px;min-height:32px;white-space:nowrap;border:1px solid var(--theme-line,#c2d4e4);background:var(--theme-panel,white);color:var(--theme-label,#244763);border-radius:5px}
  #editor #view3D{background:#1e506e;color:white;border-color:#1e506e}
- #editor #viewport{display:flex;min-width:0;padding:16px;scrollbar-width:thin;background:radial-gradient(#adbfce 0.7px,transparent 0.8px) 0 0/16px 16px}
+ #editor #viewport{display:flex;min-width:0;padding:16px;scrollbar-width:thin;background:radial-gradient(var(--theme-dots,#adbfce) 0.7px,transparent 0.8px) 0 0/16px 16px}
  #editor #paper{flex:none;margin:auto;box-shadow:0 1px 3px #112b4624,0 6px 16px #19375020}
- #editor .placement-hint{background:#eef3f8;color:#35526a;font-size:11px;padding:5px 10px}
- #editor .canvas-status{background:#fff;gap:10px;min-height:39px;padding:3px 8px;font-size:11px;color:#3b556b;white-space:nowrap;font-variant-numeric:tabular-nums}
+ #editor .placement-hint{background:var(--theme-raised,#eef3f8);color:var(--theme-label,#35526a);font-size:11px;padding:5px 10px}
+ #editor .canvas-status{background:var(--theme-panel,#fff);gap:10px;min-height:39px;padding:3px 8px;font-size:11px;color:var(--theme-label,#3b556b);white-space:nowrap;font-variant-numeric:tabular-nums}
  #editor #cursorPosition{min-width:0;overflow:hidden;text-overflow:ellipsis}
  #editor .view-controls{gap:3px}
- #editor .view-controls button{display:grid;place-items:center;min-height:30px;min-width:30px;font-size:12px;background:#f1f5f9;border:1px solid #dce5ed;border-radius:5px;padding:4px 7px}
- #editor .view-controls button:hover,#editor #quickFocus[aria-pressed=true]{background:var(--active);color:var(--blue);border-color:#aac8ef}
- #editor #zoomLabel{width:48px;font-weight:650;color:#183956}
+ #editor .view-controls button{display:grid;place-items:center;min-height:30px;min-width:30px;font-size:12px;background:var(--theme-raised,#f1f5f9);border:1px solid var(--theme-line,#dce5ed);border-radius:5px;padding:4px 7px}
+ #editor .view-controls button:hover,#editor #quickFocus[aria-pressed=true]{background:var(--active);color:var(--blue);border-color:var(--theme-line,#aac8ef)}
+ #editor #zoomLabel{width:48px;font-weight:650;color:var(--theme-text,#183956)}
  #editor #zoomIn,#editor #zoomOut{font-size:16px}
- #editor :is(.left-panel,.right-panel){background:#f8fafc;padding:12px;border-color:var(--line)}
- #editor .panel-tabs{top:0;background:#f8fafc;padding:0 0 10px;gap:4px;border-color:var(--line)}
- #editor .panel-tabs button{border:0;border-radius:5px;font-size:12px;color:#375573;background:#eaf0f6}
- #editor .panel-tabs button.active{color:#104f9b;background:var(--active);box-shadow:inset 0 -2px #337acf}
- #editor .field{font-size:12px;color:#415a70}
+ #editor :is(.left-panel,.right-panel){background:var(--theme-inset,#f8fafc);padding:12px;border-color:var(--line)}
+ #editor .panel-tabs{top:0;background:var(--theme-inset,#f8fafc);padding:0 0 10px;gap:4px;border-color:var(--line)}
+ #editor .panel-tabs button{border:0;border-radius:5px;font-size:12px;color:var(--theme-label,#375573);background:var(--theme-raised,#eaf0f6)}
+ #editor .panel-tabs button.active{color:var(--theme-link,#104f9b);background:var(--active);box-shadow:inset 0 -2px var(--theme-brand,#337acf)}
+ #editor .field{font-size:12px;color:var(--theme-label,#415a70)}
  #editor :is(input,select,textarea){font-size:12px;border-radius:5px}
- #editor .template-card{border-radius:6px;border-color:#dce5ed}
- #editor .template-card:hover{border-color:#87b3e3}
- #editor .right-panel>.panel-heading{color:#45627c;font-size:11px}
+ #editor .template-card{border-radius:6px;border-color:var(--theme-line,#dce5ed)}
+ #editor .template-card:hover{border-color:var(--theme-focus,#87b3e3)}
+ #editor .right-panel>.panel-heading{color:var(--theme-label,#45627c);font-size:11px}
  #editor .drawing-layout.focus-drawing{grid-template-columns:minmax(0,1fr)}
  #editor .drawing-layout.focus-drawing>:is(.left-panel,.right-panel,#librarySplitter){display:none}
  #editor:has(.focus-drawing) :is(.editor-heading,.mobile-panels,.placement-hint){display:none}
@@ -76,7 +76,7 @@
  #editor .drawing-layout .right-panel{left:auto;right:0}
  #editor .drawing-layout.show-left .left-panel{display:flex}
  #editor .drawing-layout.show-right .right-panel{display:block}
- #editor .mobile-panels{display:flex;justify-content:space-between;gap:10px;padding:3px 8px;background:#eaf1f7}
+ #editor .mobile-panels{display:flex;justify-content:space-between;gap:10px;padding:3px 8px;background:var(--theme-raised,#eaf1f7)}
  #editor .mobile-panels button{font-size:12px;padding:4px 12px;min-height:34px}
  #editor .mobile-panels button[aria-expanded=true]{background:#265a8a;color:#fff}
  #editor .editor-tools .tool-group{padding-right:5px}

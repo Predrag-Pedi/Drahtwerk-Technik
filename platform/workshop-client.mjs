@@ -5,7 +5,7 @@ import {railProfiles, parseWireColors, standardDocuments, templateTools} from '.
 export function templateNotice(tool, result, error = '', notice = document.getElementById('workshopTemplateNotice')) {
   if (!notice) {
     notice = document.createElement('div'); notice.id = 'workshopTemplateNotice';
-    notice.style.cssText = 'margin:12px 0;padding:12px 16px;border:1px solid #c9dcec;border-radius:10px;background:#f1f7fc;color:#173c62;font-size:14px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap';
+    notice.style.cssText = 'margin:12px 0;padding:12px 16px;border:1px solid var(--theme-border,#c9dcec);border-radius:10px;background:var(--theme-raised,#f1f7fc);color:var(--theme-label,#173c62);font-size:14px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap';
     (document.querySelector('main') || document.body).prepend(notice);
   }
   notice.replaceChildren();

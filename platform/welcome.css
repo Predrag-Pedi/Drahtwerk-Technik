@@ -12,26 +12,26 @@
   background:linear-gradient(90deg,#86beff1a 1px,transparent 1px),linear-gradient(#86beff1a 1px,transparent 1px);
   background-size:40px 40px;mask-image:linear-gradient(165deg,transparent 6%,black 90%)}
 .signin-intro p {font-size:clamp(34px,4vw,72px);line-height:1.08;letter-spacing:-.055em;font-weight:700;margin-bottom:20px}
-.signin-intro p span {color:#78b8ff}
+.signin-intro p span {color:var(--theme-link,#78b8ff)}
 .signin-intro img {display:block;width:100%;height:clamp(260px,54svh,620px);object-fit:contain;filter:brightness(0) invert(1);opacity:.82}
 .signin-form {width:min(410px,80%);justify-self:center;padding:30px 0 98px;min-width:0}
 .signin-form .eyebrow {margin-bottom:14px}
 .signin-form h1 {font-size:clamp(34px,3.1vw,42px);line-height:1.1;letter-spacing:-.047em}
 .intro-line {color:var(--muted);margin:11px 0 30px}
 .signin-form label {display:block;font-size:15px;font-weight:600;margin:21px 0 7px}
-.signin-form input {display:block;font-size:16px;width:100%;height:52px;padding:0 15px;border:1px solid #b9cce1;border-radius:8px;color:var(--ink);background:white}
-.signin-form input::placeholder {color:#687d92}
-.signin-form input:focus {outline:3px solid #dceaff;border-color:var(--blue)}
+.signin-form input {display:block;font-size:16px;width:100%;height:52px;padding:0 15px;border:1px solid var(--theme-border,#b9cce1);border-radius:8px;color:var(--ink);background:var(--theme-field,white)}
+.signin-form input::placeholder {color:var(--theme-muted,#687d92)}
+.signin-form input:focus {outline:3px solid var(--theme-focus,#dceaff);border-color:var(--blue)}
 .password-field {position:relative}
 .password-field input {padding-right:57px}
-#showPassword {position:absolute;top:4px;right:5px;width:44px;height:44px;display:grid;place-items:center;color:#4e6780;background:transparent;border:0;border-radius:6px}
-#showPassword:is(:hover,[aria-pressed=true]) {background:#eaf3ff;color:var(--blue)}
+#showPassword {position:absolute;top:4px;right:5px;width:44px;height:44px;display:grid;place-items:center;color:var(--theme-muted,#4e6780);background:transparent;border:0;border-radius:6px}
+#showPassword:is(:hover,[aria-pressed=true]) {background:var(--theme-hover,#eaf3ff);color:var(--blue)}
 #showPassword[aria-pressed=true]::after {content:"";width:25px;height:1.6px;background:currentColor;transform:rotate(45deg);position:absolute}
 .signin-submit {margin-top:28px;width:100%}
 .signin-submit:disabled {opacity:.65;cursor:progress}
-#message:not(:empty) {color:#a53126;background:#fff1ef;border-radius:7px;padding:10px 14px;margin-top:16px;font-size:14px}
+#message:not(:empty) {color:var(--theme-danger,#a53126);background:var(--theme-danger-soft,#fff1ef);border-radius:7px;padding:10px 14px;margin-top:16px;font-size:14px}
 .signin-help {margin-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);padding-top:9px}
-.signin-help summary {color:#234c81;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;font-weight:600}
+.signin-help summary {color:var(--theme-link,#234c81);display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;font-weight:600}
 .signin-help summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:6px;flex:none}
 .signin-help[open] summary::after {transform:rotate(225deg)}
 .signin-help a {display:inline-block;margin-top:6px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}

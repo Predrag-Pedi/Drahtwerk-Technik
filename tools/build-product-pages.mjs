@@ -124,7 +124,7 @@ writeFileSync('home.html',home);
 
 mkdirSync('produkte',{recursive:true});
 for(const p of promoted){writeFileSync(`produkte/${p.id}.html`,`<!doctype html><html lang="de-CH">
-<head><meta charset="utf-8"><link rel="stylesheet" href="../ui/language.css">
+<head><meta charset="utf-8"><script src="../ui/theme.js"></script><link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="../ui/language.css">
 <script type="module" src="../ui/language.mjs"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p.title} | SchaltBase</title><meta name="description" content="${esc(p.intro)}"><link rel="icon" href="/platform/schaltbase-icon.png"><link rel="stylesheet" href="/platform/public-nav.css"><link rel="stylesheet" href="/platform/workflow-demo.css"><link rel="stylesheet" href="/platform/product.css"></head>
 <body class="product-page" data-product="${p.id}" style="--product-accent:${p.accent};--product-soft:${p.soft}"><a class="skip-link" href="#inhalt">Zum Inhalt</a>${header}
 <main id="inhalt">
