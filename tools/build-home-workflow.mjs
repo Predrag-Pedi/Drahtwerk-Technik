@@ -1,5 +1,5 @@
 import {readFileSync,writeFileSync} from 'node:fs';
-import {cadClips, heroCad} from './home-cad-clips.mjs';
+import {cadClips} from './home-cad-clips.mjs';
 import {quoteTotal,workflowScene,workflowClips} from '../platform/workflow-demo.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function frame(caption, detail, content, index) {
@@ -25,16 +25,4 @@ home = replace(home, 'cad-panels', Object.entries(cadClips).map(([id,c]) => {
  const scenes = c.steps.map(([caption,detail,content], i) => frame(caption,detail,content,i)).join('\n');
  return `<div id="panel-${id}" role="tabpanel" aria-labelledby="tab-${id}" tabindex="0" data-title="${esc(c.title)}" data-description="${esc(c.description)}" hidden><div class="clip main-clip" id="clip-${id}" data-clip data-step-ms="6500"><div class="clip-stage">${scenes}</div></div></div>`;
 }).join('\n'));
-const tour = [
- ['Offerte', 'offerten', 'Material und Montage kalkulieren', workflowScene('estimate')],
- ['Auftrag', 'auftraege', 'Die bestätigte Offerte als Auftrag eröffnen', workflowScene('order')],
- ['Schema', 'schema', 'Zähler und Abgänge im Browser zeichnen', heroCad.schema()],
- ['Dispo', 'dispo', 'Aus den Schema-Geräten den Aufbau berechnen', heroCad.dispo()],
- ['Lager', 'lager', 'Die Materialbuchung zum Auftrag nachschlagen', workflowScene('booking')],
-];
-home = replace(home, 'hero-workflow', tour.map(([, ,caption,content],i) => frame(caption,'',content,i)).join('\n'));
-home = replace(home, 'hero-chapters', tour.map(([label,slug],i) =>
- `<a href="/produkte/${slug}.html" data-hero-step="${i}"${i===0 ? ' aria-current="step"' : ''}>${label}</a>`
-).join('\n'));
-home=replace(home,'inventory-card',`<article class="tool-card" id="tool-inventory"><div class="tool-preview"><div class="tool-window-title">Lager<span>PRODUKTDEMO</span></div><div class="clip mini-clip flow-mini" id="clip-stock-mini" data-clip data-step-ms="6000"><div class="clip-stage">${frames([['inventory','Bestand für den Betrieb erfassen'],['booking','Material automatisch abbuchen']])}</div><div class="mini-controls"><span data-clip-caption>Bestand für den Betrieb erfassen</span><button type="button" data-clip-toggle aria-label="Lagervorführung pausieren">Pause</button></div></div></div><div class="tool-copy"><p class="eyebrow">Lagerverwaltung</p><h3>Wissen, was noch da ist.</h3><p>Geräte, Platten und Schienen verwalten. Mit optionalen Lagerplätzen, nachvollziehbaren Auftragsbuchungen und Reststücken aus dem Zuschnitt.</p><a class="product-detail-link" href="/produkte/lager.html">Funktionen entdecken</a></div></article>`);
 writeFileSync('home.html',home);

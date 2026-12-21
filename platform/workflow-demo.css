@@ -121,3 +121,19 @@ button.tour-command:hover {background: #174e9f;}
   .quote-items tbody :is(th, td):nth-child(n) {padding: 0; border: 0;}
   .quote-items td:last-child::before {content: "CHF ";}
 }
+
+/* Wrapping is also needed for translated descriptions within a narrow player. */
+.flow-document>div,.flow-row>div,.flow-head>div,.flow-counter>div {min-width:0;overflow-wrap:anywhere}
+.flow-document,.flow-row,.flow-head,.flow-total,.flow-bottom {flex-wrap:wrap}
+.flow-document>div,.flow-row>div {flex:1 1 50%}
+.flow-badge {max-width:100%;white-space:normal}
+.flow-action {max-width:100%;overflow-wrap:anywhere}
+@media(max-width:430px) {
+  .flow-scene {padding:13px;gap:9px}
+  .flow-document {padding:10px;gap:10px}
+  .flow-document>div {gap:8px}
+  .flow-document strong {font-size:13px}
+  .flow-counter {gap:6px;padding:15px 10px}
+  .flow-counter strong {font-size:31px}
+  .flow-row>b {white-space:normal;overflow-wrap:anywhere}
+}

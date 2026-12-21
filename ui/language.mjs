@@ -3,7 +3,7 @@ import {languages, validLanguage, uiText, useCatalogue} from './locale-text.mjs'
 
 const preference = 'schaltbase.ui.language';
 const attributes = ['aria-label', 'aria-description', 'aria-valuetext', 'title', 'alt', 'placeholder', 'data-label'];
-const publicDemo = Boolean(document.querySelector('.hero-clip, .product-page'));
+const publicDemo = Boolean(document.querySelector('.public-home, .product-page'));
 const ignore = [
   'script', 'style', 'noscript', 'svg', 'canvas', 'datalist', 'pre', 'code',
   '[translate="no"]', '[contenteditable]:not([contenteditable="false"])', '[role="option"]',

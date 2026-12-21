@@ -79,13 +79,13 @@ test('personal favourites are scoped, validated, and can be intentionally empty'
 
 test('search reads titles and numbers only from accessible projects and nested offers',async t=>{
   const {record,request,visit} = await setup(t);
-  const value = {project:'Zürich',number:'A.811000',customer:'Test AG',privateNote:'unused'};
+  const value = {project:'Zürich',number:'AU-0100-100000',customer:'Test AG',privateNote:'unused'};
   record('orders','same',value);
   record('offers','offers',[{id:'o1',...value},{id:'o2',...value}]);
-  record('cad','d1',{name:'Zürich',order:'A.811000',customer:'Test AG'});
+  record('cad','d1',{name:'Zürich',order:value.number,customer:'Test AG'});
   record('reports','r1',value);
   record('orders','same',{...value,project:'Fremde Firma'},'b');
-  for (const term of ['ZÜRICH','8110','test ag']) {
+  for (const term of ['ZÜRICH','0100-100','test ag']) {
     const res = await request('/search?q='+encodeURIComponent(term));
     assert.equal(res.status,200);
     assert.deepEqual(res.data.map(r=>r.area),['orders','offers','offers','reports','cad']);
