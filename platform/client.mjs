@@ -7,7 +7,18 @@ export const publicPage=()=>typeof location!=='undefined'&&(['/','/home.html','/
 export async function api(path,{method='GET',body,timeoutMs=0,signal,keepalive=false}={}){
  const company=managementRequest(path)?managedCompany(account):account?.company;
  const {response,result}=await requestJSON('/api'+path,{method,keepalive,credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(account?{'X-CSRF-Token':account.csrf,'X-Company-Id':company?.id||'','X-User-Id':account.user.id,'X-Support-Id':account.support?.id||''}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})},{timeoutMs,signal});
- if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){document.dispatchEvent(new CustomEvent('account-expired'));location.replace('/login.html');}throw e;}return result;
+ if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){expired(result?.reason);}throw e;}return result;
+}
+let leaving=false,handledDraft=false;
+function expired(reason){
+ if(leaving)return;
+ leaving=true;
+ const detail={handled:false};
+ document.dispatchEvent(new CustomEvent('account-expired',{detail}));
+ handledDraft=detail.handled;
+ // If another tool's unsaved-change guard cancels navigation, check again.
+ setTimeout(()=>{leaving=false;},3000);
+ location.replace('/login.html'+(['replaced','admin'].includes(reason)?'?reason='+reason:''));
 }
 function validAccount(value){
  if(!value?.user?.id||!value.csrf||!value.permissions||typeof value.permissions!=='object')throw Error('Die Anmeldung wurde nicht vollständig geladen. Bitte erneut laden.');
@@ -25,6 +36,22 @@ if(serverMode){
   if(e.status!==401){globalThis.__schaltbaseStartupError?.('Die Anmeldung konnte nicht geprüft werden.',e.message);throw e;}
  }
 }
+// Check visible tabs without extending the idle timeout. A cookie switch
+// within this browser also invalidates the old tab's account and permissions.
+if(serverMode&&account&&typeof window!=='undefined'&&!publicPage()){
+ let pending=false;
+ async function check(){
+  if(pending||document.hidden)return;
+  pending=true;
+  try{
+   const result=await api('/session/status',{timeoutMs:10000});
+   if(result?.current===false)expired();
+  }catch{}finally{pending=false;} // A network outage alone never ends a session.
+ }
+ document.addEventListener('visibilitychange',check);
+ window.addEventListener('pageshow',event=>{if(event.persisted)check();});
+ window.setInterval(check,20000);
+}
 export const companyProfile=()=>({...emptyProfile(),...(account?.company?.profile||{})});
 export const can=(module,write=false)=>!serverMode||Boolean(account?.company&&(write?account.permissions?.[module]==='write':mayReadTool(module,account.permissions?.[module])));
 export const canTool=(tool,write=false)=>tool==='technical'?Object.values(technicalTabs).some(k=>can(k,write)):can(tool,write);
@@ -37,7 +64,7 @@ export async function pack(value){if(value instanceof ArrayBuffer||ArrayBuffer.i
 export function unpack(value){if(value?.__portalBinary===true&&typeof value.data==='string'){const bytes=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0));return value.type==='ArrayBuffer'?bytes.buffer:value.type==='Blob'?new Blob([bytes],{type:value.mime}):bytes;}if(Array.isArray(value))return value.map(unpack);if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,unpack(v)]));return value;}
 const revisions=new Map(),unsaved=new Set(),key=(area,id)=>`${account?.user.id}:${account?.company?.id}:${area}:${id}`;
 let pendingWrites=0;
-if(serverMode&&typeof window!=='undefined')window.addEventListener('beforeunload',event=>{if(pendingWrites||unsaved.size){event.preventDefault();event.returnValue='';}});
+if(serverMode&&typeof window!=='undefined')window.addEventListener('beforeunload',event=>{if(!handledDraft&&(pendingWrites||unsaved.size)){event.preventDefault();event.returnValue='';}});
 export async function listRecords(area){const result=await api('/records/'+area);for(const r of result)revisions.set(key(area,r.id),r.revision);return result.map(r=>({id:r.id,value:unpack(r.value)}));}
 export async function readRecord(area,id,options){const r=await api('/records/'+area+'/'+encodeURIComponent(id),options);revisions.set(key(area,id),r.revision);return r.value===null?undefined:unpack(r.value);}
 export async function writeRecord(area,id,value,allocation){const k=key(area,id);pendingWrites++;unsaved.add(k);try{const r=await api('/records/'+area+'/'+encodeURIComponent(id),{method:'PUT',body:{value:await pack(value),allocation,revision:revisions.get(k)||0}});revisions.set(k,r.revision);unsaved.delete(k);return r;}finally{pendingWrites--;}}

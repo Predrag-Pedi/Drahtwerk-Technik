@@ -109,7 +109,25 @@ function showConnection(a,add=false,keep=false){
 const current=()=>doc?.pages.find(p=>p.id===pageId);
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5500);}
 function save(){if(!doc)return;doc.updated=Date.now();$('saveState').textContent='Wird gespeichert …';clearTimeout(saveTimer);const snapshot=clone(doc);enqueueSave(snapshot);}
-function enqueueSave(snapshot){snapshot=packProject(snapshot,others);saveQueue=saveQueue.catch(()=>{}).then(()=>database('save',snapshot)).then(()=>{const i=docs.findIndex(d=>d.id===snapshot.id);if(i<0)docs.push(snapshot);else docs[i]=snapshot;if(doc?.id===snapshot.id)$('saveState').textContent=savedLabel();}).catch(e=>{if(doc?.id===snapshot.id)$('saveState').textContent='Nicht gespeichert – bitte Projekt sichern';toast('Speichern fehlgeschlagen: '+e.message);});return saveQueue;}
+// Keep only the latest unconfirmed draft in memory. A replaced session
+// must never retry a write using the next user's login.
+let unconfirmed=null,sessionEnded=false;
+document.addEventListener('account-expired',event=>{
+ sessionEnded=true;
+ if(!unconfirmed)return;
+ if(confirm('Die Sitzung ist beendet. Die letzte Speicherung wurde nicht bestätigt. Eine lokale Projektkopie herunterladen?')){
+  download(new Blob([JSON.stringify(unconfirmed)],{type:'application/json'}),'SchaltBase - CAD Sicherung.json');
+ }
+ event.detail.handled=true;
+});
+function enqueueSave(snapshot){
+ if(sessionEnded)return;
+ snapshot=packProject(snapshot,others);
+ unconfirmed=snapshot;
+ saveQueue=saveQueue.catch(()=>{}).then(()=>{if(!sessionEnded)return database('save',snapshot);}).then(()=>{
+  if(sessionEnded)return;
+  if(unconfirmed===snapshot)unconfirmed=null;
+  const i=docs.findIndex(d=>d.id===snapshot.id);if(i<0)docs.push(snapshot);else docs[i]=snapshot;if(doc?.id===snapshot.id)$('saveState').textContent=savedLabel();}).catch(e=>{if(doc?.id===snapshot.id)$('saveState').textContent='Nicht gespeichert – bitte Projekt sichern';toast('Speichern fehlgeschlagen: '+e.message);});return saveQueue;}
 async function flush(){clearTimeout(saveTimer);if(doc)await enqueueSave(clone(doc));}
 function remember(){undo.push(clone(doc));if(undo.length>60)undo.shift();redo=[];}
 function change(fn){remember();const before=undo.at(-1);try{fn();reconcilePageOrder(doc,before);}catch(error){doc=undo.pop();throw error;}save();render();}

@@ -76,6 +76,7 @@ summary::-webkit-details-marker {display:none}
 @media(max-width:1100px) {
   :root {--page:92%;--nav-height:70px}
   .home-header {gap:16px}
+  .home-header nav {gap:16px}
   .home-brand {font-size:22px}
   .products-dropdown {gap:10px;padding:13px}
   .products-dropdown a {font-size:14px;gap:8px;padding-inline:7px}

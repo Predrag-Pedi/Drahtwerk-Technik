@@ -1,3 +1,5 @@
+import {currentPrices,licence,publish} from './pricing.mjs';
+import {sessionControl,idleMs} from './sessions.mjs';
 import {saveBusiness,newLogin,editLogin} from './company-logins.mjs';
 import {workspaceHandler} from './workspace.mjs';
 import {checkAssignedNumbers} from './numbering.mjs';
@@ -17,7 +19,7 @@ import {readFile,realpath,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
-import {token,digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
+import {digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
 import {modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
 import {workshopHandler} from './workshop.mjs';
@@ -36,12 +38,12 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  const allowed=new URL(origin);if(!secure&&!['localhost','127.0.0.1','[::1]'].includes(allowed.hostname))throw Error('Für öffentliche Adressen ist HTTPS erforderlich.');
  const seo=publicSEO(root,allowed.origin);
  const support=supportService({db,clock});
- const idleMs=30*60*1000,normalSeconds=8*60*60,rememberSeconds=30*24*60*60;
  const cookieName=secure?'__Host-session':'test-session';
+ const sessions=sessionControl({db,clock,cookieName,support});
  const cookie=(res,value,age)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict${age===undefined?'':'; Max-Age='+age}${secure?'; Secure':''}`);
  function session(req,{management=false,touch=true}={}){
-  const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);if(!raw)return null;
-  const s=db.prepare('SELECT s.*,r.session_hash IS NOT NULL AS remembered FROM sessions s LEFT JOIN remembered_sessions r ON r.session_hash=s.hash WHERE s.hash=?').get(digest(raw));if(!s)return null;
+  const hash=sessions.key(req);if(!hash)return null;
+  const s=db.prepare('SELECT s.*,r.session_hash IS NOT NULL AS remembered FROM sessions s LEFT JOIN remembered_sessions r ON r.session_hash=s.hash WHERE s.hash=?').get(hash);if(!s)return null;
   const user=db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);
   const now=clock(),idle=s.last_seen<=now-idleMs;
   if(!user?.enabled||user.deleted_at||s.expires<=now||(idle&&!s.remembered)){db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return null;}
@@ -54,7 +56,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
   const managementCompany=selected&&!selected.internalWorkspace?selected:null;
   const grant=dev&&!management?support.context(s,u):null;
   const company=dev?(management?managementCompany:grant?.company||developerWorkspace(db,u)):user.company_id?object(db,'companies',user.company_id):null;
-  const p=company?object(db,'plans',company.planId):null;
+  const p=licence(db,company);
   return {...s,user:u,company,plan:p,permissions:grant?.permissions||permissionsFor(u,company,p),management:dev&&management,managementCompany,touch,support:grant,supportInfo:grant?support.describe(grant.request,u):null};
  }
  function freshSession(req,previous){const current=session(req,{management:previous.management,touch:previous.touch});if(!current||current.user.mustChangePassword)fail(401,'Bitte erneut anmelden.');if(current.user.id!==previous.user.id||current.company?.id!==previous.company?.id||current.support?.request.id!==previous.support?.request.id)fail(409,'Anmeldung oder Betrieb wurde gewechselt. Bitte neu laden.');return current;}
@@ -83,19 +85,19 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
    if(path.startsWith('/api/')){
     if(!['GET','POST','PUT','PATCH','DELETE'].includes(method))fail(405,'Methode nicht erlaubt.');
     if(method!=='GET'&&!validRequestOrigin(req,allowed,codespaceProxyPort))fail(403,'Anfrage stammt nicht aus dieser Anwendung.');
+    if(path==='/api/pricing'&&method==='GET')return json(res,currentPrices(db));
     if(path==='/api/login'&&method==='POST'){
      const b=await body(req),e=loginIdentifier(b.identifier??b.username??b.email);rateLimit(db,'ip:'+digest(req.socket.remoteAddress||''),30);rateLimit(db,'login:'+digest(e));
-     const candidate=db.prepare('SELECT * FROM users WHERE email=?').get(e),ok=await passwordMatches(b.password,candidate?.password),u=db.prepare('SELECT * FROM users WHERE id=?').get(candidate?.id||'');if(!ok||!u?.enabled||u.deleted_at||u.email!==e||u.password!==candidate.password)fail(401,'Benutzername oder Passwort ist nicht korrekt.');
-     const sid=token(),csrf=token(),now=clock(),remember=b.remember===true&&!u.must_change;
-     const age=remember?rememberSeconds:normalSeconds,hash=digest(sid);
-     db.prepare(`DELETE FROM sessions WHERE expires<=? OR (last_seen<=? AND NOT EXISTS
-       (SELECT 1 FROM remembered_sessions r WHERE r.session_hash=sessions.hash))`).run(now,now-idleMs);
-     db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(hash,u.id,u.role==='developer'?null:u.company_id,csrf,now+age*1000,now);
-     if(remember)db.prepare('INSERT INTO remembered_sessions(session_hash) VALUES (?)').run(hash);
-     cookie(res,sid,remember?age:undefined);
-     audit(db,u.id,u.company_id,'login');return json(res,{ok:true,mustChangePassword:Boolean(u.must_change)});
+     const candidate=db.prepare('SELECT * FROM users WHERE email=?').get(e);
+     if(!await passwordMatches(b.password,candidate?.password)||!candidate)fail(401,'Benutzername oder Passwort ist nicht korrekt.');
+     const login=sessions.start(candidate,e,b.remember);
+     cookie(res,login.sid,login.age);
+     return json(res,{ok:true,mustChangePassword:login.mustChangePassword});
     }
-    const s=session(req,{management:managementRequest(path.slice(4)),touch:path!=='/api/support/state'});if(!s)fail(401,'Bitte anmelden.');
+    const checking=path==='/api/session/status'&&method==='GET';
+    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&path!=='/api/support/state'});
+    if(!s)return json(res,{error:'Bitte anmelden.',reason:sessions.reason(req)||undefined},401);
+    if(checking)return json(res,{current:s.csrf===req.headers['x-csrf-token']});
     if(method!=='GET'&&req.headers['x-csrf-token']!==s.csrf)fail(403,'Sicherheitsprüfung fehlgeschlagen. Seite neu laden.');
     if(path==='/api/session'&&method==='GET')return json(res,sessionPayload(s));
     if(path==='/api/logout'&&method==='POST'){support.closeSession(s.hash,s.user.id);db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);cookie(res,'',0);return json(res,{ok:true});}
@@ -108,9 +110,20 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
     if(path==='/api/session/company'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');let id=b.companyId||null;if(id){const target=object(db,'companies',id);if(!target||target.internalWorkspace&&target.ownerId!==s.user.id)fail(404,'Betrieb nicht gefunden.');if(target.internalWorkspace)id=null;}if(id!==s.company_id)support.closeSession(s.hash,s.user.id,'management_company_changed');db.prepare('UPDATE sessions SET company_id=? WHERE hash=?').run(id,s.hash);audit(db,s.user.id,id,'company.managementSelected');return json(res,{ok:true});}
-    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
+    if(path==='/api/admin/pricing'&&method==='PUT'){
+     requireRole(s,'developer');
+     const input=await body(req,32768);
+     requireRole(freshSession(req,s),'developer');
+     return json(res,publish(db,input,s.user.id));
+    }
+    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
-    if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');const p=object(db,'plans',b.planId);if(!p)fail(400,'Paket wählen.');const c={id:old?.id||randomUUID(),name:text(b.name,200),planId:p.id,startsOn:day(b.startsOn),endsOn:day(b.endsOn),enabled:b.enabled===true,seats:b.seats??p.seats,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};if(!c.name||c.startsOn>c.endsOn||!Number.isInteger(c.seats)||c.seats<1||c.seats>10000)fail(400,'Name, Laufzeit und Benutzerplätze prüfen.');const used=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1').get(c.id).n;if(c.seats<used)fail(409,'Zuerst Benutzer deaktivieren, bevor Plätze reduziert werden.');return json(res,saveBusiness(db,s.user.id,c,b));}
+    if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
+     const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
+      enabled:b.enabled===true,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};
+     if(!c.name||c.startsOn>c.endsOn)fail(400,'Name und Laufzeit prüfen.');
+     return json(res,saveBusiness(db,s.user.id,c,b));
+    }
     if(path==='/api/admin/users'&&method==='POST'){
      requireRole(s,'developer');const b=await body(req);
      seatCheck(b.companyId);
@@ -158,7 +171,13 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
     if(path==='/api/company/workspace'||path.startsWith('/api/company/workspace/'))return await workspace({req,res,s,method,path,url});
     if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team'||path==='/api/company/users/history')return await projects({req,res,s,path,method});
-    if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,db.prepare('SELECT * FROM users WHERE company_id=? AND deleted_at IS NULL ORDER BY email').all(s.company.id).map(publicUser));}
+    if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,sessions.employees(s.company.id));}
+    const endSession=path.match(/^\/api\/company\/users\/([^/]+)\/session$/);
+    if(endSession&&method==='DELETE'){
+     requireRole(s,'developer','admin');
+     sessions.signOutEmployee(s,endSession[1]);
+     return json(res,{ok:true});
+    }
     const statusRoute=path.match(/^\/api\/company\/users\/([^/]+)\/status$/);
     if(statusRoute&&method==='PATCH'){
      requireRole(s,'developer','admin');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');if(typeof b.enabled!=='boolean')fail(400,'Ungültiger Status.');
@@ -212,7 +231,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
    const pageWithSlash=/\.html\/+$/i.test(path);
    let name=path==='/'?'home.html':path.slice(1);if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
    const sharedDocumentAsset=/^offerten\/(core|sbr|offer-document|offer-pdf|image-pdf)\.(mjs|css)$/.test(name);
-   const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){res.writeHead(302,{Location:s?'/portal.html':'/login.html'});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
+   const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){const reason=sessions.reason(req);res.writeHead(302,{Location:s?'/portal.html':'/login.html'+(reason?'?reason='+reason:'')});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
    // Workshop assets have no record API but obey the same licence check.
    const file=await realpath(resolve(root,name)).catch(()=>null);if(!file||!file.startsWith(resolve(root)+sep))fail(404,'Datei nicht gefunden.');const info=await stat(file);if(!info.isFile())fail(404,'Datei nicht gefunden.');
    if(pageWithSlash||/\.(?:mjs|js)\/+$/i.test(name)){

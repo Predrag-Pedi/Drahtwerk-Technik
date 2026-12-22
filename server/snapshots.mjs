@@ -43,6 +43,7 @@ export async function dailyBackup(source,directory,now=new Date()){
   try{
    // Ship a self-contained database. Sessions must not become valid on restore.
    copy.exec('PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON; DELETE FROM sessions;');
+   if(copy.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_notices'").get())copy.exec('DELETE FROM session_notices;');
    verify(copy);
   }finally{copy.close();}
   // Exclusive publish even if several server processes started simultaneously.

@@ -27,7 +27,10 @@ form.onsubmit=async event=>{
 if(!serverMode){form.hidden=true;message.textContent='Der Firmenzugang ist auf dieser Adresse noch nicht eingerichtet.';}
 else{
  button.disabled=false;
- message.textContent=new URLSearchParams(location.search).has('changed')?'Passwort geändert. Bitte erneut anmelden.':'';
+ const params=new URLSearchParams(location.search);
+ message.textContent=params.get('reason')==='replaced'?'Du wurdest abgemeldet. Dein Benutzerkonto wurde auf einem anderen Gerät angemeldet. Pro Benutzer ist nur eine aktive Anmeldung möglich.':
+  params.get('reason')==='admin'?'Deine Sitzung wurde durch die Administration beendet. Bitte erneut anmelden.':
+  params.has('changed')?'Passwort geändert. Bitte erneut anmelden.':'';
  // An existing session is a convenience redirect, not a prerequisite for login.
  requestJSON('/api/session',{credentials:'same-origin',cache:'no-store'},{timeoutMs:15000,signal:sessionCheck.signal})
   .then(({response,result})=>{if(!loginStarted&&response.ok&&result?.user?.id)location.replace(destination(result.user.mustChangePassword));})

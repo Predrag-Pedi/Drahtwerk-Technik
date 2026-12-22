@@ -30,7 +30,7 @@ Das Kontomenü unten links zeigt Name und Betrieb beziehungsweise «Entwickler»
 
 Pro Werkzeug sind **kein Zugriff**, **Lesen** oder **Lesen und bearbeiten** möglich. Lesen verhindert das Speichern und Löschen am Server; die bestehenden Zeichenoberflächen können weiterhin lokale Änderungen und Exporte erlauben. Lizenz und Rechte werden bei jedem Serverzugriff geprüft. Werkstattwerkzeuge sind einzeln freigebbar; die drei technischen Tabellen teilen eine Seite, deren Navigation nur freigegebene Tabellen anzeigt. Die Seite wird serverseitig nur bei mindestens einer Tabellenfreigabe ausgeliefert. Diese fachlichen Referenztabellen sind keine getrennten vertraulichen Datensätze. Ältere pauschale Werkstattrechte bleiben kompatibel. Abgelaufene/gesperrte Betriebe können ihre Projekte nicht öffnen; die Daten werden nicht gelöscht. Firmenadministratoren können weiterhin ihre Stammdaten und Benutzer sehen. Der Entwickler behält die Verwaltungsrechte für Benutzer und Lizenzverlängerungen. Werkzeugdaten benötigen eine gültige Supportfreigabe; gesperrte oder abgelaufene Betriebe können keine neue Freigabe erteilen.
 
-Als anpassbare Vorgaben bestehen Basis (Werkstatt/EW und Regierapporte), Planung (zusätzlich Schema/Dispo) und Komplett (zusätzlich Offerten, Aufträge, Einsatzplanung und Wärmeberechnung). Die Laufzeit gilt einschliesslich Enddatum in Schweizer Zeit. Benutzerplätze zählen aktive Firmenbenutzer. Unter «Alle Benutzer» oder im geöffneten Betrieb kann der Entwickler «Benutzer entfernen» wählen. Nach der Bestätigung endet der Zugang samt aller Sitzungen sofort und der Platz ist wieder frei. Offerten, Projekte, Vorlagen und Uploads bleiben beim Betrieb. Entfernte Konten verschwinden aus den Listen; der Anmeldename kann für ein neues Konto wiederverwendet werden. Entwicklerkonten und der letzte aktive Firmenadministrator sind geschützt. Ein anderer Firmenadministrator muss zuerst festgelegt werden. Deaktivieren bleibt als reversible Alternative verfügbar und gibt ebenfalls einen Platz frei. Preise, Bestellstrecke, Zahlungen und automatische Verlängerungen sind noch nicht angebunden; Pakete und Laufzeiten werden manuell verwaltet.
+Die internen Abomodelle Basis, Planung und Komplett bleiben erhalten. Für neue Abschlüsse gibt es zusätzlich die [öffentlichen Pakete](#pakete-und-preise). Die Laufzeit gilt einschliesslich Enddatum in Schweizer Zeit. Benutzerplätze zählen aktive Firmenbenutzer. Unter «Alle Benutzer» oder im geöffneten Betrieb kann der Entwickler «Benutzer entfernen» wählen. Nach der Bestätigung endet der Zugang samt aller Sitzungen sofort und der Platz ist wieder frei. Offerten, Projekte, Vorlagen und Uploads bleiben beim Betrieb. Entfernte Konten verschwinden aus den Listen; der Anmeldename kann für ein neues Konto wiederverwendet werden. Entwicklerkonten und der letzte aktive Firmenadministrator sind geschützt. Ein anderer Firmenadministrator muss zuerst festgelegt werden. Deaktivieren bleibt als reversible Alternative verfügbar und gibt ebenfalls einen Platz frei. Preise, Bestellstrecke, Zahlungen und automatische Verlängerungen sind noch nicht angebunden; Pakete und Laufzeiten werden manuell verwaltet.
 
 CAD-Projekte, Offerten, eigene Artikel, Regierapporte und Wärmeprojekte/Vorlagen werden im Serverbetrieb je Betrieb gespeichert. Versionsprüfungen verhindern stilles Überschreiben gleichzeitiger Änderungen. Die Offertenliste wird aktuell als gemeinsamer Datensatz gespeichert: Bei gleichzeitiger Bearbeitung erscheint ein Konflikt statt eines Datenverlusts. Pro Betrieb gelten vorerst 500 MB, pro Anfrage 64 MB. Die Entwicklungsversion verwendet eine einzelne Node-Instanz mit SQLite.
 
@@ -104,6 +104,40 @@ Der Plattformbetreiber legt unter **Betriebe & Lizenzen** ein eindeutiges Kürze
 4. Für neue Konten unter **Benutzer anlegen** Vorname und Nachname eingeben. Eine Mailadresse ist entbehrlich. Bei SchaltBase Demo entstehen beispielsweise `sbd.vorname.nachname` und bei Namensgleichheit `sbd.vorname.nachname2`. Der Betreiber kann den persönlichen Teil später unter **Mitarbeiter bearbeiten → Anmeldename ändern** korrigieren. Das Firmenkürzel lässt sich unter **Betrieb bearbeiten** mit der gleichen Vorschau ändern.
 
 SchaltBase prüft die Eindeutigkeit ohne Beachtung der Gross- und Kleinschreibung. Ein vollständiger Anmeldename hat höchstens 64 Zeichen. Die bestehende SQLite-Spalte `users.email` speichert den Anmeldenamen. Ehemalige Mailadressen bleiben als Kontaktangabe in `users.contact_email` erhalten. Die API gibt `login`, `username` und gegebenenfalls `email` getrennt zurück. Das Entfernen eines Kontos löscht auch die Kontaktangabe.
+
+### Pakete und Preise
+
+Unter **Abomodelle** legen Entwickler die öffentlichen Pakete fest. Namen, enthaltene Module, Grundpreis, Einzelpreise, Plätze, Gruppengrösse, Zuschlag und Rabatt lassen sich bearbeiten. Die Vorschau berechnet einen Monats- und einen Jahresbetrag für die eingegebene Benutzerzahl. **Preise veröffentlichen** speichert die Auswahl für die Homepage und für neue Abschlüsse. Die bisherigen internen Abomodelle stehen getrennt darunter. Änderungen an diesen internen Modellen wirken wie bisher auf deren zugeordnete Betriebe.
+
+| Startwerte für sechs aktive Konten | Module | CHF im Monat | CHF bei Jahresvorauszahlung |
+| --- | --- | ---: | ---: |
+| Werkstatt | Werkstatt und EW, Einsatz-, Liefer- und Fahrzeugplanung, Lager | 49 | 529.20 |
+| Büro | Offerten, Aufträge, Kundenstamm, Regierapporte, Lager | 59 | 637.20 |
+| Büro + CAD | Büro mit Schema und Dispo | 89 | 961.20 |
+| Komplett | Alle Module | 119 | 1’285.20 |
+| Individuell | Frei wählbare Module ab einem Modul | 9 plus Module | 10 % Rabatt auf die Jahressumme |
+
+Die Preise verstehen sich pro Betrieb exkl. MWST. Offerten und Aufträge bilden ein Lizenzmodul. Die Rechte pro Werkzeug bleiben getrennt. Die Planung lässt auch freie Einsätze ohne Auftragsmodul zu. Der Kundenstamm ist in den dazu berechtigten Modulen enthalten. Die Homepage empfiehlt bei einer individuellen Auswahl das günstigste Paket, das alle gewünschten Module abdeckt. **Offerte anfragen** öffnet einen E-Mail-Entwurf. Freischaltung, Prüfung der Vorauszahlung, Vergabe eines Testzugangs und Rechnungsstellung erfolgen manuell.
+
+Jedes aktive Firmenkonto einschliesslich Admin- und Lesekonten zählt. Temporäre Personen ohne Konto sowie deaktivierte Konten belegen keinen Platz. Pro angefangene Gruppe von drei zusätzlichen Plätzen kommen anfänglich CHF 12 pro Monat hinzu. Für 20 Konten ergibt das fünf Gruppen und insgesamt 21 Plätze. Bei jährlicher Vorauszahlung werden 10 % auf den gesamten Jahresbetrag einschliesslich aller Zusatzplätze abgezogen. Gerundet wird erst der Rabatt auf den Gesamtbetrag in Rappen. Der angezeigte Monatswert bei jährlicher Zahlung dient dem Vergleich.
+
+Im Dialog **Betrieb & Lizenz** unter **Betriebe & Lizenzen** Paket, benötigte Plätze, Zahlungsweise und Laufzeit prüfen. Eine jährliche Zahlungsweise bestimmt die Preisberechnung. Die Freischaltung richtet sich wie bisher nach dem Anfangs- und Enddatum. Beim Speichern prüft der Server die Preisversion und berechnet die Konditionen selbst. Die Tabellen `prices` und `subscriptions` werden beim Start ergänzt. Die gewählten Konditionen und Module des Betriebs bleiben bei einer späteren Preisänderung erhalten. Für einen Wechsel das neue Paket im Betrieb ausdrücklich auswählen.
+
+#### Orientierung für die Startpreise
+
+Die Zahlen sind ein Vorschlag für SchaltBase. Die Angebote der anderen Anbieter unterscheiden sich im Funktionsumfang und in der Abrechnung. Die folgenden Preise wurden am 22. Dezember 2026 auf den jeweiligen Anbieterseiten abgerufen.
+
+- [codeto plan](https://www.codeto.ch/preise) zeigt CHF 40 für bis zu zehn, CHF 75 bis zwanzig und CHF 120 bis dreissig verwaltete Mitarbeitende pro Monat bei quartalsweiser Zahlung. Die Erweiterung von SchaltBase liegt bei CHF 4 pro zusätzlichem Platz in Dreiergruppen. Der Einstieg für die Werkstatt umfasst zusätzlich unter anderem Lager und technische Werkzeuge.
+- [bexio](https://www.bexio.com/de-CH/pakete-preise) führt Basic regulär für CHF 45 monatlich mit einem Benutzer und Optima für CHF 79 mit fünf Benutzern und Lagerverwaltung. Bei jährlicher Zahlung liegen die monatlichen Vergleichspreise bei CHF 35 und CHF 69. [Angebote und Aufträge](https://www.bexio.com/de-CH/verkaufsprozess-ausgabenmanagement) sind auch dort Teil der Software. SchaltBase verbindet die Büroarbeit mit der Werkstatt und dem Schaltschrankbau.
+- Auf der [Produktseite für TinLine Schema](https://tinline.ch/tinline-schema/) und in der [Lizenzverwaltung](https://tinline.ch/lizenzverwaltung/) war kein öffentlicher Preis ersichtlich. Der SchaltBase-Vorschlag für CAD allein ergibt mit Grundpreis CHF 38 pro Monat oder CHF 410.40 pro Jahr bei Vorauszahlung.
+
+### Eine aktive Anmeldung pro Benutzer
+
+Erst nach erfolgreicher Passwortprüfung ersetzt eine Anmeldung die bisherige Sitzung einschliesslich gespeicherter Anmeldungen. Mehrere Tabs im selben Browserprofil verwenden dieselbe Sitzung. Ein anderes Profil oder ein anderer Browser zählt wie ein neues Gerät. Beim Update bleibt pro Konto die zuletzt genutzte Sitzung bestehen.
+
+Der Server lehnt Zugriffe der früheren Sitzung sofort ab. Geöffnete Seiten prüfen die Sitzung bei Rückkehr in den Tab und alle 20 Sekunden im sichtbaren Tab mit Verbindung zum Server. Diese Prüfung verlängert die Laufzeit nicht. Steht in Schema & Dispo noch die Bestätigung eines Speichervorgangs aus, kann beim Sitzungsende eine lokale JSON-Projektkopie gesichert und später als Kopie importiert werden.
+
+Im geöffneten Betrieb können Firmenadmins und Entwickler unter **Mitarbeitende → Mitarbeiter bearbeiten → Sitzung beenden** ein angemeldetes Teammitglied abmelden. Dabei bleiben Konto, Lizenzplatz und Daten erhalten. Die nächste erfolgreiche Anmeldung ist weiterhin möglich.
 
 ### Angemeldet bleiben
 
