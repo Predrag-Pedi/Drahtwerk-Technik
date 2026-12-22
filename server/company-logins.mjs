@@ -1,3 +1,4 @@
+import {assignLicence} from './pricing.mjs';
 import {validPrefix,validLoginPart} from '../platform/login-names.mjs';
 import {audit,object,saveObject} from './db.mjs';
 import {fail,loginIdentifier,text} from './security.mjs';
@@ -82,6 +83,7 @@ function migrate(db,actor,company,input) {
 export function saveBusiness(db,actor,company,input) {
   return transaction(db,()=>{
     const old=object(db,'companies',company.id);
+    assignLicence(db,company,old,input);
     const current=old?.loginPrefix||'';
     const prefix=input.loginPrefix===undefined&&old?current:text(input.loginPrefix??'',10).toLowerCase();
     if((prefix||current||!old)&&!validPrefix(prefix))fail(400,'Firmenkürzel mit 2 bis 10 Buchstaben oder Ziffern eingeben.');

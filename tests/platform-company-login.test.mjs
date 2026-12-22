@@ -184,14 +184,88 @@ test('remember is opt-in, absolute for 30 days, and never granted by a truthy st
  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM remembered_sessions').get().n,0);
 });
 
-test('logout revokes one remembered device, a password change revokes all remaining devices',async t=>{
- const f=await fixture(t);
- const one=await f.signIn('anna.mueller',true),two=await f.signIn('anna.mueller',true);
- const logout=await f.request('/api/logout','POST',{},one.auth);
- assert.equal(logout.status,200);assert.match(logout.cookie,/Max-Age=0/);
- assert.equal((await f.session(one.auth)).status,401);
+test('only a successful login replaces a session, including remembered browsers',async t=>{
+ const f=await fixture(t),one=await f.signIn('anna.mueller',true);
+ assert.equal((await f.login('anna.mueller',true,'incorrect')).status,401);
+ assert.equal((await f.session(one.auth)).status,200);
+ const two=await f.signIn('anna.mueller',true);
+ assert.equal((await f.session(one.auth)).data.reason,'replaced');
+ assert.equal((await f.request('/api/logout','POST',{},one.auth)).status,401);
  assert.equal((await f.session(two.auth)).status,200);
- const change=await f.request('/api/password','POST',{currentPassword:password,password:token()},two.auth);
- assert.equal(change.status,200);assert.equal((await f.session(two.auth)).status,401);
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM remembered_sessions').get().n,1);
+ const logout=await f.request('/api/logout','POST',{},two.auth);
+ assert.equal(logout.status,200);assert.match(logout.cookie,/Max-Age=0/);
+ const three=await f.signIn('anna.mueller',true);
+ const change=await f.request('/api/password','POST',{currentPassword:password,password:token()},three.auth);
+ assert.equal(change.status,200);assert.equal((await f.session(three.auth)).status,401);
  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM remembered_sessions').get().n,0);
+});
+
+test('simultaneous logins leave one session, status checks never keep it alive',async t=>{
+ const f=await fixture(t);
+ const logins=await Promise.all([f.login('anna.mueller'),f.login('anna.mueller')]);
+ const results=await Promise.all(logins.map(r=>f.session({Cookie:r.cookie.split(';')[0]})));
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,401]);
+ const i=results.findIndex(r=>r.status===200);
+ const auth={Cookie:logins[i].cookie.split(';')[0],'X-CSRF-Token':results[i].data.csrf};
+ const poll=()=>f.request('/api/session/status','GET',undefined,auth);
+ f.advance(29*minute);assert.equal((await poll()).data.current,true);
+ f.advance(minute);assert.equal((await poll()).status,401);
+});
+
+test('only managers can end sessions in their own company without deactivating the account',async t=>{
+ const f=await fixture(t),admin=await f.signIn('anna.mueller'),user=await f.signIn('ben@example.test',true),other=await f.signIn('bt.anna.mueller');
+ const end=(id,actor)=>f.request('/api/company/users/'+id+'/session','DELETE',undefined,actor.auth);
+ const list=await f.request('/api/company/users','GET',undefined,admin.auth);
+ assert.equal(list.data.find(u=>u.id==='b').session.remembered,true);
+ assert.equal(JSON.stringify(list.data).includes(user.data.csrf),false);
+ assert.equal((await end('a',user)).status,403);
+ assert.equal((await end('a',admin)).status,403);
+ assert.equal((await end('d',admin)).status,404);
+ assert.equal((await end('b',admin)).status,200);
+ assert.equal((await f.session(user.auth)).data.reason,'admin');
+ assert.equal((await f.session(other.auth)).status,200);
+ assert.equal((await f.login('ben@example.test')).status,200);
+});
+
+test('developer publishes only validated public terms and stale edits fail',async t=>{
+ const f=await fixture(t),manager=await f.signIn('anna.mueller');
+ const get=async()=>(await f.request('/api/pricing')).data;
+ const put=(data,auth=f.dev)=>f.request('/api/admin/pricing','PUT',data,auth);
+ const initial=await get();
+ assert.equal((await put(initial,manager.auth)).status,403);
+ assert.equal((await put(initial,{Cookie:f.dev.Cookie})).status,403);
+ assert.equal((await put({...initial,extra:-12})).status,400);
+ assert.equal((await put({...initial,discount:13,privateNotes:'secret'})).status,200);
+ assert.equal((await put(initial)).status,409);
+ const publicData=await get();
+ assert.equal(publicData.discount,13);
+ assert.deepEqual(Object.keys(publicData),Object.keys(initial));
+ assert.doesNotMatch(JSON.stringify(publicData),/secret|alpha|beta|@example/);
+});
+
+test('company package snapshots set seats and permissions, immune to repricing and unrelated edits',async t=>{
+ const f=await fixture(t),prices=(await f.request('/api/pricing')).data;
+ const choice={packageId:'workshop',revision:prices.revision,users:7,annual:true,modules:['offers'],total:1};
+ const saved=await f.save({...f.company,subscription:choice,seats:888});
+ assert.equal(saved.status,200);assert.equal(saved.data.seats,9);
+ const read=async()=>(await f.request('/api/admin','GET',undefined,f.dev)).data.subscriptions[0].terms;
+ const terms=await read();
+ assert.equal(terms.total,65880);assert.equal(terms.seats,9);assert.equal(terms.modules.includes('offers'),false);
+ const a=await f.signIn('anna.mueller');
+ assert.equal(a.data.permissions.orders,'none');assert.equal(a.data.permissions.planning,'write');
+ assert.equal(a.data.plan.total,undefined);assert.equal(a.data.company.subscription,undefined);
+ prices.packages[0].price=1200;prices.packages[0].modules=['offers'];
+ assert.equal((await f.request('/api/admin/pricing','PUT',prices,f.dev)).status,200);
+ assert.equal((await f.save({...saved.data,name:'Update'})).status,200);
+ assert.equal((await f.save({...saved.data,seats:50})).status,400);
+ assert.equal((await f.save({...saved.data,subscription:choice})).status,409);
+ assert.deepEqual(await read(),terms);
+ assert.equal((await f.session(a.auth)).data.permissions.orders,'none');
+ assert.equal((await f.save({...saved.data,subscription:{...choice,revision:2,packageId:'custom',modules:['offers','reports']}})).status,200);
+ const current=await f.session(a.auth);
+ assert.equal(current.data.permissions.orders,'write');assert.equal(current.data.permissions.planning,'none');
+ assert.equal((await f.save({...saved.data,previousPlanId:saved.data.planId})).status,409);
+ assert.equal((await f.save({...f.company,planId:'basis',seats:1})).status,409);
+ assert.equal((await read()).packageId,'custom');
 });

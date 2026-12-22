@@ -25,7 +25,7 @@ const inGroup = name => {
 function entry(p) {
   return `<a href="/produkte/${p.id}.html">${icon(symbol(p))}<span>${p.title}</span>${icon('next')}</a>`;
 }
-const shortcuts = '<a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#kontakt">Kontakt</a>';
+const shortcuts = '<a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#preise">Preise</a><a href="/home.html#kontakt">Kontakt</a>';
 const menu = `<details class="products-menu"><summary><span>Werkzeuge</span>${icon('down')}${icon('menu')}${icon('x')}</summary>
   <div class="products-dropdown">
     <div class="shortcuts">${shortcuts}</div>
