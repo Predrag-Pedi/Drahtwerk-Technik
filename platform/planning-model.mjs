@@ -1,6 +1,7 @@
 import {validateWeek} from './planning-shifts.mjs';
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
 export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', compensation:'Kompensation', school:'Berufsschule', military:'Militär', sick:'Krankheit', accident:'Unfall', training:'Weiterbildung', away:'Abwesenheit'};
+export const vehicleUses={reservation:'Reservation',pickup:'Materialabholung',visit:'Baustellenbesuch',service:'Service',inspection:'MFK',block:'Gesperrt'};
 export const fieldKinds = ['delivery','assembly','conversion'];
 export const activities = {build:'Aufbau',wiring:'Verdrahtung',test:'Prüfen',delivery:'Lieferung',deliveryAssembly:'Lieferung & Montage'};
 export const activityKind = key=>key==='delivery'||key==='deliveryAssembly'?'delivery':'work';
@@ -106,17 +107,17 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
   const {kind,start,end,from='',to='',staffIds,linked=false} = value;
   const orderId = field(value.orderId,200);
   const title = field(value.title)|| (isAway(kind)?kinds[kind]:'');
-  if (typeof kind!=='string'||!Object.hasOwn(kinds,kind) || typeof linked!=='boolean') invalid('Ungültige Einsatzart.');
+  if (typeof kind!=='string'||(kind!=='vehicle'&&!Object.hasOwn(kinds,kind)) || typeof linked!=='boolean') invalid('Ungültige Einsatzart.');
   const activity=field(value.activity,32);
   if (activity && (!Object.hasOwn(activities,activity)||activityKind(activity)!==kind)) invalid('Tätigkeit und Einsatzart prüfen.');
   if (linked && (!orderId || kind!=='delivery' || start!==end)) invalid('Lieferdatum des Auftrags prüfen.');
-  if (!title && !orderId && !activity) invalid('Auftrag auswählen oder Bezeichnung eingeben.');
+  if (kind!=='vehicle' && !title && !orderId && !activity) invalid('Auftrag auswählen oder Bezeichnung eingeben.');
   if (!validDay(start) || !validDay(end) || end<start || start<'1000-01-01' || end>'9998-12-31') invalid('Zeitraum prüfen.');
   const time = t => typeof t==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-  if ((from!=='' || to!=='') && (!time(from) || !time(to) || from>=to)) invalid('Die Endzeit muss nach der Startzeit liegen.');
+  if ((from!=='' || to!=='') && (!time(from) || !time(to) || (from>=to&&(kind!=='vehicle'||start===end)))) invalid('Die Endzeit muss nach der Startzeit liegen.');
   if (!Array.isArray(staffIds) || staffIds.length!==new Set(staffIds).size ||
       staffIds.some(id=>!staff.some(p=>p.id===id && (p.active || p.lastDay || previous?.staffIds.includes(id))))) invalid('Mitarbeiterauswahl prüfen.');
-  if (!staffIds.length && !fieldKinds.includes(kind)) invalid('Mindestens eine Person auswählen.');
+  if (!staffIds.length && kind!=='vehicle' && !fieldKinds.includes(kind)) invalid('Mindestens eine Person auswählen.');
   if (isAway(kind) && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
   const result={kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
   if (activity) result.activity=activity;
@@ -134,7 +135,13 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
     if(!Number.isFinite(n)||n<=0||n>10000000||(key==='fieldCount'&&!Number.isInteger(n)))invalid('Felder und Gewicht prüfen.');
     result[key]=n;
   }
-  if(!fieldKinds.includes(kind)&&(result.vehicleId||result.statusId||result.contact||result.phone||result.arrival||result.equipment||result.fieldCount||result.weight))
+  if(kind==='vehicle'){
+    if(!result.vehicleId||staffIds.length||orderId||value.weekdays!==undefined||
+       typeof value.vehicleUse!=='string'||!Object.hasOwn(vehicleUses,value.vehicleUse))
+      invalid('Fahrzeug und Reservationsart prüfen.');
+    result.vehicleUse=value.vehicleUse;
+  }
+  if(!fieldKinds.includes(kind)&&((result.vehicleId&&kind!=='vehicle')||result.statusId||result.contact||result.phone||result.arrival||result.equipment||result.fieldCount||result.weight))
     invalid('Lieferdetails nur bei Ausseneinsätzen verwenden.');
   if(result.arrival&&(!time(result.arrival)||!from||result.arrival<from||result.arrival>to))invalid('Ankunft muss zwischen Abfahrt und Ende liegen.');
   if (value.weekdays!==undefined) {
@@ -177,7 +184,19 @@ export function firstOccurrence(a,holidays,b=a) {
   }
   return result;
 }
+// A stand-alone fleet reservation runs continuously, including the nights.
+// A delivery's departure and end, in contrast, apply on each booked day.
+function duringReservation(a,b,holidays) {
+  if(!a.start||!a.end||a.start>b.end||b.start>a.end)return false;
+  if(b.kind==='vehicle')return a.start+(a.from||'00:00')<b.end+(b.to||'24:00')&&
+    b.start+(b.from||'00:00')<a.end+(a.to||'24:00');
+  const start=a.from&&b.to&&a.from>=b.to?addDays(a.start,1):a.start;
+  const end=a.to&&a.to<=(b.from||'00:00')?addDays(a.end,-1):a.end;
+  return !!firstOccurrence({start,end},holidays,b);
+}
 export function overlaps(a,b,holidays) {
+  if(a.kind==='vehicle')return duringReservation(a,b,holidays);
+  if(b.kind==='vehicle')return duringReservation(b,a,holidays);
   return a.start<=b.end && b.start<=a.end && (a.from||'00:00')<(b.to||'24:00') && (b.from||'00:00')<(a.to||'24:00')
     && (!a.weekdays&&!b.weekdays || !!firstOccurrence(a,holidays,b));
 }

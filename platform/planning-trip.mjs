@@ -1,6 +1,6 @@
-import {esc} from './planning-view.mjs';
+import {esc,vehicleSpecs} from './planning-view.mjs';
 import {fieldKinds} from './planning-model.mjs';
-import {vehicleConflict,plantConflict,deliveryHints} from './planning-resources.mjs';
+import {vehicleConflict,plantConflict,deliveryHints,excessWeight} from './planning-resources.mjs';
 
 const $=id=>document.getElementById(id);
 const option=(id,name)=>`<option value="${esc(id)}" translate="no">${esc(name)}</option>`;
@@ -11,6 +11,7 @@ export function tripFields({resources},draft) {
       ${resources.statuses.map(v=>option(v.id,v.name)).join('')}</select></label>
     <label id="vehicleField">Fahrzeug<select id="vehicleId"><option value="">Ohne Fahrzeug</option>
       ${vehicles.map(v=>option(v.id,[v.name,v.plate,v.purpose].filter(Boolean).join(' · '))).join('')}</select></label>
+    <div id="vehicleSpecs" class="wide"></div>
     <div class="wide" id="tripWarnings" role="status"></div>
     <details id="tripDetails" class="wide" ${inputs.some(key=>draft[key])?'open':''}>
       <summary>Lieferdetails</summary>
@@ -20,7 +21,7 @@ export function tripFields({resources},draft) {
         <label>Ankunft vor Ort<input id="arrival" type="time" value="${esc(draft.arrival)}"></label>
         <p>Für die Fahrzeugreservation gelten Abfahrt und Ende. Ohne Zeitangabe ist der ganze Tag reserviert.</p>
         <label>Anzahl Felder<input id="fieldCount" type="number" min="1" max="10000000" step="1" value="${esc(draft.fieldCount)}"></label>
-        <label>Gewicht (kg)<input id="weight" type="number" min="0.01" max="10000000" step="any" value="${esc(draft.weight)}"></label>
+        <label>Gewicht (kg)<input id="weight" type="number" min="0.01" max="10000000" step="any" value="${esc(draft.weight)}" aria-describedby="weightHint"><small id="weightHint"></small></label>
         <label class="wide">Hilfsmittel<input id="equipment" maxlength="300" value="${esc(draft.equipment)}"></label>
         <button type="button" class="wide" id="takeAddress" hidden>Adresse und Kontakt aus Auftrag übernehmen</button>
       </div>
@@ -68,12 +69,17 @@ export function initTrip(state,draft,order,writable) {
   function check(event,calendar) {
     $('arrival').disabled=$('tripDetails').hidden||$('wholeDay').checked;
     status.style.borderLeftColor=state.resources.statuses.find(s=>s.id===status.value)?.colour||'';
-    vehicle.title=selectedVehicle(vehicle.value)?.purpose||'';
+    const v=selectedVehicle(event.vehicleId);
+    vehicle.title=v?.purpose||'';
+    $('vehicleSpecs').innerHTML=vehicleSpecs(v);
+    const excess=excessWeight(v,event.weight);
+    $('weightHint').innerHTML=excess?`<span>Nutzlast überschritten</span> · +${excess} kg`:'';
     const clash=vehicleConflict(event,state.events,calendar.holidays);
     const repeated=plantConflict(event,state.events,calendar.holidays);
     const hints=deliveryHints(event,state.events,false,calendar.holidays);
     $('tripWarnings').innerHTML=(clash?`<p class="over-limit">Fahrzeug ist für diesen Zeitraum bereits reserviert.</p>`:'')+
       (repeated?'<p class="over-limit">Diese Anlage ist an diesem Tag bereits eingeplant.</p>':'')+
+      (excess?`<p class="over-limit"><b>Nutzlast überschritten</b> · +${excess} kg</p>`:'')+
       hints.map(h=>`<p>${h}</p>`).join('');
     return !!(clash||repeated);
   }

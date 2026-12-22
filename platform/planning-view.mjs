@@ -1,5 +1,5 @@
 import {icon} from './tool-icons.mjs';
-import {kinds,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway,movableWeek} from './planning-model.mjs';
+import {kinds,vehicleUses,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway,movableWeek} from './planning-model.mjs';
 import {hours} from './planning-hours.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 
@@ -9,6 +9,12 @@ export function fmt(day,options={day:'numeric',month:'short'}) {
   const lang=document.documentElement.lang,key=lang+JSON.stringify(options);
   if (!formats.has(key)) formats.set(key,new Intl.DateTimeFormat(lang,{timeZone:'UTC',...options}));
   return formats.get(key).format(new Date(day));
+}
+export function vehicleSpecs(v){
+  if(!v)return '';
+  const size=[v.length,v.width,v.height];
+  return (v.payload?`<span><span>Nutzlast</span> <b>${esc(v.payload)} kg</b></span>`:'')+
+    (size.some(Boolean)?`<span><span>Laderaum (L × B × H)</span> <b>${size.map(n=>esc(n)||'–').join(' × ')} mm</b></span>`:'');
 }
 export const title = e => e.title||e.project||e.number||uiText(activities[e.activity]||kinds[e.kind]);
 export const onDay = (e,day) => e.start<=day && e.end>=day;
@@ -37,7 +43,17 @@ export function periodLabel(days,day,month) {
   return `<b><span>KW</span> ${weekNumber(start)}</b><span translate="no">${a} – ${fmt(end,{day:'numeric',month:'short',year:'numeric'})}</span>`;
 }
 
+function vehicleCard(e,trip){
+  const label=vehicleUses[e.vehicleUse],blocked=['block','inspection','service'].includes(e.vehicleUse);
+  return `<button type="button" class="booking compact fleet-reservation${blocked?' blocked':''}" ${trip?'data-trip-drag':''}
+    data-event="${esc(e.id)}" title="${esc([uiText(label),rangeLabel(e),times(e),e.title].filter(Boolean).join(' · '))}">
+    <span class="booking-top">${icon(blocked?'calendar':'truck')}<span>${label}</span></span>
+    ${e.title?`<strong translate="no">${esc(e.title)}</strong>`:''}
+    <small>${!e.from?'Ganztägig':e.start===e.end?times(e):fmt(e.start)+' '+e.from+' – '+fmt(e.end)+' '+e.to}</small>
+  </button>`;
+}
 export function card(e,people,clash,{style='',compact=false,trip=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
+  if(e.kind==='vehicle')return vehicleCard(e,trip);
   const name = [e.plantName,title(e)].filter(Boolean).join(' · '), label = activities[e.activity]||labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
   const time=compact?e.from:times(e);
   const showDates=!compact&&!time&&(isAway(e.kind)&&name===label||mobile&&e.start!==e.end&&e.kind==='work');
@@ -58,6 +74,7 @@ export function card(e,people,clash,{style='',compact=false,trip=false,adjustabl
     <span class="booking-top">${statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
     ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
     <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(caption)}</strong>${grips}
+    ${e.vehicle?.payload<e.weight?'<small class="over-limit">Nutzlast überschritten</small>':''}
     ${compact&&(e.status||e.vehicle)?`<small class="trip-data" translate="no">${esc([e.status?.name,e.vehicle?.plate].filter(Boolean).join(' · '))}</small>`:''}
     ${sub?`<small translate="no">${esc(sub)}</small>`:compact&&!people.length?'<small>Ohne Zuteilung</small>':''}
   </button>`;

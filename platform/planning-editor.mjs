@@ -1,3 +1,4 @@
+import {availability} from './planning-availability.mjs';
 import {initTrip,tripFields} from './planning-trip.mjs';
 import {vehicleConflict,transfer} from './planning-resources.mjs';
 import {teamFields,initProfile,currentRoster,sortControls} from './planning-team.mjs';
@@ -329,6 +330,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
             <input id="findAssignee" type="search" placeholder="Name oder Abteilung" aria-label="Mitarbeitende suchen">
             <button type="button" id="showSelected" aria-pressed="false"><span>Ausgewählt</span> <b id="selectedStaff"></b></button>
           </div>
+          ${writable?'<label class="inline" id="onlyFreeLabel"><input id="onlyFree" type="checkbox">Nur verfügbare Mitarbeitende <b id="freeNumber"></b></label>':''}
           <p id="noStaffFound" hidden>Keine Treffer</p>
           <div id="assign"></div>
           <p id="assignHint"></p>
@@ -362,7 +364,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
   const order=()=>state.orders.find(o=>o.id===$('order').value);
   const trip=initTrip(state,draft,order,writable);
   const delivery=()=>state.events.find(e=>e.linked&&e.orderId===$('order').value);
-  let selectedOnly=false;
+  let selectedOnly=false,freeIds=null;
   function filterAssignees() {
     const n=staffIds().length;
     if (!n) selectedOnly=false;
@@ -374,7 +376,8 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
     for (const row of rows) {
       const box=row.querySelector('input');
       const pastEnd=!box.checked&&!availableOn(people.get(box.value),$('start').value);
-      row.hidden=pastEnd||(selectedOnly?!box.checked:!row.textContent.toLocaleLowerCase().includes(term));
+      const unavailable=$('onlyFree')?.checked&&freeIds&&!freeIds.has(box.value);
+      row.hidden=pastEnd||unavailable&&!box.checked||(selectedOnly?!box.checked:!row.textContent.toLocaleLowerCase().includes(term));
     }
     $('noStaffFound').hidden=!term||!!$('assign').querySelector('label:not([hidden])');
   }
@@ -428,7 +431,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
     $('existing').onclick=()=>openBooking({state,save,event:scheduled,writable,defaults});
     const eligible=!draft.copy&&!event&&isDelivery&&selected&&!selected.deliveryOnHold&&!alreadyPlanned&&(orderWrite||selected.deliveryDate);
     $('syncLabel').hidden=!eligible;
-    $('sync').checked=Boolean(attached || eligible);
+    $('sync').checked=Boolean(attached || eligible&&!draft.fromFinder);
     updateDate();
   }
   function updateDate() {
@@ -458,6 +461,12 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
       $('durationUnit').textContent=n===1?'Tag':'Tage';
       $('shorter').disabled=n<=1;
       $('longer').disabled=v.end>='9998-12-31';
+    }
+    if(writable){
+      const result=availability({...v,id:event?.id},state.staff,state.events,calendar);
+      freeIds=result?new Set(result.free.map(x=>x.person.id)):null;
+      $('onlyFreeLabel').hidden=!result;
+      $('freeNumber').textContent=result?freeIds.size:'';
     }
     filterAssignees();
     const blocked=trip.check({...v,id:event?.id},calendar);
@@ -490,6 +499,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
       $('allow').checked=false;
       update();
     }});
+    $('weight').oninput=update;
     let lastStart=draft.start;
     form.onchange=({target})=>{
       if (target.id==='allow') return;

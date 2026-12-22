@@ -1,9 +1,9 @@
 import {icon} from './tool-icons.mjs';
 import {uiText} from '../ui/locale-text.mjs';
-import {deliveryHints} from './planning-resources.mjs';
+import {deliveryHints,deliveryBacklog,excessWeight} from './planning-resources.mjs';
 import {addDays,calendarDays,monday,weekNumber,availableOn,fieldKinds,overlaps,activities,kinds} from './planning-model.mjs';
 import {weekLoad,hours} from './planning-hours.mjs';
-import {esc,fmt,personLabel,title,times,staffRows,onDay,statusDot,card} from './planning-view.mjs';
+import {esc,fmt,orderName,vehicleSpecs,personLabel,title,times,staffRows,onDay,statusDot,card} from './planning-view.mjs';
 
 export function rangeDays(day,range) {
   if(range==='month'||range==='list')return calendarDays(day,true);
@@ -55,10 +55,10 @@ export function fleetView({days,today,events,writable,people,vehicles,query,all,
     const trips=events.filter(e=>e.vehicleId===v.id);
     const match=[v.name,v.purpose,v.plate].some(name=>name.toLocaleLowerCase().includes(query));
     if(!trips.length&&(v.retired||!match))return '';
-    return `<div class="fleet-line"><div class="fleet-id" translate="no"><strong>${esc(v.name)}</strong>
-      <b>${esc(v.plate)}</b><small>${esc(v.purpose)}</small>${v.retired?'<span translate="yes">Ausser Betrieb</span>':''}</div>
+    return `<div class="fleet-line"><div class="fleet-id"><strong translate="no">${esc(v.name)}</strong>
+      <b translate="no">${esc(v.plate)}</b><small translate="no">${esc(v.purpose)}</small><small class="fleet-specs">${vehicleSpecs(v)}</small>${v.retired?'<span translate="yes">Ausser Betrieb</span>':''}</div>
       ${days.map(date=>{
-        const items=trips.filter(e=>onDay(e,date));
+        const items=trips.filter(e=>onDay(e,date)&&!(e.kind==='vehicle'&&date===e.end&&e.to==='00:00'));
         return `<div data-trip-date="${date}" ${!v.retired?`data-slot-vehicle="${v.id}"`:''} class="vehicle-day ${date===today?'today':''}">
           ${items.map(e=>card(e,e.staffIds.map(id=>people.get(id)),all.some(o=>o.id!==e.id&&e.vehicleId===o.vehicleId&&overlaps(e,o)),{compact:true,trip:writable&&!e.weekdays&&(!e.linked||canMoveDelivery)})).join('')}
           ${writable&&!v.retired?`<button data-vehicle="${v.id}" data-add="${date}" aria-label="${esc(v.name)} · ${fmt(date)}">${icon('plus')}</button>`:''}
@@ -90,17 +90,45 @@ export function deliveryList({days,day,today,range,events,people,writable,canMov
   return rows||'<div class="plan-empty"><strong>Keine Termine</strong></div>';
 }
 
-export function alerts(visible,state,today,calendar) {
+function alerts(visible,state,today,calendar) {
   const tracked=state.events.some(e=>e.activity==='test');
   const done=state.resources.statuses.some(t=>t.done);
   const warnings=visible.flatMap(e=>{
     if(e.status?.done||!fieldKinds.includes(e.kind))return [];
     const hints=deliveryHints(e,state.events,tracked,calendar.holidays);
+    if(excessWeight(e.vehicle,e.weight))hints.push('Nutzlast überschritten');
     if(!e.staffIds.length)hints.push('Ohne Zuteilung');
     if(e.end<today&&done&&e.status)hints.push('Termin überschritten');
     if(e.staffIds.some(id=>state.events.some(o=>o.id!==e.id&&o.staffIds.includes(id)&&overlaps(e,o,calendar.holidays))))hints.push('Doppelbelegung');
     return hints.length?[`<button data-event="${esc(e.id)}"><b translate="no">${fmt(e.start)} · ${esc([e.plantName,title(e)].filter(Boolean).join(' · '))}</b>
       <span>${hints.map(h=>esc(uiText(h))).join(' · ')}</span></button>`]:[];
   });
-  return warnings.length?`<details><summary><b>${warnings.length}</b> <span>Termine prüfen</span></summary><div>${warnings.join('')}</div></details>`:'';
+  return warnings;
+}
+
+export function deliveryPanel({visible,state,today,calendar,orderId,query,writable,active}) {
+  const {pending,reschedule}=deliveryBacklog(state);
+  const match=(id,...fields)=>(!orderId||id===orderId)&&(!query||fields.some(s=>s?.toLocaleLowerCase().includes(query)));
+  const open=pending.filter(({order:o,plant:p})=>match(o.id,o.number,o.project,p?.name));
+  const move=reschedule.filter(e=>match(e.orderId,e.number,e.project,e.plantName,e.title,e.status.name,e.location));
+  const warnings=alerts(visible,state,today,calendar);
+  const groups=[
+    ['pending','Noch einzuplanen',open.length],
+    ['move','Neu planen',move.length],
+    ['warning','Termine prüfen',warnings.length]
+  ].filter(([, ,n])=>n);
+  if(!groups.length)return '';
+  const current=groups.find(([key])=>active===key);
+  const buttons=groups.map(([key,label,n])=>`<button class="delivery-toggle" data-panel="${key}" aria-expanded="${active===key}" aria-controls="deliveryRows">
+    <b>${n}</b><span>${label}</span>${icon('down')}</button>`).join('');
+  let content='';
+  if(current&&active==='pending')content=`<p>Offene Aufträge und Anlagen ohne eigene Lieferung · alle Zeiträume</p>`+
+    open.map(({order:o,plant:p})=>`<button data-pending="${esc(o.id)}" data-plant="${esc(p?.id)}" ${writable?'':'disabled'}>
+      <b translate="no">${esc([orderName(o),p?.name].filter(Boolean).join(' · '))}</b>
+      ${writable?'<span>Einplanen</span>':''}</button>`).join('');
+  if(current&&active==='move')content=`<p>Termine mit einem Status für die Neuplanung · alle Zeiträume</p>`+
+    move.map(e=>`<button data-event="${esc(e.id)}"><b translate="no">${fmt(e.start,{day:'2-digit',month:'2-digit',year:'numeric'})} · ${esc([e.number,title(e),e.plantName].filter(Boolean).join(' · '))}</b>
+      <span translate="no">${statusDot(e)} ${esc(e.status.name)}</span></button>`).join('');
+  if(current&&active==='warning')content=warnings.join('');
+  return `<div class="delivery-badges">${buttons}</div><div id="deliveryRows" ${current?'':'hidden'}>${content}</div>`;
 }
