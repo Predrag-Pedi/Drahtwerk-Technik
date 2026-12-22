@@ -11,6 +11,8 @@ import {calendarDays,weekNumber,addDays,validateBooking,overlaps,colours,shiftBo
 import {calendarOf,defaultWeek,weekTotal,validateWeek,distribute,validateYear,publicEvents,suggestions,weekLoad,plannedMinutes,weekdayCounts} from '../platform/planning-hours.mjs';
 import {firstOccurrence,visibleRuns,occurs} from '../platform/planning-model.mjs';
 import {bookingGroups,weekView} from '../platform/planning-view.mjs';
+import {partTime} from '../platform/planning-shifts.mjs';
+import {transfer,deliveryHints,weekCopies} from '../platform/planning-resources.mjs';
 import {swissData} from '../server/swiss-holidays.mjs';
 import {pageTool,permissionsFor} from '../platform/model.mjs';
 
@@ -621,4 +623,170 @@ test('weekly cards show the department under the name, label timed work and clos
     assert.equal(html.match(/data-add=/g).length,1);
     assert.equal(html.match(/day-slot departed/g)?.length||0,mobile?0:6);
   }
+});
+
+const catalog={
+  groups:[{id:'g',name:'Werkstatt'}],
+  statuses:[{id:'s',name:'Montage bestätigt',colour:'#178843',done:false}],
+  vehicles:[{id:'v',name:'Transporter',plate:'ZH 000001',purpose:'Service'}]
+};
+test('personal hours respect breaks, short days, entry dates, holidays and recurring assignments',()=>{
+  const normal=defaultWeek(),days=calendarDays(start);
+  const week=partTime(normal.map((s,i)=>i===4?null:s),80,weekTotal(normal));
+  assert.equal(weekTotal(week),1920);
+  assert.equal(partTime(normal,50,2400)[1].pause,'');
+  assert.equal(weekTotal(partTime(normal,66.67,2520)),1680);
+  assert.throws(()=>partTime(normal,110,2400),{status:400});
+  const staff=[{...person,id:'p',week}],calendar=calendarOf({staff});
+  const job={...booking,end:days[4],weekdays:[0,1,2,3,4],skipHolidays:true};
+  assert.equal(plannedMinutes(job,calendar),1920);
+  calendar.holidays.set(next,{date:next,part:'full'});
+  const load=weekLoad(staff,[job],days,calendar);
+  assert.equal(load.target,1920);
+  assert.equal(load.planned,1440);
+  assert.equal(load.remaining,0);
+  assert.equal(weekLoad([{...staff[0],firstDay:days[2]}],[],days,calendar).target,960);
+  assert.throws(()=>validateBooking(booking,[{...staff[0],firstDay:next}]),{status:400});
+  assert.equal(plannedMinutes({...booking,start:days[4],end:days[4]},calendar),480);
+});
+test('team configuration belongs to the company, appearance to the viewer including read-only users',async t=>{
+  const {api,add}=await setup(t),a=await add(),b=await add('Montage');
+  const resources=(value,revision=0,user)=>api('resources','POST',{value,revision},user);
+  assert.equal((await resources(catalog,0,'reader')).status,403);
+  assert.equal((await resources({...catalog,vehicles:catalog.vehicles.concat({...catalog.vehicles[0],id:'x',plate:'zh000001'})})).status,400);
+  assert.equal((await resources(catalog)).status,201);
+  assert.equal((await resources(catalog)).status,409);
+  assert.deepEqual((await api('','GET',undefined,'other')).data.resources.groups,[]);
+  assert.equal((await api('staff/'+a.id,'PUT',{revision:1,value:{...a,groupId:'g',week:defaultWeek()}})).status,200);
+  assert.equal((await resources({...catalog,groups:[]},1)).status,409);
+  const layout={order:[b.id,a.id],grouped:true,collapsed:['g']};
+  const store=(staffIds,layout,user='reader')=>api('view','PUT',{staffIds,layout},user);
+  assert.equal((await store(null,layout)).status,200);
+  assert.equal((await store(null,{...layout,order:[b.id,b.id]})).status,400);
+  assert.equal((await store(null,layout,'other')).status,400);
+  assert.equal((await store(null,layout,'solo')).status,403);
+  assert.deepEqual((await store([a.id])).data.layout,layout);
+  assert.deepEqual((await api('','GET',undefined,'reader')).data.visibleStaff,[a.id]);
+  assert.equal((await api()).data.layout,undefined);
+});
+
+test('plant deliveries keep the main date, reservations are exclusive even on order edits',async t=>{
+  const {api,db,add}=await setup(t),a=await add();
+  const value={...order,id:'ab',plants:[{id:'hv',name:'HV',notes:'secret'},{id:'uv',name:'UV'}]};
+  db.prepare("UPDATE records SET data=? WHERE company_id='one' AND area='orders' AND id='ab'").run(JSON.stringify(value));
+  const {data}=await api('resources','POST',{revision:0,value:catalog});
+  assert.deepEqual(data.orders[0].plants,[{id:'hv',name:'HV'},{id:'uv',name:'UV'}]);
+  const post=(v,user)=>api('events','POST',{value:v,revision:0,orderRevision:1,allowOverlap:true},user);
+  const main={...data.events[0],plantId:'hv',statusId:'s',vehicleId:'v',staffIds:[a.id],from:'07:00',arrival:'08:30',to:'11:00',
+    equipment:'Kran',fieldCount:2,weight:600.5,contact:'Bauleitung',phone:'00'};
+  for(const invalid of [{plantId:'foreign'},{arrival:'12:00'},{fieldCount:1.5},{vehicleId:'x'},{statusId:'x'}])
+    assert.equal((await post({...main,...invalid})).status,400);
+  assert.equal((await post(main)).status,201);
+  const extra={...main,plantId:'uv',linked:false,start:next,end:next,staffIds:[]};
+  assert.equal((await post(extra,'writer')).status,403);
+  const result=await post(extra);
+  assert.equal(result.status,201);
+  assert.equal(result.data.orders[0].deliveryDate,start);
+  assert.deepEqual(result.data.events.map(e=>e.plantName).sort(),['HV','UV']);
+  assert.equal((await post({...extra,vehicleId:''})).status,409);
+  const independent={...booking,kind:'delivery',title:'Service',vehicleId:'v',staffIds:[],from:'10:59',to:'13:00'};
+  assert.equal((await post(independent)).status,409);
+  assert.equal((await post({...independent,from:'11:00'})).status,201);
+  const patch=(revision,deliveryDate,status='progress')=>api('/api/company/orders/ab','PATCH',{revision,value:{...value,deliveryDate,status}});
+  assert.equal((await patch(1,next)).status,409);
+  assert.equal((await patch(1,start,'cancelled')).status,200);
+  assert.ok(!(await api()).data.events.some(e=>e.orderId==='ab'));
+  assert.equal((await api('resources','POST',{revision:1,value:{...catalog,statuses:[]}})).status,409);
+  assert.equal((await post({...independent,start:next,end:next})).status,201);
+  assert.equal((await patch(2,start)).status,409);
+  assert.equal((await api()).data.orders[0].status,'cancelled');
+});
+
+test('moving, adding and copying staff preserve shared work and never duplicate vehicle reservations',async t=>{
+  const {api,add}=await setup(t),a=await add(),b=await add('Montage'),c=await add('Service');
+  const work={...booking,staffIds:[a.id,b.id]},range={start:next,end:next};
+  const result=await api('events','POST',{revision:0,value:work});
+  const job=result.data.events.find(e=>e.id===result.data.savedId);
+  assert.deepEqual(transfer(job,a.id,c.id,range,'add').staffIds,[a.id,b.id,c.id]);
+  assert.equal(transfer(job,a.id,c.id,range,'add').start,start);
+  const delivery={...job,kind:'delivery',statusId:'s',vehicleId:'v',linked:true,orderId:'ab',plantId:'hv'};
+  const copy=transfer(delivery,a.id,c.id,range,'copy');
+  for(const key of ['id','revision','vehicleId','statusId'])assert.ok(!(key in copy));
+  assert.equal(copy.plantId,'hv');
+  assert.equal(copy.linked,false);
+  const moved=transfer(job,a.id,c.id,range,'move');
+  const put=replaceWith=>api('events/'+job.id,'PUT',{revision:job.revision,onlyStaffId:a.id,replaceWith,value:moved});
+  assert.equal((await put(b.id)).status,400);
+  const response=await put(c.id);
+  assert.equal(response.status,200);
+  const saved=response.data.events.filter(e=>e.kind==='work').sort((a,b)=>a.start.localeCompare(b.start));
+  assert.deepEqual(saved.map(e=>[e.start,...e.staffIds]),[[start,b.id],[next,c.id]]);
+  assert.equal((await put(c.id)).status,409);
+});
+
+test('week copying clips series to visible people, observes holidays and rolls back every entry on conflicts',async t=>{
+  const {api,add}=await setup(t),a=await add(),b=await add('Montage');
+  const target=addDays(start,7);
+  const source={...booking,start:addDays(start,-4),end:addDays(start,9),weekdays:[0,1,2,3,4],
+    except:[next],staffIds:[a.id,b.id]};
+  const calendar=calendarOf({});
+  calendar.holidays.set(addDays(target,3),{part:'full',date:addDays(target,3)});
+  const copies=weekCopies([source,{...source,kind:'school'},{...source,kind:'delivery'}],[a],start,target,calendar);
+  assert.deepEqual(copies.map(c=>[c.start,c.end,c.staffIds]),[0,2,4].map(i=>[addDays(target,i),addDays(target,i),[a.id]]));
+  assert.ok(copies.every(c=>!c.weekdays&&!c.except));
+  const post=async(date,kind='work')=>{
+    const res=await api('events','POST',{revision:0,value:{...booking,start:date,end:date,staffIds:[a.id,b.id],kind}});
+    assert.equal(res.status,201);
+    return {id:res.data.savedId,revision:1};
+  };
+  const items=[await post(start),await post(next)],away=await post(addDays(target,1),'school');
+  const send=(extra,user)=>api('copy-week','POST',{value:{source:start,target,items,staffIds:[a.id],...extra}},user);
+  assert.equal((await send({},'reader')).status,403);
+  assert.equal((await send({items:[away]})).status,409);
+  assert.equal((await send({})).status,409);
+  assert.ok(!(await api()).data.events.some(e=>e.start===target));
+  const result=await send({target:addDays(target,7)});
+  assert.equal(result.status,201);
+  const copied=result.data.events.filter(e=>e.start>=addDays(target,7));
+  assert.deepEqual(copied.map(e=>e.staffIds),[[a.id],[a.id]]);
+  assert.equal((await send({items:[{...items[0],revision:0}]})).status,409);
+});
+
+test('production warnings distinguish installations and still cover order-wide testing',()=>{
+  const trip={...booking,kind:'delivery',orderId:'ab',plantId:'hv'};
+  const check={...booking,kind:'work',activity:'test',orderId:'ab',start:next,end:next};
+  assert.deepEqual(deliveryHints(trip,[{...check,plantId:'uv'}]),[]);
+  assert.deepEqual(deliveryHints(trip,[check]),['Prüfung nach der Lieferung']);
+  assert.deepEqual(deliveryHints(trip,[{...check,plantId:'hv',activity:'build'}]),['Keine Prüfung eingeplant','Fertigung nach der Lieferung']);
+});
+
+test('dragging a short work week shifts weekdays and exceptions for one member only',async t=>{
+  const {api,add}=await setup(t),a=await add(),b=await add('Montage'),c=await add('Service');
+  const job={...booking,end:addDays(start,4),staffIds:[a.id,b.id],weekdays:[0,1,2,3,4],except:[next]};
+  const {data}=await api('events','POST',{revision:0,value:job});
+  const range=shiftBooking(job,'move',1);
+  assert.deepEqual(range.weekdays,[1,2,3,4,5]);
+  assert.deepEqual(range.except,[addDays(next,1)]);
+  const value=transfer(job,a.id,c.id,range,'move');
+  const response=await api('events/'+data.savedId,'PUT',{revision:1,value,onlyStaffId:a.id,replaceWith:c.id});
+  assert.equal(response.status,200);
+  const after=response.data.events.find(e=>e.id===response.data.savedId);
+  assert.deepEqual(after.weekdays,range.weekdays);
+  assert.deepEqual(after.except,range.except);
+  assert.deepEqual(after.staffIds,[c.id]);
+  assert.deepEqual(response.data.events.find(e=>e.id===data.savedId).staffIds,[b.id]);
+  assert.throws(()=>transfer({...job,end:addDays(start,60)},a.id,c.id,range,'move'),{status:400});
+});
+
+test('removing a holiday cannot reactivate an overlapping vehicle reservation',async t=>{
+  const {api}=await setup(t);
+  await api('resources','POST',{revision:0,value:catalog});
+  const set=(revision,days)=>api('holidays','POST',{revision,value:{year:2027,days}});
+  const day={date:next,label:'Feiertag',part:'full'};
+  assert.equal((await set(0,[day])).status,201);
+  const post=value=>api('events','POST',{revision:0,value:{...booking,kind:'assembly',staffIds:[],vehicleId:'v',...value}});
+  assert.equal((await post({weekdays:[1],end:addDays(next,7)})).status,201);
+  assert.equal((await post({start:next,end:next})).status,201);
+  assert.equal((await set(1,[])).status,409);
+  assert.deepEqual((await api()).data.years[0].days,[day]);
 });

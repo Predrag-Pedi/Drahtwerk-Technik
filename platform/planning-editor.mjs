@@ -1,7 +1,10 @@
+import {initTrip,tripFields} from './planning-trip.mjs';
+import {vehicleConflict,transfer} from './planning-resources.mjs';
+import {teamFields,initProfile,currentRoster,sortControls} from './planning-team.mjs';
 import {can} from './client.mjs';
 import {icon} from './tool-icons.mjs';
 import {swissDay} from './model.mjs';
-import {weekday,firstOccurrence,kinds,fieldKinds,activities,activityKind,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays,afterDeparture,availableOn,validDay} from './planning-model.mjs';
+import {weekday,firstOccurrence,kinds,fieldKinds,activities,activityKind,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays,beforeEntry,afterDeparture,availableOn,validDay} from './planning-model.mjs';
 import {esc,fmt,personLabel,orderName,times,title} from './planning-view.mjs';
 import {initRepeat,plannedText,repeatFields,shiftButtons} from './planning-repeat.mjs';
 import {calendarOf,publicEvents} from './planning-hours.mjs';
@@ -83,17 +86,22 @@ function importTeam({state,save,available}) {
   };
 }
 
-export function openStaffFilter(staff,selected,persist) {
+export function openStaffFilter({staff,layout,resources},selected,persist) {
   const dialog=$('staffFilter');
   const chosen=selected?new Set(selected):null;
-  const today=swissDay();
-  const current=staff.filter(p=>availableOn(p,today)),former=staff.filter(p=>!availableOn(p,today));
-  const rows=people=>people.map(p=>`<label class="inline"><input type="checkbox" name="staff" value="${esc(p.id)}" ${!chosen||chosen.has(p.id)?'checked':''}>${personLabel(p)}</label>`).join('');
+  const current=currentRoster(staff),former=staff.filter(p=>!current.includes(p));
+  const rows=people=>people.map(p=>`<div class="sort-row"><label class="inline"><input type="checkbox" name="staff" value="${esc(p.id)}" ${!chosen||chosen.has(p.id)?'checked':''}>${personLabel(p)}</label>
+    <button type="button" data-step="-1" aria-label="Nach oben">↑</button><button type="button" data-step="1" aria-label="Nach unten">↓</button>
+    <button type="button" data-grab aria-label="Reihenfolge ändern">⠿</button></div>`).join('');
   dialog.innerHTML=heading('staffFilterTitle','Mitarbeitende filtern')+`
     <form id="staffFilterForm">
       <div class="booking-body">
         <p>Die Auswahl gilt nur für deinen Mitarbeiterplan. Im Lieferplan siehst du weiterhin alle freigegebenen Termine.</p>
-        <input id="staffSearch" type="search" placeholder="Name oder Abteilung" aria-label="Mitarbeitende suchen" autofocus>
+        <div class="assignment-title">
+          <label class="inline" ${resources.groups.length?'':'hidden'}><input id="grouped" type="checkbox" ${layout?.grouped?'checked':''}>Nach Gruppen anzeigen</label>
+          <button type="button" id="sortNames">Alphabetisch sortieren</button>
+        </div>
+        <input id="staffSearch"  type="search" placeholder="Name oder Abteilung" aria-label="Mitarbeitende suchen" autofocus>
         <div class="assignment-title"><label class="inline"><input id="checkMatches" type="checkbox">Alle sichtbaren auswählen</label>
           <button type="button" id="clearStaff">Auswahl leeren</button></div>
         <div class="account-list">${rows(current)}
@@ -108,7 +116,7 @@ export function openStaffFilter(staff,selected,persist) {
   show(dialog);
   const form=$('staffFilterForm'),all=$('checkMatches'),search=$('staffSearch'),past=form.querySelector('details');
   const boxes=[...form.querySelectorAll('input[name=staff]')];
-  const visible=()=>boxes.filter(box=>!box.parentElement.hidden&&(!past||past.open||!past.contains(box)));
+  const visible=()=>boxes.filter(box=>!box.closest('.sort-row').hidden&&(!past||past.open||!past.contains(box)));
   const selectedIds=()=>boxes.filter(b=>b.checked).map(b=>b.value);
   function update() {
     const shown=visible(),count=shown.filter(box=>box.checked).length,n=selectedIds().length;
@@ -121,9 +129,9 @@ export function openStaffFilter(staff,selected,persist) {
   }
   search.oninput=()=>{
     const term=search.value.toLocaleLowerCase().trim();
-    for (const box of boxes) box.parentElement.hidden=!box.parentElement.textContent.toLocaleLowerCase().includes(term);
+    for (const box of boxes) box.closest('.sort-row').hidden=!box.parentElement.textContent.toLocaleLowerCase().includes(term);
     if (past) {
-      past.hidden=!past.querySelector('label:not([hidden])');
+      past.hidden=!past.querySelector('.sort-row:not([hidden])');
       past.open=!!term;
     }
     update();
@@ -132,7 +140,8 @@ export function openStaffFilter(staff,selected,persist) {
   all.onchange=()=>{for (const box of visible()) box.checked=all.checked;};
   form.onchange=update;
   $('clearStaff').onclick=()=>{for (const box of boxes) box.checked=false;update();};
-  const apply=ids=>submit(dialog,async()=>{await persist(ids);dialog.close();});
+  const getLayout=sortControls(form,past,layout);
+  const apply=ids=>submit(dialog,async()=>{await persist(ids,getLayout());dialog.close();});
   $('showEveryone').onclick=()=>apply(null);
   form.onsubmit=event=>{
     event.preventDefault();
@@ -148,7 +157,7 @@ export function openTeam({state,save,id,onAdded}) {
   const taken=new Set(state.staff.filter(p=>p!==person).map(p=>p.userId));
   const available=(state.accounts||[]).filter(a=>!taken.has(a.id));
   const current=available.find(a=>a.id===person?.userId);
-  const used=new Set(state.staff.filter(p=>availableOn(p,swissDay())&&p!==person).map(p=>p.colour));
+  const used=new Set(currentRoster(state.staff).filter(p=>p!==person).map(p=>p.colour));
   const colour=person?.colour||nextColour(used);
   const palette=[...new Set([...colours,...state.staff.map(p=>p.colour)])];
   dialog.innerHTML=heading('teamTitle','Team verwalten')+`
@@ -166,6 +175,7 @@ export function openTeam({state,save,id,onAdded}) {
         <p>Personen ohne Benutzerkonto haben keinen Zugriff. Die Firmenverwaltung vergibt die Rechte für bestehende Konten.</p>
         <label>Name<input name="name" required maxlength="160" autocomplete="off" value="${esc(person?.name)}"></label>
         <label>Funktion oder Abteilung<input name="role" maxlength="80" placeholder="z. B. Werkstatt" value="${esc(person?.role)}"></label>
+        ${teamFields(person)}
         <fieldset class="swatches"><legend>Farbe im Plan</legend>
           ${palette.map(c=>`<label style="--person:${c};--ink:${darkInk(c)?'#000':'#fff'}" title="${c}"><input type="radio" name="colour" value="${c}" aria-label="${c}" ${c===colour?'checked':''}>${icon('check')}</label>`).join('')}
         </fieldset>
@@ -194,6 +204,7 @@ export function openTeam({state,save,id,onAdded}) {
   }
   if ($('findStaff')) searchRows($('findStaff'),()=>dialog.querySelectorAll('.team-list>button'));
   for (const b of dialog.querySelectorAll('[data-person]')) b.onclick=()=>openTeam({state,save,id:b.dataset.person});
+  const profile=initProfile(person,state,save,next=>{state=next;});
   const form=$('personForm'), name=form.elements.namedItem('name'), user=$('linkedUser');
   if (person) {
     const leaving=$('leaving'),last=$('lastDay'),issues=$('departureConflicts');
@@ -254,20 +265,27 @@ export function openTeam({state,save,id,onAdded}) {
     if (person && value.userId && value.userId!==person.userId && state.events.some(e=>e.staffIds.includes(person.id)) &&
       !confirmMessage('Auch bisherige Einsätze mit diesem Konto verknüpfen?')) return;
     submit(dialog,async()=>{
-      const next=await save('staff',person,value);
+      const next=await save('staff',person,{...value,...profile()});
       if (onAdded) onAdded(next,next.savedId);
       dialog.close();
     });
   };
 }
 
-export function openBooking({state,save,event,writable,defaults}) {
-  const dialog=$('editor'), draft=event||defaults,calendar=calendarOf(state);
+export function bookingCopy(event) {
+  const copy={...event,linked:false,copy:true,vehicleId:'',statusId:''};
+  delete copy.id;
+  delete copy.revision;
+  return copy;
+}
+
+export function openBooking({state,save,event,writable,defaults,moved}) {
+  const dialog=$('editor'), draft=moved?{...event,...moved}:event||defaults,calendar=calendarOf(state);
   const orderAccess=can('orders'), orderWrite=can('orders',true);
   const existing=event?.revision>0;
   const orderOptions=state.orders.filter(o=>o.status!=='cancelled'||o.id===draft.orderId);
   const canPick=orderAccess&&!event?.linked;
-  dialog.innerHTML=heading('editorTitle',!writable?'Einsatzdetails':event?'Einsatz bearbeiten':'Neu einplanen')+`
+  dialog.innerHTML=heading('editorTitle',!writable?'Einsatzdetails':event?'Einsatz bearbeiten':draft.copy?'Einsatz kopieren':'Neu einplanen')+`
     <form id="bookingForm">
     <div class="booking-body">
       <fieldset class="fields" ${writable?'':'disabled'}>
@@ -277,6 +295,7 @@ export function openBooking({state,save,event,writable,defaults}) {
           ${option('','Ohne Auftrag')+orderOptions.map(o=>option(o.id,orderName(o),true)).join('')}
           ${!orderAccess&&draft.orderId?option(draft.orderId,orderName(draft),true):''}</select>
         </label>
+        <label class="wide" id="plantField">Anlage<select id="plantId"></select></label>
         <div class="wide order-source">
           <a id="orderLink" hidden>Auftrag öffnen ${icon('up')}</a>
           <label class="inline" id="syncLabel" hidden><input type="checkbox" id="sync">Lieferdatum im Auftrag verwenden</label>
@@ -300,9 +319,10 @@ export function openBooking({state,save,event,writable,defaults}) {
           <label class="inline"><input type="checkbox" id="wholeDay" ${draft.from?'':'checked'}>Ganztägig</label>
           ${writable?'<button type="button" data-portion="am">Vormittag</button><button type="button" data-portion="pm">Nachmittag</button>':''}
         </div>
-        <label id="fromLabel">Beginn<input type="time" id="from" value="${draft.from||'08:00'}"></label>
+        <label id="fromLabel"><span id="fromTitle">Beginn</span><input type="time" id="from" value="${draft.from||'08:00'}"></label>
         <label id="toLabel">Ende<input type="time" id="to" value="${draft.to||'12:00'}"></label>
         <p class="wide" id="timeHint" hidden>Die Uhrzeit gilt an jedem gewählten Tag.</p>
+        ${tripFields(state,draft)}
         <div class="wide">
           <div class="assignment-title"><strong>Mitarbeitende</strong>${writable&&!$('teamEditor').open?'<button type="button" id="newPerson">+ Mitarbeiter hinzufügen</button>':''}</div>
           <div id="assignmentFilter" hidden>
@@ -316,12 +336,13 @@ export function openBooking({state,save,event,writable,defaults}) {
           <div id="conflicts" role="status" hidden></div>
           <label id="agreement" class="inline" hidden><input type="checkbox" id="allow">Trotz Doppelbelegung einplanen</label>
         </div>
-        <label class="wide">Einsatzort<input id="place" maxlength="200" value="${esc(draft.location)}"></label>
+        <label class="wide"><span id="placeTitle">Einsatzort</span><input id="place" maxlength="200" value="${esc(draft.location)}"></label>
         <label class="wide">Notizen<textarea id="notes" maxlength="2000" rows="2">${esc(draft.notes)}</textarea></label>
       </fieldset>
       <p role="alert"></p>
     </div>
     <div class="modal-foot">
+      ${writable&&existing&&(!event.orderId||orderAccess)?'<button type="button" id="duplicate">Kopieren</button>':''}
       ${writable&&existing?`<button type="button" id="remove" class="danger">${event.linked?'Zuteilung entfernen':'Löschen'}</button>`:''}
       <button type="button" data-close>${writable?'Abbrechen':'Schliessen'}</button>
       ${writable?'<button class="primary" type="submit">Speichern</button>':''}
@@ -339,6 +360,7 @@ export function openBooking({state,save,event,writable,defaults}) {
   const staffIds=()=>Array.from($('assign').querySelectorAll(':checked'),el=>el.value);
   const people=new Map(state.staff.map(p=>[p.id,p]));
   const order=()=>state.orders.find(o=>o.id===$('order').value);
+  const trip=initTrip(state,draft,order,writable);
   const delivery=()=>state.events.find(e=>e.linked&&e.orderId===$('order').value);
   let selectedOnly=false;
   function filterAssignees() {
@@ -374,11 +396,15 @@ export function openBooking({state,save,event,writable,defaults}) {
   }
   choices(draft.staffIds);
   const changed=()=>{$('allow').checked=false;update();};
-  const repeat=initRepeat(draft,calendar,writable,changed);
-  const portions=shiftButtons(calendar,changed);
+  const personalCalendar=()=>{
+    const ids=staffIds();
+    return ids.length===1&&people.get(ids[0])?.week?{...calendar,week:people.get(ids[0]).week}:calendar;
+  };
+  const repeat=initRepeat(draft,calendar,writable,changed,personalCalendar);
+  const portions=shiftButtons(personalCalendar,changed);
   function value(strict=false) {
     const linked=$('sync').checked, full=$('wholeDay').checked;
-    return repeat({title:$('jobTitle').value,kind:$('kind').value,activity:activity.value,orderId:$('order').value,linked,
+    return repeat({...trip.read($('kind').value),title:$('jobTitle').value,kind:$('kind').value,activity:activity.value,orderId:$('order').value,linked,
       start:$('start').value,end:linked?$('start').value:$('end').value,from:full?'':$('from').value,to:full?'':$('to').value,
       staffIds:staffIds(),location:$('place').value,notes:$('notes').value},strict);
   }
@@ -387,6 +413,7 @@ export function openBooking({state,save,event,writable,defaults}) {
   function updateSource() {
     const away=isAway($('kind').value);
     if (away) $('order').value='';
+    trip.source();
     const selected=order(), scheduled=delivery();
     const isDelivery=$('kind').value==='delivery';
     $('activityField').hidden=!isDelivery&&$('kind').value!=='work';
@@ -399,14 +426,14 @@ export function openBooking({state,save,event,writable,defaults}) {
     const alreadyPlanned=isDelivery&&scheduled?.revision>0&&!event;
     $('existing').hidden=!alreadyPlanned;
     $('existing').onclick=()=>openBooking({state,save,event:scheduled,writable,defaults});
-    const eligible=!event&&isDelivery&&selected&&!selected.deliveryOnHold&&!alreadyPlanned&&(orderWrite||selected.deliveryDate);
+    const eligible=!draft.copy&&!event&&isDelivery&&selected&&!selected.deliveryOnHold&&!alreadyPlanned&&(orderWrite||selected.deliveryDate);
     $('syncLabel').hidden=!eligible;
     $('sync').checked=Boolean(attached || eligible);
     updateDate();
   }
   function updateDate() {
     const linked=$('sync').checked, selected=order(), booked=delivery();
-    if (linked && selected?.deliveryDate) $('start').value=selected.deliveryDate;
+    if (linked && !moved && selected?.deliveryDate) $('start').value=selected.deliveryDate;
     $('start').disabled=linked&&!orderWrite;
     $('end').disabled=linked;
     if (linked || $('end').value<$('start').value) $('end').value=$('start').value;
@@ -433,11 +460,13 @@ export function openBooking({state,save,event,writable,defaults}) {
       $('longer').disabled=v.end>='9998-12-31';
     }
     filterAssignees();
+    const blocked=trip.check({...v,id:event?.id},calendar);
+    const early=v.staffIds.some(id=>beforeEntry(v,people.get(id)?.firstDay));
     const outside=v.staffIds.some(id=>afterDeparture(v,people.get(id)?.lastDay));
-    $('assignHint').classList.toggle('over-limit',outside);
-    $('assignHint').textContent=outside?'Der Einsatz liegt nach dem letzten Arbeitstag einer ausgewählten Person.':
+    $('assignHint').classList.toggle('over-limit',outside||early);
+    $('assignHint').textContent=early?'Der Einsatz liegt vor dem Eintritt einer ausgewählten Person.':outside?'Der Einsatz liegt nach dem letzten Arbeitstag einer ausgewählten Person.':
       v.staffIds.length?'':fieldKinds.includes(v.kind)?'Die Zuteilung ist auch später möglich.':'Mindestens eine Person auswählen.';
-    if (writable) form.querySelector('[type=submit]').disabled=outside;
+    if (writable) form.querySelector('[type=submit]').disabled=outside||early||blocked;
     portions();
     $('plannedHours').innerHTML=plannedText(v,calendar);
     const overlaps=overlapping({...v,id:event?.id},state,calendar);
@@ -454,8 +483,9 @@ export function openBooking({state,save,event,writable,defaults}) {
       update();
     };
     if ($('newPerson')) $('newPerson').onclick=()=>openTeam({state,save,onAdded:(next,id)=>{
-      state={...state,staff:next.staff,events:next.events,accounts:next.accounts};
+      state={...state,staff:next.staff,events:next.events,accounts:next.accounts,resources:next.resources};
       people.set(id,next.staff.find(p=>p.id===id));
+      Object.assign(calendar,calendarOf(state));
       choices([...staffIds(),id]);
       $('allow').checked=false;
       update();
@@ -475,14 +505,22 @@ export function openBooking({state,save,event,writable,defaults}) {
         activity.value=target.value==='delivery'?'delivery':'';
         updateSource();
       } else if (target.id==='order') updateSource();
-      else if (target.id==='sync') updateDate();
+      else if (target.id==='sync') {
+        if(!target.checked&&order()?.deliveryDate&&$('start').value===order().deliveryDate)
+          $('start').value=$('end').value=draft.start;
+        updateDate();
+      }
       else if (!['jobTitle','place','notes'].includes(target.id)) update();
       lastStart=$('start').value;
     };
     $('wholeDay').onchange=()=>{
       if($('wholeDay').checked||event?.from)return;
-      const s=calendar.week[weekday($('start').value)];
+      const s=personalCalendar().week[weekday($('start').value)];
       if(s){$('from').value=s.from;$('to').value=s.pause||s.to;}
+    };
+    if ($('duplicate')) $('duplicate').onclick=()=>{
+      openBooking({state,save,writable,defaults:bookingCopy(event)});
+      dialog.scrollTop=0;
     };
     if (existing) $('remove').onclick=()=>{
       const question=event.weekdays?'Die ganze Serie für alle zugeteilten Personen löschen?':event.linked?'Zuteilung, Uhrzeiten und Notizen entfernen? Der Liefertermin im Auftrag bleibt erhalten.':'Diesen Einsatz für alle zugeteilten Personen löschen?';
@@ -502,9 +540,11 @@ export function openBooking({state,save,event,writable,defaults}) {
   show(dialog);
 }
 
-export async function adjustBooking({state,save,event,range,staffId}) {
+export async function adjustBooking({state,save,event,range,staffId,targetId=staffId,copy=false}) {
+  if(targetId!==staffId||copy)return reassign({state,save,event,range,staffId,targetId,copy});
   const value={...event,...range},calendar=calendarOf(state);
   const orderRevision=state.orders.find(o=>o.id===event.orderId)?.revision;
+  if(vehicleConflict(value,state.events,calendar.holidays))throw Error('Fahrzeug ist für diesen Zeitraum bereits reserviert.');
   const persist=(onlyStaffId,allowOverlap)=>save('events',event,value,{onlyStaffId,allowOverlap,orderRevision});
   const group=event.staffIds.length>1;
   if (!group&&!event.linked&&!overlapping(value,state,calendar).length) return persist('',false);
@@ -549,5 +589,65 @@ export async function adjustBooking({state,save,event,range,staffId}) {
     });
   };
   update();
+  show(dialog);
+}
+
+function reassign({state,save,event,range,staffId,targetId,copy}) {
+  const dialog=$('adjustDialog'),calendar=calendarOf(state);
+  const person=id=>esc(state.staff.find(p=>p.id===id)?.name);
+  const mayCopy=!event.orderId||can('orders');
+  const shifted=event.start!==range.start,shared=fieldKinds.includes(event.kind);
+  dialog.innerHTML=heading('adjustTitle','Einsatz anpassen')+`
+    <form id="transferForm"><div class="booking-body">
+      <strong translate="no">${esc(title(event))}</strong>
+      <p translate="no">${person(staffId)} → ${person(targetId)}</p>
+      <div class="transfer-options">
+        <label class="inline"><input type="radio" name="mode" value="move">Einsatz verschieben</label>
+        ${mayCopy?'<label class="inline"><input type="radio" name="mode" value="copy">Einsatz kopieren</label>':''}
+        ${staffId!==targetId?'<label class="inline"><input type="radio" name="mode" value="add">Zum Einsatz hinzufügen</label>':''}
+      </div>
+      <p id="transferDate" translate="no"></p><p id="transferInfo"></p>
+      <div id="dragConflicts" role="status"></div>
+      <label class="inline" id="dragAgreement"><input type="checkbox" id="dragAllow">Trotz Doppelbelegung einplanen</label>
+      <p role="alert"></p>
+    </div><div class="modal-foot"><button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary">Speichern</button></div></form>`;
+  const form=$('transferForm'),mode=form.elements.mode,ok=form.querySelector('[type=submit]');
+  mode.value=copy&&mayCopy?'copy':'move';
+  const read=()=>transfer(event,staffId,targetId,range,mode.value);
+  function preview(){
+    const error=form.querySelector('[role=alert]');
+    ok.disabled=true;
+    error.textContent=$('transferDate').textContent=$('transferInfo').textContent='';
+    $('dragAgreement').hidden=$('dragConflicts').hidden=true;
+    $('dragAllow').checked=$('dragAllow').required=false;
+    try{
+      const value=read();
+      $('transferDate').textContent=fmt(value.start)+(value.end===value.start?'':' – '+fmt(value.end));
+      $('transferInfo').textContent=mode.value==='add'?'Der bisherige Termin bleibt bestehen.':
+        mode.value==='copy'?'Die Kopie ist unabhängig. Fahrzeug und Lieferstatus werden nicht übernommen.':
+        event.linked&&shifted?'Beim Speichern gilt das Lieferdatum auch im Auftrag.':
+        shifted&&shared&&event.staffIds.length>1?'Der Termin verschiebt sich für alle zugeteilten Personen.':'';
+      validateBooking(value,state.staff,mode.value==='copy'?null:event,calendar.holidays);
+      if(vehicleConflict(value,state.events,calendar.holidays))throw Error('Fahrzeug ist für diesen Zeitraum bereits reserviert.');
+      const clashes=overlapping(value,state,calendar);
+      $('dragAgreement').hidden=$('dragConflicts').hidden=!clashes.length;
+      $('dragAllow').required=!!clashes.length;
+      $('dragConflicts').innerHTML=conflictDetails(clashes,value.staffIds,state.staff);
+      ok.disabled=false;
+    }catch(e){error.textContent=e.message;}
+  }
+  form.onchange=e=>{if(e.target.name==='mode')preview();};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    submit(dialog,async()=>{
+      const split=mode.value==='move'&&shifted&&!shared&&event.staffIds.length>1;
+      await save('events',mode.value==='copy'?null:event,read(),{
+        ...(split?{onlyStaffId:staffId,replaceWith:targetId}:{}),
+        orderRevision:state.orders.find(o=>o.id===event.orderId)?.revision,allowOverlap:$('dragAllow').checked});
+      dialog.close();
+    });
+  };
+  preview();
   show(dialog);
 }

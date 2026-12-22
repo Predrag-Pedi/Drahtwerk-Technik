@@ -1,3 +1,4 @@
+import {validateWeek} from './planning-shifts.mjs';
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
 export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', compensation:'Kompensation', school:'Berufsschule', military:'Militär', sick:'Krankheit', accident:'Unfall', training:'Weiterbildung', away:'Abwesenheit'};
 export const fieldKinds = ['delivery','assembly','conversion'];
@@ -35,6 +36,9 @@ export const validDay = day => typeof day==='string' && /^\d{4}-\d\d-\d\d$/.test
   Number.isFinite(Date.parse(day)) && iso(day)===day;
 export const addDays = (day,n) => iso(Date.parse(day)+n*dayMs);
 export const durationDays = ({start,end})=>1+Math.round((Date.parse(end)-Date.parse(start))/dayMs);
+// A work week created with the weekday shortcut is safe to move as a unit.
+// Long-running series and recurring absences stay in the series editor.
+export const movableWeek=e=>e.kind==='work'&&e.weekdays&&durationDays(e)<=7;
 export function shiftBooking(event,edge,days) {
   let {start,end}=event;
   if (!Number.isInteger(days)||!['start','end','move'].includes(edge)||(event.linked&&edge!=='move')) return {start,end};
@@ -46,6 +50,11 @@ export function shiftBooking(event,edge,days) {
     const shift=Math.min(max-to,Math.max(min-from,delta));
     start=iso(from+shift);
     end=iso(to+shift);
+    if(movableWeek(event)){
+      const n=shift/dayMs;
+      return {start,end,weekdays:event.weekdays.map(w=>((w+n)%7+7)%7).sort(),
+        except:(event.except||[]).map(day=>addDays(day,n))};
+    }
   }
   return {start,end};
 }
@@ -67,7 +76,9 @@ export function calendarDays(day,month=false) {
 }
 
 // A dated departure is inclusive. Older inactive records have no known end date.
-export const availableOn = (p,day)=>p.lastDay ? day<=p.lastDay : p.active!==false;
+export const availableOn = (p,day)=>(!p.firstDay||day>=p.firstDay)&&(p.lastDay ? day<=p.lastDay : p.active!==false);
+export const beforeEntry=(event,firstDay)=>!!firstDay&&event.start<firstDay&&
+  !!firstOccurrence(event,undefined,{start:event.start,end:addDays(firstDay,-1)});
 export function afterDeparture(event,lastDay) {
   if (!lastDay||event.end<=lastDay) return false;
   return !!firstOccurrence(event,undefined,{start:addDays(lastDay,1),end:event.end});
@@ -79,7 +90,11 @@ export function validateStaff(value) {
   if (typeof value.active!=='boolean') invalid('Ungültiger Mitarbeiterstatus.');
   const lastDay=field(value.lastDay,10);
   if (lastDay && (!validDay(lastDay)||lastDay<'1000-01-01'||lastDay>'9998-12-31')) invalid('Letzten Arbeitstag prüfen.');
-  return {name, role:field(value.role,80), colour:value.colour.toLowerCase(), active:value.active, userId:field(value.userId,160),
+  const firstDay=field(value.firstDay,10),groupId=field(value.groupId,64);
+  if(firstDay&&(!validDay(firstDay)||firstDay<'1000-01-01'||firstDay>'9998-12-31'||(!value.active&&lastDay&&lastDay<firstDay)))
+    invalid('Eintritt und letzten Arbeitstag prüfen.');
+  const week=value.week==null?null:validateWeek(value.week);
+  return {...(groupId?{groupId}:{}),...(firstDay?{firstDay}:{}),...(week?{week}:{}),name, role:field(value.role,80), colour:value.colour.toLowerCase(), active:value.active, userId:field(value.userId,160),
     ...(!value.active&&lastDay?{lastDay}:{})};
 }
 function invalid(message) { throw Object.assign(Error(message),{status:400}); }
@@ -105,6 +120,23 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
   if (isAway(kind) && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
   const result={kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
   if (activity) result.activity=activity;
+  if(value.plantId) {
+    if(!orderId)invalid('Anlage und Auftrag prüfen.');
+    result.plantId=field(value.plantId,200);
+  }
+  for(const [key,limit] of Object.entries({statusId:64,vehicleId:64,contact:150,phone:60,arrival:5,equipment:300})) {
+    const text=field(value[key],limit);
+    if(text)result[key]=text;
+  }
+  for(const key of ['fieldCount','weight']) {
+    const n=value[key];
+    if(n===undefined||n==='')continue;
+    if(!Number.isFinite(n)||n<=0||n>10000000||(key==='fieldCount'&&!Number.isInteger(n)))invalid('Felder und Gewicht prüfen.');
+    result[key]=n;
+  }
+  if(!fieldKinds.includes(kind)&&(result.vehicleId||result.statusId||result.contact||result.phone||result.arrival||result.equipment||result.fieldCount||result.weight))
+    invalid('Lieferdetails nur bei Ausseneinsätzen verwenden.');
+  if(result.arrival&&(!time(result.arrival)||!from||result.arrival<from||result.arrival>to))invalid('Ankunft muss zwischen Abfahrt und Ende liegen.');
   if (value.weekdays!==undefined) {
     const days=value.weekdays, except=value.except??[];
     if (linked || !Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<0||d>6)||
@@ -113,6 +145,8 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
     Object.assign(result,{weekdays:[...days].sort(),except:[...new Set(except)].sort(),skipHolidays:value.skipHolidays!==false});
     if (!firstOccurrence(result,holidays)) invalid('Kein passender Tag im gewählten Zeitraum.');
   }
+  if (staff.some(p=>staffIds.includes(p.id)&&beforeEntry(result,p.firstDay)))
+    invalid('Der Einsatz liegt vor dem Eintritt einer ausgewählten Person.');
   if (staff.some(p=>p.lastDay&&staffIds.includes(p.id)&&afterDeparture(result,p.lastDay)))
     invalid('Der Einsatz liegt nach dem letzten Arbeitstag einer ausgewählten Person.');
   return result;
