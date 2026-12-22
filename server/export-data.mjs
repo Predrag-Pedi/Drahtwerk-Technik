@@ -26,7 +26,8 @@ export function exportCompany(source,id,parent){
    }finally{closeSync(out);}
   }
   write('company.json',company.data);
-  rows('users',`SELECT id,name,email,role,project_leader,cost_center,leader_number,permissions,enabled,created_at,deleted_at
+  const hasContact=db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='contact_email');
+  rows('users',`SELECT id,name,email,${hasContact?'contact_email,':''}role,project_leader,cost_center,leader_number,permissions,enabled,created_at,deleted_at
    FROM users WHERE company_id=?`,r=>({...r,permissions:JSON.parse(r.permissions)}));
   for(const table of ['records','workshop_templates']){
    rows(table,'SELECT * FROM '+table+' WHERE company_id=?',r=>({...r,data:r.data===null?null:JSON.parse(r.data)}));

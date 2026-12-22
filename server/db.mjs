@@ -8,8 +8,10 @@ export function openDatabase(path){
  db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS plans(id TEXT PRIMARY KEY,data TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS companies(id TEXT PRIMARY KEY,data TEXT NOT NULL);
+ CREATE UNIQUE INDEX IF NOT EXISTS company_login_prefix ON companies(lower(json_extract(data,'$.loginPrefix'))) WHERE json_extract(data,'$.loginPrefix') IS NOT NULL;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,company_id TEXT REFERENCES companies(id),email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('developer','admin','member')),permissions TEXT NOT NULL,password TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,must_change INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),company_id TEXT REFERENCES companies(id),csrf TEXT NOT NULL,expires INTEGER NOT NULL,last_seen INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS remembered_sessions(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS records(company_id TEXT NOT NULL REFERENCES companies(id),area TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,area,id));
  CREATE TABLE IF NOT EXISTS document_numbers(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,number TEXT NOT NULL COLLATE NOCASE,document_id TEXT NOT NULL,PRIMARY KEY(company_id,kind,number),UNIQUE(company_id,kind,document_id));
  CREATE TABLE IF NOT EXISTS document_series(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,scope TEXT NOT NULL,next INTEGER NOT NULL,PRIMARY KEY(company_id,kind,scope));
@@ -55,6 +57,7 @@ export function openDatabase(path){
 
  // Additive, restart-safe migration. Existing users keep their roles and rights.
  const columns=new Set(db.prepare('PRAGMA table_info(users)').all().map(c=>c.name));
+ if(!columns.has('contact_email'))db.exec("ALTER TABLE users ADD COLUMN contact_email TEXT NOT NULL DEFAULT ''");
  if(!columns.has('project_leader'))db.exec('ALTER TABLE users ADD COLUMN project_leader INTEGER NOT NULL DEFAULT 0');
  if(!columns.has('cost_center'))db.exec("ALTER TABLE users ADD COLUMN cost_center TEXT NOT NULL DEFAULT ''");
  if(!columns.has('leader_number'))db.exec("ALTER TABLE users ADD COLUMN leader_number TEXT NOT NULL DEFAULT ''");
@@ -97,7 +100,7 @@ export const rows=(db,table)=>db.prepare(`SELECT * FROM ${table}`).all(); // tab
 export const object=(db,table,id)=>{const r=db.prepare(`SELECT data FROM ${table} WHERE id=?`).get(id);return r?JSON.parse(r.data):null;};
 export const saveObject=(db,table,value)=>db.prepare(`INSERT INTO ${table}(id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data`).run(value.id,JSON.stringify(value));
 export const publicRole=u=>u.role==='member'&&u.project_leader?'projectLeader':u.role;
-export const publicUser=u=>u&&({id:u.id,companyId:u.company_id,login:u.email,username:u.email.includes('@')?'':u.email,email:u.email.includes('@')?u.email:'',name:u.name,role:publicRole(u),...(publicRole(u)==='projectLeader'?{costCenter:u.cost_center,leaderNumber:u.leader_number}:{}),permissions:JSON.parse(u.permissions),enabled:Boolean(u.enabled),mustChangePassword:Boolean(u.must_change),createdAt:u.created_at});
+export const publicUser=u=>u&&({id:u.id,companyId:u.company_id,login:u.email,username:u.email.includes('@')?'':u.email,email:u.email.includes('@')?u.email:(u.contact_email||''),name:u.name,role:publicRole(u),...(publicRole(u)==='projectLeader'?{costCenter:u.cost_center,leaderNumber:u.leader_number}:{}),permissions:JSON.parse(u.permissions),enabled:Boolean(u.enabled),mustChangePassword:Boolean(u.must_change),createdAt:u.created_at});
 export function audit(db,actor,company,action,target=''){db.prepare('INSERT INTO audit(at,actor,company_id,action,target) VALUES (?,?,?,?,?)').run(new Date().toISOString(),actor,company,action,target);}
 
 // A separate tenant lets a developer use every tool immediately without choosing a customer.

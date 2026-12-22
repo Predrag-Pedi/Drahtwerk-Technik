@@ -27,7 +27,10 @@
 #showPassword {position:absolute;top:4px;right:5px;width:44px;height:44px;display:grid;place-items:center;color:var(--theme-muted,#4e6780);background:transparent;border:0;border-radius:6px}
 #showPassword:is(:hover,[aria-pressed=true]) {background:var(--theme-hover,#eaf3ff);color:var(--blue)}
 #showPassword[aria-pressed=true]::after {content:"";width:25px;height:1.6px;background:currentColor;transform:rotate(45deg);position:absolute}
-.signin-submit {margin-top:28px;width:100%}
+.signin-form .remember-login {display:flex;align-items:flex-start;gap:11px;width:fit-content;cursor:pointer}
+.signin-form .remember-login input {margin:2px 0 0;padding:0;width:18px;height:18px;accent-color:var(--blue);cursor:pointer;flex-shrink:0}
+.remember-login small {display:block;color:var(--theme-muted,#546a83);font-weight:400;font-size:13px;line-height:1.45;margin-top:3px}
+.signin-submit {margin-top:20px;width:100%}
 .signin-submit:disabled {opacity:.65;cursor:progress}
 #message:not(:empty) {color:var(--theme-danger,#a53126);background:var(--theme-danger-soft,#fff1ef);border-radius:7px;padding:10px 14px;margin-top:16px;font-size:14px}
 .signin-help {margin-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);padding-top:9px}

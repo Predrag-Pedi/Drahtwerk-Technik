@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 let sequence=0;
-function setup(t,{session=401,login=200,mustChange=false}={}){
+function setup(t,{session=401,login=200,mustChange=false,remember=false}={}){
  const button={disabled:true},message={textContent:'Anmeldung wird vorbereitet …'},requests=[],destinations=[];
  const form={querySelector:()=>button,reset(){this.wasReset=true;}},elements={'#loginForm':form,'#message':message,'#password':{},'#showPassword':{}};
- const globals={__companyMode:true,document:{querySelector:key=>elements[key]},location:{search:'',replace:path=>destinations.push(path)},FormData:class extends Map{constructor(){super([['identifier','test-worker'],['password','test-only-password']]);}}};
+ const globals={__companyMode:true,document:{querySelector:key=>elements[key]},location:{search:'',replace:path=>destinations.push(path)},FormData:class extends Map{constructor(){super([['identifier','test-worker'],['password','test-only-password']]);if(remember)this.set('remember','on');}}};
  for(const [key,value] of Object.entries(globals)){const descriptor=Object.getOwnPropertyDescriptor(globalThis,key);Object.defineProperty(globalThis,key,{configurable:true,writable:true,value});t.after(()=>{if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];});}
  let sessionSignal;
  t.mock.method(globalThis,'fetch',async(url,options)=>{
@@ -39,4 +39,10 @@ test('a rejected login displays the server error and permits another attempt wit
 
 test('first login still takes the user directly to the mandatory password change',async t=>{
  const ui=setup(t,{mustChange:true});await ui.load();await ui.submit();assert.deepEqual(ui.destinations,['/portal.html?section=personal']);
+});
+
+test('remember checkbox submits explicit consent to the server',async t=>{
+ const ui=setup(t,{remember:true});await ui.load();await ui.submit();
+ const sent=ui.requests.find(r=>r.url==='/api/login');
+ assert.equal(JSON.parse(sent.options.body).remember,true);
 });
