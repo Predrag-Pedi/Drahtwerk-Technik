@@ -199,3 +199,15 @@ test('support actions and data accesses are attributable without logging documen
  assert.ok(logs.every(r=>r.company_id==='alpha'&&JSON.parse(r.target).requestId===id));assert.ok(logs.some(r=>r.action==='support.approved'&&r.actor==='member'));assert.ok(logs.some(r=>r.action==='support.read'&&r.actor==='dev'));
  assert.doesNotMatch(JSON.stringify(logs),/Secret content|sid-dev|csrf-dev/);
 });
+
+test('a remembered developer login never resumes an idle support grant',async t=>{
+ const f=await fixture(t);
+ const grant=await f.entered({durationMinutes:60});
+ f.db.prepare('INSERT INTO remembered_sessions VALUES (?)').run(digest('sid-dev'));
+ f.advance(31*60*1000);
+ const session=await f.refresh();
+ assert.equal(session.status,200);
+ assert.equal(session.data.support,null);
+ assert.equal(session.data.company.id,'developer-dev');
+ assert.equal(f.db.prepare('SELECT status FROM support_requests WHERE id=?').get(grant).status,'ended');
+});

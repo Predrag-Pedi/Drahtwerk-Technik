@@ -1,3 +1,4 @@
+import {saveBusiness,newLogin,editLogin} from './company-logins.mjs';
 import {workspaceHandler} from './workspace.mjs';
 import {checkAssignedNumbers} from './numbering.mjs';
 import {projectService} from './projects.mjs';
@@ -35,13 +36,18 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  const allowed=new URL(origin);if(!secure&&!['localhost','127.0.0.1','[::1]'].includes(allowed.hostname))throw Error('Für öffentliche Adressen ist HTTPS erforderlich.');
  const seo=publicSEO(root,allowed.origin);
  const support=supportService({db,clock});
+ const idleMs=30*60*1000,normalSeconds=8*60*60,rememberSeconds=30*24*60*60;
  const cookieName=secure?'__Host-session':'test-session';
- const cookie=(res,value,age)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure?'; Secure':''}`);
+ const cookie=(res,value,age)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict${age===undefined?'':'; Max-Age='+age}${secure?'; Secure':''}`);
  function session(req,{management=false,touch=true}={}){
   const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);if(!raw)return null;
-  const s=db.prepare('SELECT * FROM sessions WHERE hash=?').get(digest(raw));if(!s)return null;
-  const user=db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);if(!user?.enabled||user.deleted_at||s.expires<clock()||s.last_seen<clock()-30*60*1000){db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return null;}
-  if(touch)db.prepare('UPDATE sessions SET last_seen=? WHERE hash=?').run(clock(),s.hash);
+  const s=db.prepare('SELECT s.*,r.session_hash IS NOT NULL AS remembered FROM sessions s LEFT JOIN remembered_sessions r ON r.session_hash=s.hash WHERE s.hash=?').get(digest(raw));if(!s)return null;
+  const user=db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);
+  const now=clock(),idle=s.last_seen<=now-idleMs;
+  if(!user?.enabled||user.deleted_at||s.expires<=now||(idle&&!s.remembered)){db.prepare('DELETE FROM sessions WHERE hash=?').run(s.hash);return null;}
+  // Remembering a device never extends a temporary support grant across inactivity.
+  if(idle&&user.role==='developer')support.closeSession(s.hash,user.id,'developer_session_ended');
+  if(touch)db.prepare('UPDATE sessions SET last_seen=? WHERE hash=?').run(now,s.hash);
   const u=publicUser(user),dev=u.role==='developer',selected=dev&&s.company_id?object(db,'companies',s.company_id):null;
   // An old selected tenant remains an administrative selection only, including
   // sessions created before this separation. It must never scope tool records.
@@ -79,9 +85,15 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if(method!=='GET'&&!validRequestOrigin(req,allowed,codespaceProxyPort))fail(403,'Anfrage stammt nicht aus dieser Anwendung.');
     if(path==='/api/login'&&method==='POST'){
      const b=await body(req),e=loginIdentifier(b.identifier??b.username??b.email);rateLimit(db,'ip:'+digest(req.socket.remoteAddress||''),30);rateLimit(db,'login:'+digest(e));
-     const candidate=db.prepare('SELECT * FROM users WHERE email=?').get(e),ok=await passwordMatches(b.password,candidate?.password),u=db.prepare('SELECT * FROM users WHERE id=?').get(candidate?.id||'');if(!ok||!u?.enabled||u.deleted_at||u.password!==candidate.password)fail(401,'Benutzername oder Passwort ist nicht korrekt.');
-     const sid=token(),csrf=token(),now=clock();db.prepare('DELETE FROM sessions WHERE expires<? OR last_seen<?').run(now,now-30*60*1000);
-     db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(sid),u.id,u.role==='developer'?null:u.company_id,csrf,now+8*60*60*1000,now);cookie(res,sid,8*60*60);audit(db,u.id,u.company_id,'login');return json(res,{ok:true,mustChangePassword:Boolean(u.must_change)});
+     const candidate=db.prepare('SELECT * FROM users WHERE email=?').get(e),ok=await passwordMatches(b.password,candidate?.password),u=db.prepare('SELECT * FROM users WHERE id=?').get(candidate?.id||'');if(!ok||!u?.enabled||u.deleted_at||u.email!==e||u.password!==candidate.password)fail(401,'Benutzername oder Passwort ist nicht korrekt.');
+     const sid=token(),csrf=token(),now=clock(),remember=b.remember===true&&!u.must_change;
+     const age=remember?rememberSeconds:normalSeconds,hash=digest(sid);
+     db.prepare(`DELETE FROM sessions WHERE expires<=? OR (last_seen<=? AND NOT EXISTS
+       (SELECT 1 FROM remembered_sessions r WHERE r.session_hash=sessions.hash))`).run(now,now-idleMs);
+     db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(hash,u.id,u.role==='developer'?null:u.company_id,csrf,now+age*1000,now);
+     if(remember)db.prepare('INSERT INTO remembered_sessions(session_hash) VALUES (?)').run(hash);
+     cookie(res,sid,remember?age:undefined);
+     audit(db,u.id,u.company_id,'login');return json(res,{ok:true,mustChangePassword:Boolean(u.must_change)});
     }
     const s=session(req,{management:managementRequest(path.slice(4)),touch:path!=='/api/support/state'});if(!s)fail(401,'Bitte anmelden.');
     if(method!=='GET'&&req.headers['x-csrf-token']!==s.csrf)fail(403,'Sicherheitsprüfung fehlgeschlagen. Seite neu laden.');
@@ -98,11 +110,30 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if(path==='/api/session/company'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');let id=b.companyId||null;if(id){const target=object(db,'companies',id);if(!target||target.internalWorkspace&&target.ownerId!==s.user.id)fail(404,'Betrieb nicht gefunden.');if(target.internalWorkspace)id=null;}if(id!==s.company_id)support.closeSession(s.hash,s.user.id,'management_company_changed');db.prepare('UPDATE sessions SET company_id=? WHERE hash=?').run(id,s.hash);audit(db,s.user.id,id,'company.managementSelected');return json(res,{ok:true});}
     if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
-    if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req),old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');const p=object(db,'plans',b.planId);if(!p)fail(400,'Paket wählen.');const c={id:old?.id||randomUUID(),name:text(b.name,200),planId:p.id,startsOn:day(b.startsOn),endsOn:day(b.endsOn),enabled:b.enabled===true,seats:b.seats??p.seats,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};if(!c.name||c.startsOn>c.endsOn||!Number.isInteger(c.seats)||c.seats<1||c.seats>10000)fail(400,'Name, Laufzeit und Benutzerplätze prüfen.');const used=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1').get(c.id).n;if(c.seats<used)fail(409,'Zuerst Benutzer deaktivieren, bevor Plätze reduziert werden.');saveObject(db,'companies',c);audit(db,s.user.id,c.id,'company.saved',c.id);return json(res,c);}
+    if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');const p=object(db,'plans',b.planId);if(!p)fail(400,'Paket wählen.');const c={id:old?.id||randomUUID(),name:text(b.name,200),planId:p.id,startsOn:day(b.startsOn),endsOn:day(b.endsOn),enabled:b.enabled===true,seats:b.seats??p.seats,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};if(!c.name||c.startsOn>c.endsOn||!Number.isInteger(c.seats)||c.seats<1||c.seats>10000)fail(400,'Name, Laufzeit und Benutzerplätze prüfen.');const used=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1').get(c.id).n;if(c.seats<used)fail(409,'Zuerst Benutzer deaktivieren, bevor Plätze reduziert werden.');return json(res,saveBusiness(db,s.user.id,c,b));}
     if(path==='/api/admin/users'&&method==='POST'){
-     requireRole(s,'developer');const b=await body(req);seatCheck(b.companyId);const e=loginIdentifier(b.identifier??b.username??b.email),name=text(b.name,160);if(!name||!['admin','member','projectLeader'].includes(b.role))fail(400,'Name und Rolle angeben.');if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');const perms=validPermissions(b.permissions),{password,hash}=await temporaryCredentials(b),id=randomUUID();requireRole(freshSession(req,s),'developer');seatCheck(b.companyId);if(db.prepare('SELECT id FROM users WHERE email=?').get(e))fail(409,'Dieser Anmeldename ist bereits vergeben.');
-     const roleFields=projectRole(db,b.companyId,b);
-     db.prepare('INSERT INTO users(id,company_id,email,name,role,project_leader,cost_center,leader_number,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)').run(id,b.companyId,e,name,...roleFields,JSON.stringify(perms),hash,new Date().toISOString());audit(db,s.user.id,b.companyId,'user.created',id);return json(res,{user:publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)),temporaryPassword:password},201);
+     requireRole(s,'developer');const b=await body(req);
+     seatCheck(b.companyId);
+     const e=newLogin(db,b),name=text(b.name,160);
+     if(!name||!['admin','member','projectLeader'].includes(b.role))fail(400,'Name und Rolle angeben.');
+     const perms=validPermissions(b.permissions),{password,hash}=await temporaryCredentials(b),id=randomUUID();
+     requireRole(freshSession(req,s),'developer');
+     db.exec('BEGIN IMMEDIATE');
+     try{
+      seatCheck(b.companyId);
+      newLogin(db,b); // Recheck the prefix and availability after hashing.
+      const roleFields=projectRole(db,b.companyId,b);
+      db.prepare('INSERT INTO users(id,company_id,email,name,role,project_leader,cost_center,leader_number,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)').run(id,b.companyId,e,name,...roleFields,JSON.stringify(perms),hash,new Date().toISOString());
+      audit(db,s.user.id,b.companyId,'user.created',id);
+      db.exec('COMMIT');
+     }catch(error){db.exec('ROLLBACK');throw error;}
+     return json(res,{user:publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)),temporaryPassword:password},201);
+    }
+    const rename=path.match(/^\/api\/admin\/users\/([^/]+)\/login$/);
+    if(rename&&method==='PATCH'){
+     requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');
+     editLogin(db,s.user.id,rename[1],b);
+     return json(res,{ok:true});
     }
     const reset=path.match(/^\/api\/admin\/users\/([^/]+)\/password$/);
     if(reset&&method==='POST'){
@@ -118,7 +149,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      try{
       db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
       // Keep only a disabled, anonymous author reference so company records/files survive.
-      db.prepare("UPDATE users SET email=?,name='Entfernter Benutzer',role='member',project_leader=0,cost_center='',leader_number='',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
+      db.prepare("UPDATE users SET email=?,contact_email='',name='Entfernter Benutzer',role='member',project_leader=0,cost_center='',leader_number='',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
       audit(db,s.user.id,u.company_id,'user.removed',u.id);db.exec('COMMIT');
      }catch(error){db.exec('ROLLBACK');throw error;}
      return json(res,{ok:true});

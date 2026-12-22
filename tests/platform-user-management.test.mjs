@@ -108,11 +108,13 @@ test('existing SQLite database upgrades without losing accounts, sessions or com
  try{
   db=new DatabaseSync(path);db.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,company_id TEXT,email TEXT UNIQUE,name TEXT,role TEXT,permissions TEXT,password TEXT,enabled INTEGER DEFAULT 1,must_change INTEGER DEFAULT 1,created_at TEXT);INSERT INTO users VALUES ('existing','company','existing.login','Existing Name','member','{}','unchanged-hash',1,0,'2026-11-23');PRAGMA user_version=2;`);db.close();
   db=openDatabase(path);assert.equal(db.prepare('PRAGMA user_version').get().user_version,7);assert.equal(db.prepare('SELECT deleted_at FROM users').get().deleted_at,null);
-  const row=db.prepare('SELECT * FROM users').get();assert.equal(row.email,'existing.login');assert.equal(row.password,'unchanged-hash');assert.equal(row.must_change,0);
+  const row=db.prepare('SELECT * FROM users').get();assert.equal(row.contact_email,'');assert.equal(row.email,'existing.login');assert.equal(row.password,'unchanged-hash');assert.equal(row.must_change,0);
   saveObject(db,'companies',{id:'company',name:'Preserved company'});
   db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?)').run('company','offers','quote','{"kept":true}',1,'existing','2026-11-23');
   db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run('session','existing','company','csrf',1000,1000);
+  db.prepare("INSERT INTO remembered_sessions VALUES ('session')").run();
   db.close();db=openDatabase(path);
+  assert.equal(db.prepare('SELECT session_hash FROM remembered_sessions').get().session_hash,'session');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM records').get().n,1);assert.equal(db.prepare('SELECT COUNT(*) n FROM sessions').get().n,1);assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
 });

@@ -13,8 +13,10 @@ form.onsubmit=async event=>{
  event.preventDefault();if(!serverMode||button.disabled)return;
  loginStarted=true;sessionCheck.abort();button.disabled=true;message.textContent='Anmeldung läuft …';
  try{
+  const credentials=Object.fromEntries(new FormData(form));
+  if(credentials.remember==='on')credentials.remember=true;
   const {response,result}=await requestJSON('/api/login',{
-   method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form)))
+   method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(credentials)
   },{timeoutMs:15000});
   if(!response.ok)throw Error(result?.error||'Anmeldung fehlgeschlagen.');
   if(result?.ok!==true)throw Error('Die Anmeldung wurde nicht bestätigt. Bitte erneut versuchen.');
