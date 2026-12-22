@@ -1,6 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,catalogue,money,quote,cheapest} from '../platform/pricing.mjs';
+import {defaults,catalogue,money,quote,cheapest,scalePosition,scaleMarks} from '../platform/pricing.mjs';
+
+test('price slider labels match the active user count along the entire track',()=>{
+ const c=catalogue(defaults);
+ for(const width of [240,448]){
+  assert.deepEqual(scaleMarks(c,30,width),[1,6,9,12,15,20,30]);
+ }
+ assert.equal(scalePosition(1,30),0);
+ assert.equal(scalePosition(30,30),100);
+ for(const n of [6,9,12,15,20])assert.equal(scalePosition(n,30),100*(n-1)/29);
+ assert.ok(scaleMarks(c,60,448).includes(12));
+ assert.equal(scalePosition(12,60),1100/59);
+});
+
+test('price slider keeps distinct readable marks for custom and extended ranges',()=>{
+ for(const [config,max,width] of [[{included:8,step:1},30,240],[defaults,60,448],[defaults,10000,240]]){
+  const marks=scaleMarks(config,max,width);
+  assert.equal(marks[0],1);
+  assert.equal(marks.at(-1),max);
+  for(let i=1;i<marks.length;i++){
+   const pixels=width*(scalePosition(marks[i],max)-scalePosition(marks[i-1],max))/100;
+   assert.ok(pixels>=24);
+  }
+ }
+});
 
 test('six seats included, started blocks of three, annual savings include extras',()=>{
  const c=catalogue(defaults);
