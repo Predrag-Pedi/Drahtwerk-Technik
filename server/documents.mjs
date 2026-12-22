@@ -1,3 +1,4 @@
+import {checkOrderTrips} from './planning-orders.mjs';
 import {receiveMaterials} from '../platform/material-model.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
@@ -129,7 +130,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   const order=path.match(/^\/api\/company\/orders\/([^/]+)$/);
   if(order&&method==='PATCH'){
    requireArea(s,'orders',true);const b=await body(req,131072),current=freshSession(req,s);requireArea(current,'orders',true);
-   json(res,atomic(()=>{const old=record(current.company.id,'orders',order[1]);if(!old)fail(404,'Auftrag nicht gefunden.');if(b.revision!==old.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');const before=JSON.parse(old.data),next=validateOrderUpdate(b.value,before);if(b.value.received!==undefined)next.materialReceipts=receiveMaterials(before,b.value.received,current.user.name,new Date(clock()).toISOString());const saved=write(current,'orders',order[1],next);audit(db,current.user.id,current.company.id,'order.updated',order[1]);return {id:order[1],...saved};}));return;
+   json(res,atomic(()=>{const old=record(current.company.id,'orders',order[1]);if(!old)fail(404,'Auftrag nicht gefunden.');if(b.revision!==old.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');const before=JSON.parse(old.data),next=validateOrderUpdate(b.value,before);checkOrderTrips(db,current.company.id,order[1],before,next);if(b.value.received!==undefined)next.materialReceipts=receiveMaterials(before,b.value.received,current.user.name,new Date(clock()).toISOString());const saved=write(current,'orders',order[1],next);audit(db,current.user.id,current.company.id,'order.updated',order[1]);return {id:order[1],...saved};}));return;
   }
   fail(405,'Methode nicht erlaubt.');
  }

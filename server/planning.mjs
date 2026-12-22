@@ -2,8 +2,9 @@ import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
-import {validateStaff,validateBooking,conflicts,nextColour,isAway,afterDeparture} from '../platform/planning-model.mjs';
+import {validateStaff,validateBooking,conflicts,nextColour,isAway,afterDeparture,beforeEntry,availableOn,validDay,monday,movableWeek,shiftBooking} from '../platform/planning-model.mjs';
 import {calendarOf,publicEvents,validateYear,validateWeek} from '../platform/planning-hours.mjs';
+import {validateResources,vehicleConflict,plantConflict,weekCopies} from '../platform/planning-resources.mjs';
 import {swissHolidays} from './swiss-holidays.mjs';
 
 const base = '/api/company/planning';
@@ -11,13 +12,39 @@ const areas = {staff:'planningStaff',events:'planningEvents'};
 const canReadOrders = s => ['read','write'].includes(s.permissions.orders);
 const stale = () => fail(409,'Die Planung wurde inzwischen geändert. Bitte neu laden.');
 
+// The original view was a JSON array or null. Remember layout independently
+// so the shortcut for personal assignments never resets a custom order.
+function readView(row) {
+  if(!row)return {};
+  const value=JSON.parse(row.staff_ids);
+  return Array.isArray(value)||value===null?{visibleStaff:value}:value;
+}
+function nextView(before,input,staff,groups) {
+  const valid=new Set(staff.map(p=>p.id));
+  const ids=input?.staffIds;
+  if(ids!==null&&(!Array.isArray(ids)||!ids.length||ids.length!==new Set(ids).size||ids.some(id=>!valid.has(id))))
+    fail(400,'Mitarbeiterauswahl prüfen.');
+  const result={...before,visibleStaff:ids};
+  if(input.layout!==undefined) {
+    const {order,grouped,collapsed}=input.layout||{};
+    if(!Array.isArray(order)||new Set(order).size!==order.length||order.some(id=>!valid.has(id))||
+      typeof grouped!=='boolean'||!Array.isArray(collapsed)||new Set(collapsed).size!==collapsed.length||
+      collapsed.some(id=>id!==''&&!groups.some(g=>g.id===id)))fail(400,'Reihenfolge und Gruppen prüfen.');
+    result.layout={order,grouped,collapsed};
+  }
+  return result;
+}
+
 export function planningHandler({db,body,json,freshSession,requireArea,clock,setDeliveryDate}) {
   const records = db.prepare('SELECT id,data,revision FROM records WHERE company_id=? AND area=?');
   const read = (company,area) => records.all(company,area).map(r=>({...JSON.parse(r.data),id:r.id,revision:r.revision}));
   // Only order readers get the picker and unplanned deliveries. A planned job
   // shares its identifier and project label with the team, never the document.
   const orderList = db.prepare(`SELECT id,revision,data ->> '$.number' AS number,
-    data ->> '$.project' AS project,data ->> '$.deliveryDate' AS deliveryDate,data ->> '$.status' AS status
+    data ->> '$.project' AS project,data ->> '$.deliveryDate' AS deliveryDate,data ->> '$.status' AS status,
+    data ->> '$.address' AS address,data ->> '$.contact' AS contact,
+    (SELECT json_group_array(json_object('id',p.value ->> '$.id','name',p.value ->> '$.name'))
+      FROM json_each(records.data,'$.plants') p WHERE p.type='object') AS plants
     FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`);
   const companyAccounts=db.prepare(`SELECT id,name FROM users WHERE company_id=? AND role!='developer'
     AND enabled=1 AND deleted_at IS NULL ORDER BY name COLLATE NOCASE,id`);
@@ -42,21 +69,27 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     const settings=read(company,'planningCalendar');
     const schedule=settings.find(row=>row.id==='week');
     const years=settings.filter(row=>row.year);
+    const resources=settings.find(row=>row.id==='resources')||{groups:[],statuses:[],vehicles:[],revision:0};
     const bookings=read(company,areas.events);
-    const orderRows=orderList.all(company);
+    const orderRows=orderList.all(company).map(row=>{
+      const plants=JSON.parse(row.plants).filter(p=>typeof p.id==='string'&&typeof p.name==='string');
+      return {...row,plants,address:typeof row.address==='string'?row.address:'',contact:typeof row.contact==='string'?row.contact:''};
+    });
     const orders=new Map(orderRows.map(o=>[o.id,o]));
     const linked=new Map(bookings.filter(e=>e.linked).map(e=>[e.orderId,e]));
     const events=[];
-    const departures=new Map(staff.filter(p=>p.lastDay).map(p=>[p.id,p.lastDay]));
+    const roster=new Map(staff.map(p=>[p.id,p]));
     function add(event,order) {
       if (own && !event.staffIds.includes(myStaffId)) return;
       if (own) event={...event,staffIds:[myStaffId]};
       if(!writer&&!event.staffIds.includes(myStaffId)&&['sick','accident'].includes(event.kind))
         event={...event,kind:'away',title:'Abwesenheit',notes:'',location:''};
-      events.push({...event,number:order?.number||'',project:order?.project||''});
+      const plant=event.plantId&&order?.plants.find(p=>p.id===event.plantId);
+      events.push({...event,...(plant?{plantName:plant.name}:{}),number:order?.number||'',project:order?.project||''});
     }
     for (const booking of bookings) {
-      if (!booking.linked) add(booking,orders.get(booking.orderId));
+      const order=orders.get(booking.orderId);
+      if (!booking.linked&&!(booking.kind==='delivery'&&booking.plantId&&order?.status==='cancelled')) add(booking,order);
     }
     for (const order of orderRows) {
       const booking=linked.get(order.id);
@@ -69,15 +102,21 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       // moving, clearing or restoring it. Staffing lives in the planning record.
       // Orders can move independently of the planner, even after a cancellation.
       // Keep the original assignment on file, but never count a departed person.
-      const staffIds=(booking?.staffIds||[]).filter(id=>!departures.has(id)||order.deliveryDate<=departures.get(id));
+      const staffIds=(booking?.staffIds||[]).filter(id=>{
+        const p=roster.get(id);
+        return p&&(!(p.firstDay||p.lastDay)||availableOn(p,order.deliveryDate));
+      });
       add({id:'order-'+order.id,revision:0,orderId:order.id,linked:true,kind:'delivery',
         title:'',from:'',to:'',location:'',notes:'',...booking,staffIds,
         start:order.deliveryDate,end:order.deliveryDate},order);
     }
     const assignedOrders=new Set(events.map(e=>e.orderId));
     const view=!own&&getView.get(company,s.user.id);
-    return {staff,events,myStaffId,own,schedule,years,
-      ...(view?{visibleStaff:JSON.parse(view.staff_ids)}:{}),
+    const visibleResources=own?{
+      groups:[],vehicles:resources.vehicles.filter(v=>events.some(e=>e.vehicleId===v.id)),
+      statuses:resources.statuses.filter(t=>events.some(e=>e.statusId===t.id))
+    }:resources;
+    return {staff,events,myStaffId,own,schedule,years,resources:visibleResources,...readView(view),
       orders:canReadOrders(s)?orderRows.filter(o=>!own||assignedOrders.has(o.id)):[],
       ...(writer?{accounts:[...accounts.values()]}:{})};
   }
@@ -113,7 +152,52 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     }
   }
 
+  function copyWeek(s,input) {
+    const {source,target,items,staffIds}=input.value||{};
+    const state=snapshot(s),calendar=calendarOf(state);
+    if(![source,target].every(d=>validDay(d)&&d>='1000-01-01'&&d<='9998-12-25'&&d===monday(d))||source===target||
+      !Array.isArray(items)||!items.length||items.length>500||new Set(items.map(i=>i?.id)).size!==items.length||
+      !Array.isArray(staffIds)||!staffIds.length||staffIds.some(id=>!state.staff.some(p=>p.id===id)))fail(400,'Auswahl und Zielwoche prüfen.');
+    const selected=items.map(item=>{
+      const e=state.events.find(e=>e.id===item?.id&&e.kind==='work');
+      if(!e||e.revision!==item.revision)stale();
+      if(e.orderId){
+        requireArea(s,'orders');
+        if(!state.orders.some(o=>o.id===e.orderId&&o.status!=='cancelled'))fail(400,'Auftrag ist nicht verfügbar.');
+      }
+      return e;
+    });
+    const copies=weekCopies(selected,state.staff.filter(p=>staffIds.includes(p.id)),source,target,calendar);
+    if(!copies.length||copies.length>1000)fail(400,'Auswahl und Zielwoche prüfen.');
+    const quota={bytes:companyStorageBytes(db,s.company.id)};
+    const entries=state.events.concat(publicEvents(calendar,staffIds));
+    for(const copy of copies) {
+      const value=validateBooking(copy,state.staff,null,calendar.holidays);
+      if(conflicts(value,entries,calendar.holidays).length)fail(409,'Doppelbelegung in der Zielwoche. Es wurde nichts kopiert.');
+      const id=randomUUID();
+      save(s,areas.events,id,value,0,quota);
+      entries.push({...value,id});
+      audit(db,s.user.id,s.company.id,'planning.saved',id);
+    }
+  }
+
   function change(s,collection,id,method,input) {
+    if(collection==='copy-week')return copyWeek(s,input);
+    if(collection==='resources'){
+      const company=s.company.id,area='planningCalendar';
+      const current=read(company,area).find(r=>r.id==='resources');
+      if((current?.revision||0)!==input.revision)stale();
+      const catalog=validateResources(input.value);
+      // Include suspended deliveries, so restoring an order cannot leave an orphan.
+      const bookings=read(company,areas.events);
+      for(const [key,ref,records] of [['groups','groupId',read(company,areas.staff)],['vehicles','vehicleId',bookings],['statuses','statusId',bookings]]){
+        const ids=new Set(catalog[key].map(v=>v.id));
+        if(records.some(e=>e[ref]&&!ids.has(e[ref])))fail(409,'Dieser Eintrag wird noch verwendet.');
+      }
+      save(s,area,'resources',catalog,input.revision);
+      audit(db,s.user.id,company,'planning.resources','resources');
+      return 'resources';
+    }
     if (collection==='import') return importAccounts(s,input.userIds);
     if (collection==='schedule'||collection==='holidays') {
       const company=s.company.id,area='planningCalendar';
@@ -121,6 +205,15 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       const key=collection==='schedule'?'week':'year-'+calendar.year;
       const record=read(company,area).find(r=>r.id===key);
       if((record?.revision||0)!==input.revision)stale();
+      // Reopening a holiday can reactivate a recurring vehicle or plant reservation.
+      if(collection==='holidays'&&record?.days.some(d=>d.part==='full'&&!calendar.days.some(n=>n.part==='full'&&n.date===d.date))){
+        const state=snapshot(s);
+        const holidays=calendarOf({years:[...state.years.filter(y=>y.year!==calendar.year),calendar]}).holidays;
+        for(const e of state.events.filter(e=>e.weekdays&&e.skipHolidays)){
+          if(vehicleConflict(e,state.events,holidays))fail(409,'Fahrzeug bereits reserviert. Bitte die Zuteilung im Lieferplan prüfen.');
+          if(plantConflict(e,state.events,holidays))fail(409,'Diese Anlage ist an diesem Tag bereits eingeplant.');
+        }
+      }
       save(s,area,key,calendar,input.revision);
       audit(db,s.user.id,company,collection==='schedule'?'planning.schedule':'planning.holidays',key);
       return key;
@@ -137,7 +230,10 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     if (!input.value || typeof input.value!=='object') fail(400,'Angaben fehlen.');
     const target=id||randomUUID();
     if (collection==='staff') {
-      const person=validateStaff({userId:previous?.userId,lastDay:previous?.lastDay,...input.value});
+      const person=validateStaff({...previous,...input.value});
+      if(person.groupId&&!state.resources.groups.some(g=>g.id===person.groupId))fail(400,'Unbekannte Gruppe.');
+      if(person.firstDay&&state.events.some(e=>e.staffIds.includes(id)&&beforeEntry(e,person.firstDay)))
+        fail(409,'Vor dem Eintritt sind bereits Einsätze vorhanden.');
       if (person.lastDay && state.events.some(e=>e.staffIds.includes(id)&&afterDeparture(e,person.lastDay)))
         fail(409,'Bitte zuerst die Einsätze nach dem letzten Arbeitstag anpassen.');
       if (person.userId) {
@@ -156,28 +252,42 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     const single=input.onlyStaffId;
     if (single && (!previous||previous.staffIds.length<2||!previous.staffIds.includes(single)||
         (previous.kind!=='work'&&!isAway(previous.kind)))) fail(400,'Mitarbeiterauswahl prüfen.');
-    const draft=single?{...previous,start:input.value.start,end:input.value.end,staffIds:[single]}:input.value;
+    const draft=single?{...previous,start:input.value.start,end:input.value.end,staffIds:[input.replaceWith||single]}:input.value;
     const calendar=calendarOf(state);
-    if(single&&previous.weekdays)fail(400,'Eine Serie im Formular bearbeiten.');
+    if(single&&previous.weekdays){
+      const days=(Date.parse(draft.start)-Date.parse(previous.start))/86400000;
+      const shifted=shiftBooking(previous,'move',days);
+      if(!movableWeek(previous)||shifted.start!==draft.start||shifted.end!==draft.end)fail(400,'Eine Serie im Formular bearbeiten.');
+      Object.assign(draft,shifted);
+    }
+    if(single&&input.replaceWith&&previous.staffIds.includes(input.replaceWith))fail(400,'Bereits zugeteilt.');
     const event=validateBooking(draft,state.staff,previous,calendar.holidays);
+    if(event.statusId&&!state.resources.statuses.some(t=>t.id===event.statusId))fail(400,'Unbekannter Lieferstatus.');
+    if(event.vehicleId){
+      const vehicle=state.resources.vehicles.find(v=>v.id===event.vehicleId);
+      if(!vehicle||vehicle.retired&&previous?.vehicleId!==vehicle.id)fail(400,'Fahrzeug nicht verfügbar.');
+      if(vehicleConflict({...event,id},state.events,calendar.holidays))fail(409,'Fahrzeug ist für diesen Zeitraum bereits reserviert.');
+    }
     if (previous && (previous.linked!==event.linked || (event.linked && previous.orderId!==event.orderId)))
       fail(400,'Verknüpfte Lieferung im Auftrag ändern.');
     if (event.orderId || previous?.orderId) {
       if (!canReadOrders(s)) {
-        if (previous?.orderId!==event.orderId || (event.linked && previous.start!==event.start)) requireArea(s,'orders');
+        if (previous?.orderId!==event.orderId || previous?.plantId!==event.plantId || (event.linked && previous.start!==event.start)) requireArea(s,'orders');
       } else if (event.orderId) {
         const order=state.orders.find(o=>o.id===event.orderId);
         if (!order || order.status==='cancelled') fail(400,'Auftrag ist nicht verfügbar.');
+        if(event.plantId&&!order.plants.some(p=>p.id===event.plantId))fail(400,'Anlage und Auftrag prüfen.');
         if (event.linked) {
           if (order.revision!==input.orderRevision) stale();
           if (order.deliveryOnHold) fail(409,'Bitte das Lieferdatum im Auftrag wieder eintragen.');
           if (!id && state.events.some(e=>e.linked && e.orderId===order.id && e.revision)) stale();
           if (event.start!==order.deliveryDate) setDeliveryDate(s,order.id,input.orderRevision,event.start);
-        } else if (event.kind==='delivery' && order.deliveryDate===event.start && !previous) {
+        } else if (event.kind==='delivery' && order.deliveryDate===event.start && !previous && !event.plantId) {
           fail(409,'Bitte die bestehende Lieferung im Lieferplan öffnen.');
         }
       }
     }
+    if(plantConflict({...event,id},state.events,calendar.holidays))fail(409,'Diese Anlage ist an diesem Tag bereits eingeplant.');
     const busy=isAway(event.kind)?state.events:state.events.concat(publicEvents(calendar,event.staffIds));
     if (input.allowOverlap!==true && conflicts({...event,id},busy,calendar.holidays).length)
       fail(409,'Doppelbelegung. Bitte die Planung prüfen.');
@@ -199,14 +309,10 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       const current=freshSession(req,s);
       requireArea(current,'planning');
       if (current.permissions.planning==='own') fail(403,'Kein Zugriff auf den Teamplan.');
-      const ids=input?.staffIds;
       const company=current.company.id;
-      if (ids!==null) {
-        const valid=new Set(read(company,areas.staff).map(p=>p.id));
-        if (!Array.isArray(ids)||!ids.length||ids.length!==new Set(ids).size||ids.some(id=>!valid.has(id)))
-          fail(400,'Mitarbeiterauswahl prüfen.');
-      }
-      setView.run(company,current.user.id,JSON.stringify(ids));
+      const groups=read(company,'planningCalendar').find(r=>r.id==='resources')?.groups||[];
+      const view=nextView(readView(getView.get(company,current.user.id)),input,read(company,areas.staff),groups);
+      setView.run(company,current.user.id,JSON.stringify(view));
       return json(res,snapshot(current));
     }
     requireArea(s,'planning',method!=='GET');
@@ -218,12 +324,12 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       requireArea(freshSession(req,s),'planning',true);
       return json(res,result);
     }
-    const match=path.slice(base.length).match(/^\/(staff|events|import|schedule|holidays)(?:\/([a-f0-9-]{36}))?$/);
+    const match=path.slice(base.length).match(/^\/(staff|events|import|schedule|holidays|resources|copy-week)(?:\/([a-f0-9-]{36}))?$/);
     if (!match) fail(404,'Eintrag nicht gefunden.');
     const [,collection,id]=match;
     if ((id&&!Object.hasOwn(areas,collection)) || !(id ? method==='PUT'||(method==='DELETE' && collection==='events') : method==='POST'))
       fail(405,'Methode nicht erlaubt.');
-    const input=await body(req,65536);
+    const input=await body(req,['resources','copy-week'].includes(collection)?512*1024:65536);
     db.exec('BEGIN IMMEDIATE');
     let result;
     try {

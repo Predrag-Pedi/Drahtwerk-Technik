@@ -25,12 +25,16 @@
     <div class="plan-tabs" role="group" aria-label="Ansicht">
       <button id="week" aria-pressed="true"><span data-icon="calendar"></span>Mitarbeiterplan</button>
       <button id="month" aria-pressed="false"><span data-icon="truck"></span>Lieferplan</button>
+      <button id="fleet" aria-pressed="false" hidden><span data-icon="truck"></span>Fahrzeuge</button>
     </div>
     <div class="plan-actions">
       <span class="plan-readonly" title="Lesezugriff · Änderungen können nicht im Betrieb gespeichert werden.">Lesezugriff</span>
       <div id="planSettings" hidden>
         <button id="managePlan" aria-controls="planOptions" aria-expanded="false" title="Plan verwalten" aria-label="Plan verwalten"><span data-icon="filter"></span><span>Plan verwalten</span></button>
         <div id="planOptions">
+          <button id="copyWeek">Woche kopieren</button>
+          <button id="editStatuses">Lieferstatus</button>
+          <button id="editVehicles">Fahrzeuge verwalten</button>
           <button id="hours">Arbeitszeiten</button>
           <button id="holidays"><span data-icon="holiday"></span>Feiertage</button>
           <button id="team"><span data-icon="clients"></span>Team verwalten</button>
@@ -52,6 +56,7 @@
         <button id="today">Heute</button>
         <label class="plan-picker"><span id="period"></span><span data-icon="down"></span><input type="date" id="jump" aria-label="Datum auswählen" min="1000-01-01" max="9998-12-31"></label>
       </div>
+      <select id="periodMode" aria-label="Zeitraum"></select>
       <div id="summary"></div>
       <div class="plan-filters">
         <button id="mine" hidden aria-pressed="false"><span data-icon="user"></span><span>Meine Einsätze</span></button>
@@ -60,6 +65,7 @@
       </div>
     </div>
     <div id="capacity" hidden></div>
+    <div id="deliveryHints" hidden></div>
     <div id="calendar"></div>
     <div class="plan-foot"><div id="legend"></div><button id="dense" aria-pressed="false" hidden>Kompakt</button><button id="refresh" aria-label="Aktualisieren" title="Aktualisieren"><span data-icon="refresh"></span><span>Aktualisieren</span></button></div>
   </section>
@@ -69,6 +75,8 @@
 <dialog id="teamEditor" class="planner" data-ui-text aria-labelledby="teamTitle"></dialog>
 <dialog id="staffFilter" class="planner" data-ui-text aria-labelledby="staffFilterTitle"></dialog>
 <dialog id="settingsDialog" class="planner" data-ui-text aria-labelledby="settingsTitle"></dialog>
+<dialog id="resourceDialog" class="planner" data-ui-text aria-labelledby="resourceTitle"></dialog>
+<dialog id="copyDialog" class="planner" data-ui-text aria-labelledby="copyTitle"></dialog>
 <dialog id="adjustDialog" class="planner" data-ui-text aria-labelledby="adjustTitle"></dialog>
 <script type="module" src="platform/planning.mjs"></script>
 <script src="ui/navigation.js" defer></script>

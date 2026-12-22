@@ -1,36 +1,9 @@
 import {weekday,validDay,occurs,isAway,durationDays} from './planning-model.mjs';
 
+import {minutes,clock,netMinutes,weekTotal,defaultWeek} from './planning-shifts.mjs';
+export * from './planning-shifts.mjs';
+
 const fail=message=>{throw Object.assign(Error(message),{status:400});};
-const time=value=>typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-export const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
-export const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-export const hours=n=>Number((n/60).toFixed(2))+' h';
-export const defaultShift=()=>({from:'07:30',pause:'12:00',resume:'13:00',to:'16:30'});
-export const defaultWeek=()=>Array.from({length:7},(_,i)=>i<5?defaultShift():null);
-export const netMinutes=s=>s?minutes(s.to)-minutes(s.from)-(s.pause?minutes(s.resume)-minutes(s.pause):0):0;
-export const weekTotal=week=>week.reduce((n,s)=>n+netMinutes(s),0);
-export function validateWeek(week) {
-  if(!Array.isArray(week)||week.length!==7||!week.some(Boolean)) fail('Mindestens einen Arbeitstag wählen.');
-  return week.map(s=>{
-    if(s===null) return null;
-    if(!s||!time(s.from)||!time(s.to)||s.from>=s.to||
-      ((s.pause||s.resume)&&(!time(s.pause)||!time(s.resume)||s.from>=s.pause||s.pause>=s.resume||s.resume>=s.to)))
-      fail('Arbeitsbeginn, Pause und Arbeitsende prüfen.');
-    return {from:s.from,to:s.to,pause:s.pause||'',resume:s.resume||''};
-  });
-}
-// Keep individual shift starts and breaks. Allocate the requested total to the minute.
-export function distribute(week,total) {
-  const count=week.filter(Boolean).length;
-  if(!count||!Number.isSafeInteger(total)||total<count)fail('Wochenstunden prüfen.');
-  let extra=total%count;
-  return validateWeek(week.map(s=>{
-    if(!s)return null;
-    const to=minutes(s.from)+Math.floor(total/count)+(extra>0?1:0)+(s.pause?minutes(s.resume)-minutes(s.pause):0);
-    if(extra>0)extra--;
-    return {...s,to:clock(to)};
-  }));
-}
 
 export function validateYear(value) {
   const year=value?.year;
@@ -51,7 +24,7 @@ export function validateYear(value) {
 }
 export function calendarOf(state) {
   const week=state.schedule?.week||defaultWeek();
-  return {week,holidays:new Map((state.years||[]).flatMap(y=>y.days.map(d=>[d.date,d])))};
+  return {week,personal:new Map((state.staff||[]).filter(p=>p.week).map(p=>[p.id,p.week])),holidays:new Map((state.years||[]).flatMap(y=>y.days.map(d=>[d.date,d])))};
 }
 function parts(s) {
   if(!s)return [];
@@ -81,13 +54,15 @@ function mergedLength(ranges) {
   }
   return sum;
 }
-export function jobMinutes(event,shift,week) {
+export function jobMinutes(event,shift,week,personalRest=false) {
   // Explicit time spans include overtime. Only the unpaid portion of a break is removed.
   if(event.from&&event.to) return length(span(event))-(shift?.pause?
     length(intersect(span(event),[minutes(shift.pause),minutes(shift.resume)])):0);
   if(shift)return netMinutes(shift);
-  // A deliberate single-day assignment on a rest day still consumes time.
-  return event.start===event.end||event.weekdays?Math.round(weekTotal(week)/week.filter(Boolean).length):0;
+  // A personal day off is free in a team work week. Preserve explicit overtime,
+  // including a single rest day booked every week and company weekend shifts.
+  const explicit=event.start===event.end||event.weekdays&&(!personalRest||event.weekdays.length===1);
+  return explicit?Math.round(weekTotal(week)/week.filter(Boolean).length):0;
 }
 
 // Count weekdays arithmetically even for long projects. One entry represents all assigned people.
@@ -106,9 +81,13 @@ export function weekdayCounts(event,holidays) {
     counts[weekday(d)]--;
   return counts;
 }
-export function plannedMinutes(event,{week,holidays}) {
+export function plannedMinutes(event,{week,holidays,personal}) {
   if(isAway(event.kind)||!event.staffIds.length)return 0;
-  return weekdayCounts(event,holidays).reduce((total,n,w)=>total+n*jobMinutes(event,week[w],week),0)*event.staffIds.length;
+  const counts=weekdayCounts(event,holidays);
+  return event.staffIds.reduce((sum,id)=>{
+    const shifts=personal?.get(id)||week;
+    return sum+counts.reduce((total,n,w)=>total+n*jobMinutes(event,shifts[w],shifts,!!week[w]),0);
+  },0);
 }
 
 export function dailyLoad(events,date,calendar) {
@@ -121,7 +100,7 @@ export function dailyLoad(events,date,calendar) {
     if(!occurs(e,date,calendar.holidays)) continue;
     if(isAway(e.kind)) {
       if(e.kind!=='publicDay')for(const r of intervals)unavailable.push(intersect(r,span(e)));
-    } else planned+=jobMinutes(e,shift,calendar.week);
+    } else planned+=jobMinutes(e,shift,calendar.week,!!calendar.normalWeek?.[weekday(date)]);
   }
   const lost=mergedLength(unavailable),publicTime=mergedLength(closed);
   return {target,publicTime,absent:lost-publicTime,available:target-lost,planned,remaining:target-lost-planned};
@@ -134,9 +113,9 @@ export function weekLoad(staff,events,days,calendar) {
   const inWeek=events.filter(e=>e.end>=days[0]&&e.start<=days.at(-1));
   for(const p of staff) {
     const mine=inWeek.filter(e=>e.staffIds.includes(p.id)),sum=zero();
-    const dates=new Map();
+    const dates=new Map(),local=p.week?{...calendar,week:p.week,normalWeek:calendar.week}:calendar;
     for(const date of days) {
-      const load=p.lastDay&&date>p.lastDay?zero():dailyLoad(mine,date,calendar);
+      const load=(p.firstDay&&date<p.firstDay)||(p.lastDay&&date>p.lastDay)?zero():dailyLoad(mine,date,local);
       dates.set(date,load);
       add(sum,load);
       if(load.remaining<0)overloaded++;

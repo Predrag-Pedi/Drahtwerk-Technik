@@ -27,8 +27,8 @@ export function repeatFields(draft,calendar,writable) {
     </div>
   </div>`;
 }
-export function initRepeat(draft,calendar,writable,changed) {
-  const checks=[...document.querySelectorAll('.weekdayStrip input')];
+export function initRepeat(draft,calendar,writable,changed,personalCalendar=()=>calendar) {
+  const checks=[...document.querySelectorAll('#repeatDetails .weekdayStrip input')];
   function addRange(from='',to='') {
     const row=document.createElement('div');
     row.className='except-range';
@@ -51,7 +51,7 @@ export function initRepeat(draft,calendar,writable,changed) {
   if(first)addRange(first,end);
   if(writable) {
     $('exclude').onclick=()=>addRange().querySelector('input').focus();
-    $('selectWorkdays').onclick=()=>{checks.forEach((c,i)=>c.checked=!!calendar.week[i]);changed();};
+    $('selectWorkdays').onclick=()=>{checks.forEach((c,i)=>c.checked=!!personalCalendar().week[i]);changed();};
     $('yearEnd').onclick=()=>{
       if(!validDay($('start').value))return;
       $('end').value=$('start').value.slice(0,4)+'-12-31';
@@ -60,8 +60,8 @@ export function initRepeat(draft,calendar,writable,changed) {
     if($('workWeek'))$('workWeek').onclick=()=>{
       if(!validDay($('start').value))return;
       const start=monday($('start').value);
-      $('start').value=addDays(start,calendar.week.findIndex(Boolean));
-      $('end').value=addDays(start,calendar.week.findLastIndex(Boolean));
+      $('start').value=addDays(start,personalCalendar().week.findIndex(Boolean));
+      $('end').value=addDays(start,personalCalendar().week.findLastIndex(Boolean));
       $('repeat').checked=true;
       $('selectWorkdays').click();
     };
@@ -90,14 +90,14 @@ export function initRepeat(draft,calendar,writable,changed) {
     return v;
   };
 }
-export function shiftButtons(calendar,changed) {
+export function shiftButtons(personalCalendar,changed) {
   const buttons=[...document.querySelectorAll('[data-portion]')];
   const update=()=>{
-    const shift=calendar.week[weekday($('start').value)];
+    const shift=personalCalendar().week[weekday($('start').value)];
     for(const b of buttons)b.disabled=!shift?.pause;
   };
   for(const b of buttons)b.onclick=()=>{
-    const s=calendar.week[weekday($('start').value)];
+    const s=personalCalendar().week[weekday($('start').value)];
     if(!s?.pause)return;
     const morning=b.dataset.portion==='am';
     $('wholeDay').checked=false;

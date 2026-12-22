@@ -1,13 +1,16 @@
+import {openResources} from './planning-team.mjs';
+import {openWeekCopy} from './planning-copy.mjs';
+import {rangeDays,previewWeeks,fleetView,deliveryList,alerts} from './planning-overviews.mjs';
 import {api,can,serverMode,localScope} from './client.mjs';
 import {swissDay} from './model.mjs';
 import {icon} from './tool-icons.mjs';
-import {calendarDays,addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns,availableOn,activities} from './planning-model.mjs';
+import {addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns,availableOn,activities} from './planning-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 import {calendarOf,publicEvents,weekLoad} from './planning-hours.mjs';
 import {openHours,openHolidays} from './planning-settings.mjs';
-import {capacityView,periodLabel,weekView,monthView,legend,noTeam,esc,orderName} from './planning-view.mjs';
+import {fmt,capacityView,periodLabel,weekView,monthView,legend,noTeam,esc,orderName} from './planning-view.mjs';
 import {enableDrag} from './planning-drag.mjs';
-import {openBooking,openTeam,openStaffFilter,adjustBooking} from './planning-editor.mjs';
+import {openBooking,bookingCopy,openTeam,openStaffFilter,adjustBooking} from './planning-editor.mjs';
 
 const $ = id=>document.getElementById(id);
 const base='/company/planning', writable=serverMode && can('planning',true);
@@ -15,15 +18,29 @@ const small=matchMedia('(max-width: 720px)');
 const params=new URLSearchParams(location.search);
 let day=swissDay(), month=params.get('view')==='lieferplan', orderId=params.get('order')||'';
 let state=null, busy=false, sequence=0, initial=true, firstVacant='';
-let vacantOnly=false;
-const searches={week:'',month:''};
+let vacantOnly=false,fleet=false;
+let employeeMode='week',deliveryMode='month';
+const currentMode=()=>fleet?'week':month?deliveryMode:employeeMode;
+const monthRange=range=>range==='month'||range==='list';
+const periods={week:'Woche',two:'2 Wochen',four:'4 Wochen',month:'Monat',list:'Liste'};
+const renderModes=()=>{
+  const options=month?['month','week','list']:['week','two','four','month'];
+  $('periodMode').innerHTML=options.map(key=>`<option value="${key}">${periods[key]}</option>`).join('');
+  $('periodMode').value=currentMode();
+  $('periodMode').hidden=fleet;
+};
+const searches={week:'',month:'',fleet:''};
+const searchKey=()=>fleet?'fleet':month?'month':'week';
 const compactKey=localScope()+'planning.compact';
 const focusKey=localScope()+'planning.focus';
 let compact;
 try { compact=JSON.parse(localStorage.getItem(compactKey)); } catch {}
 function sortStaff(data) {
+  data.resources??={groups:[],statuses:[],vehicles:[],revision:0};
   const today=swissDay();
-  data.staff.sort((a,b)=>Number(availableOn(b,today))-Number(availableOn(a,today))||a.name.localeCompare(b.name,'de-CH',{numeric:true}));
+  const position=new Map((data.layout?.order||[]).map((id,i)=>[id,i]));
+  if(data.layout)data.layout.collapsed=data.layout.collapsed.filter(id=>!id||data.resources.groups.some(g=>g.id===id));
+  data.staff.sort((a,b)=>(position.get(a.id)??Infinity)-(position.get(b.id)??Infinity)||Number(availableOn(b,today))-Number(availableOn(a,today))||a.name.localeCompare(b.name,'de-CH',{numeric:true}));
 }
 function chosenStaff() {
   if (month) return null;
@@ -51,26 +68,34 @@ function receive(data) {
 function render() {
   if (!state) return;
   drag.cancel();
-  const days=calendarDays(day,month),today=swissDay(),ids=chosenStaff(),selected=ids&&new Set(ids);
+  const range=currentMode(),overview=!month&&range!=='week';
+  renderModes();
+  $('orderFilter').hidden=fleet||!orderId;
+  const days=rangeDays(day,range),today=swissDay(),ids=chosenStaff(),selected=ids&&new Set(ids);
   const q=$('query').value.toLocaleLowerCase().trim();
   const people=new Map(state.staff.map(p=>[p.id,p]));
   const calendar=calendarOf(state);
   const publicDays=month?[]:publicEvents(calendar,[]).filter(e=>days.includes(e.start)).map(e=>({
     ...e,staffIds:state.staff.filter(p=>availableOn(p,e.start)).map(p=>p.id)
   }));
+  const fleetItems=new Map(state.resources.vehicles.map(v=>[v.id,v]));
+  const statuses=new Map(state.resources.statuses.map(t=>[t.id,t]));
   const all=visibleRuns(state.events,days,calendar.holidays)
+    .map(e=>({...e,vehicle:fleetItems.get(e.vehicleId),status:statuses.get(e.statusId)}))
     .sort((a,b)=>a.start.localeCompare(b.start)||a.from.localeCompare(b.from)||a.title.localeCompare(b.title));
   const includes=v=>(v||'').toLocaleLowerCase().includes(q);
   const matches=new Set(state.staff.filter(p=>q&&(includes(p.name)||includes(p.role))).map(p=>p.id));
-  const matchesJob=e=>[e.title,e.number,e.project,e.location,uiText(activities[e.activity])].some(includes);
-  const events=all.filter(e=>(!month||fieldKinds.includes(e.kind)) && (!orderId||orderId===e.orderId) &&
+  const matchesJob=e=>[e.title,e.number,e.project,e.plantName,e.vehicle?.name,e.vehicle?.plate,e.vehicle?.purpose,e.status?.name,e.location,uiText(activities[e.activity])].some(includes);
+  // A search selects vehicles, never a subset of their reservations.
+  const fleetMatches=new Set(all.filter(e=>e.vehicleId&&(!q||matchesJob(e)||e.staffIds.some(id=>matches.has(id)))).map(e=>e.vehicleId));
+  const events=fleet?all.filter(e=>fleetMatches.has(e.vehicleId)):all.filter(e=>(!month||fieldKinds.includes(e.kind)) && (!orderId||orderId===e.orderId) &&
     (!selected||e.staffIds.some(id=>selected.has(id))) && (!vacantOnly||!e.staffIds.length) &&
     (!q||e.staffIds.some(id=>matches.has(id))||matchesJob(e)));
   const assigned=new Set(events.flatMap(e=>e.staffIds));
   const byJob=new Set(q?events.filter(matchesJob).flatMap(e=>e.staffIds):[]);
-  const staff=state.staff.filter(p=>(!selected||selected.has(p.id)) && (availableOn(p,days[0])||assigned.has(p.id)) &&
+  const staff=state.staff.filter(p=>(!selected||selected.has(p.id)) && (days.some(d=>availableOn(p,d))||assigned.has(p.id)) &&
     (!q||matches.has(p.id)||byJob.has(p.id)));
-  const visible=month?events.filter(e=>e.start<shiftMonth(day,1)&&e.end>=day.slice(0,7)+'-01'):events;
+  const visible=monthRange(range)?events.filter(e=>e.start<shiftMonth(day,1)&&e.end>=day.slice(0,7)+'-01'):events;
   const vacant=visible.filter(e=>!e.staffIds.length);
   firstVacant=vacant[0]?.start;
   const count=vacant.length;
@@ -84,37 +109,59 @@ function render() {
   const single=ids?.length===1&&people.get(ids[0]);
   filterLabel.translate=!single;
   filterLabel.textContent=single?single.name:ids?uiText('Auswahl')+' · '+ids.length:'Alle Mitarbeitenden';
-  const dense=compact??(state.staff.filter(p=>availableOn(p,days[0])).length>=12);
-  $('dense').hidden=month||mobile||state.own;
+  const dense=compact??(state.staff.filter(p=>days.some(d=>availableOn(p,d))).length>=12);
+  $('dense').hidden=month||mobile||state.own||overview;
+  $('fleet').hidden=state.own;
+  $('fleet').setAttribute('aria-pressed',String(fleet));
+  $('copyWeek').hidden=month||overview;
+  $('copyWeek').onclick=()=>{
+    const shown=state.layout?.grouped&&state.resources.groups.length?
+      staff.filter(p=>!state.layout.collapsed.includes(p.groupId||'')):staff;
+    const visible=new Set(events.filter(e=>shown.some(p=>e.staffIds.includes(p.id))).map(e=>e.id));
+    openWeekCopy({day,state,save,staff:shown,visible});
+  };
   $('dense').setAttribute('aria-pressed',String(dense));
   $('calendar').classList.toggle('is-compact',!!dense&&!mobile&&!state.own);
-  $('dragHint').hidden=month||!writable||!events.some(e=>!e.weekdays);
-  $('dragHint').textContent=mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
+  $('dragHint').hidden=overview||!writable||!events.some(e=>!e.weekdays);
+  $('dragHint').textContent=month?'Termin auf einen anderen Tag ziehen und vor dem Speichern prüfen.':mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
   $('week').setAttribute('aria-pressed',String(!month));
-  $('month').setAttribute('aria-pressed',String(month));
+  $('month').setAttribute('aria-pressed',String(month&&!fleet));
   const createLabel=month?'Termin planen':'Einsatz planen';
   $('create').lastElementChild.textContent=createLabel;
   $('create').setAttribute('aria-label',createLabel);
   $('create').title=createLabel;
   $('jump').value=day;
-  $('period').innerHTML=periodLabel(days,day,month);
+  $('period').innerHTML=range==='two'||range==='four'?
+    `<span translate="no">${fmt(days[0])} – ${fmt(days.at(-1),{day:'numeric',month:'short',year:'numeric'})}</span>`:
+    periodLabel(days,day,monthRange(range));
   const total=(n,one,many)=>n===1?`<span><b>1</b> <span>${one}</span></span>`:`<span><b>${n}</b> <span>${many}</span></span>`;
   const summary=month?total(visible.length,'Termin','Termine'):
     total(staff.length,'Person','Mitarbeitende')+total(visible.length-count,'Einsatz','Einsätze');
-  $('summary').innerHTML=summary+(vacantOnly?`<button data-vacant>Alle Termine ${icon('x')}</button>`:
+  $('summary').innerHTML=fleet?summary:summary+(vacantOnly?`<button data-vacant>Alle Termine ${icon('x')}</button>`:
     count?`<button data-vacant><b>${count}</b> <span>Ohne Zuteilung</span>${icon('next')}</button>`:'');
-  const load=month?null:weekLoad(staff,state.events,days,calendar);
+  const load=month||overview?null:weekLoad(staff,state.events,days,calendar);
   const capacity=$('capacity');
-  capacity.hidden=month||!staff.length;
+  capacity.hidden=month||overview||!staff.length;
   capacity.innerHTML=capacity.hidden?'':capacityView(load,people,days,capacity.querySelector('details')?.open,!state.schedule);
-  const view={days,day,today,staff,events:month?events:events.concat(publicDays).sort((a,b)=>a.start.localeCompare(b.start)),
+  const view={days,day,today,staff,range,query:q,groups:state.resources.groups,layout:state.layout,
+    vehicles:state.resources.vehicles,raw:state.events,events:month?events:events.concat(publicDays).sort((a,b)=>a.start.localeCompare(b.start)),
     people,writable,mobile,all:all.concat(publicDays),canMoveDelivery:can('orders',true),load,calendar};
   const grid=$('calendar').querySelector('.week-grid');
   const scroll=grid?.scrollLeft||0,top=grid?.scrollTop||0;
-  $('calendar').innerHTML=state.own&&!state.myStaffId?
-    '<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>':month?monthView(view):!state.staff.length?noTeam(writable):weekView(view);
+  const hints=$('deliveryHints'),wasOpen=hints.querySelector('details')?.open;
+  hints.innerHTML=month&&!fleet&&!state.own?alerts(visible,state,today,calendar):'';
+  hints.hidden=!hints.innerHTML;
+  if(wasOpen&&!hints.hidden)hints.firstElementChild.open=true;
+  let content;
+  if(state.own&&!state.myStaffId)content='<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>';
+  else if(fleet)content=fleetView(view);
+  else if(month)content=range==='month'?monthView(view):deliveryList(view);
+  else if(!state.staff.length)content=noTeam(writable);
+  else content=overview?previewWeeks(view):weekView(view);
+  $('calendar').innerHTML=content;
   if (!month) $('calendar').querySelector('.week-grid')?.scrollTo(scroll,top);
-  $('legend').innerHTML=legend(month);
+  $('legend').hidden=fleet||overview;
+  $('legend').innerHTML=legend(month,state.resources.statuses);
 }
 
 async function load(quiet=false) {
@@ -137,7 +184,7 @@ async function load(quiet=false) {
 }
 async function save(collection,previous,value,extra={}) {
   if (busy) throw Error('Speichern läuft …');
-  const edit=previous?.revision>0&&!['schedule','holidays'].includes(collection);
+  const edit=previous?.revision>0&&!['schedule','holidays','resources'].includes(collection);
   busy=true;
   sequence++;
   try {
@@ -145,18 +192,20 @@ async function save(collection,previous,value,extra={}) {
       method:collection==='view'?'PUT':collection==='import'?'POST':!value?'DELETE':edit?'PUT':'POST',
       body:collection==='view'?value:{value,revision:previous?.revision||0,...extra},timeoutMs:20000
     });
-    if (collection==='view') {
+    if (collection==='view'&&!extra.keepSearch) {
       $('query').value='';
       $('calendar').querySelector('.week-grid')?.scrollTo(0,0);
     }
+    if(collection==='copy-week')day=value.target;
     if (collection==='events' && value) {
-      if (!fieldKinds.includes(value.kind)) month=false;
+      if (!fieldKinds.includes(value.kind)) month=fleet=false;
+      if (fleet&&!value.vehicleId)fleet=false;
       if (!value.staffIds.length) month=true;
-      const dates=calendarDays(day,month);
+      const dates=rangeDays(day,currentMode());
       const first=firstOccurrence(value,calendarOf(data).holidays)||value.start;
       if(first>dates.at(-1)||value.end<dates[0]||(!edit&&value.weekdays)||
          (!value.weekdays&&(small.matches||month&&first.slice(0,7)!==day.slice(0,7))))day=first;
-      if (orderId && value.orderId!==orderId) clearOrder();
+      if (!fleet && orderId && value.orderId!==orderId) clearOrder();
       vacantOnly=false;
       if (!edit) $('query').value='';
     }
@@ -170,25 +219,27 @@ function clearOrder() {
   $('orderFilter').hidden=true;
   history.replaceState(null,'',location.pathname);
 }
-function switchPlan(deliveries,unassigned=false) {
-  searches[month?'month':'week']=$('query').value;
+function switchPlan(deliveries,unassigned=false,vehicles=false) {
+  searches[searchKey()]=$('query').value;
+  fleet=vehicles;
   month=deliveries;
   vacantOnly=unassigned;
-  $('query').value=unassigned?'':searches[month?'month':'week'];
+  $('query').value=unassigned?'':searches[searchKey()];
   $('calendar').scrollTop=0;
   render();
 }
 function move(n) {
-  const next=month?shiftMonth(day,n):addDays(day,7*n);
+  const range=currentMode();
+  const next=monthRange(range)?shiftMonth(day,n):addDays(day,n*rangeDays(day,range).length);
   if (next>='1000-01-01' && next<='9998-12-31') day=next;
   render();
 }
-function edit({event,date=day,staffId}={}) {
+function edit({event,date=day,staffId,vehicleId}={}) {
   if (!state || (!event&&!writable)) return;
   const chosen=chosenStaff();
   const person=staffId||(chosen?.length===1?chosen[0]:'');
   const staffIds=state.staff.some(p=>availableOn(p,date)&&p.id===person)?[person]:[];
-  openBooking({state,save,event,writable,defaults:{kind:month?'delivery':'work',start:date,end:date,staffIds,orderId}});
+  openBooking({state,save,event,writable,defaults:{kind:month?'delivery':'work',start:date,end:date,staffIds,orderId:fleet?'':orderId,vehicleId}});
 }
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML=icon(el.dataset.icon);
 
@@ -238,18 +289,38 @@ $('today').onclick=()=>{day=swissDay();render();};
 $('jump').onchange=({target})=>{if (validDay(target.value)&&target.validity.valid) {day=target.value;render();}};
 $('week').onclick=()=>switchPlan(false);
 $('month').onclick=()=>switchPlan(true);
+$('fleet').onclick=()=>switchPlan(true,false,true);
+$('periodMode').onchange=()=>{
+  if(month)deliveryMode=$('periodMode').value;else employeeMode=$('periodMode').value;
+  $('calendar').scrollTop=0;
+  render();
+};
+$('editStatuses').onclick=()=>openResources({state,save,key:'statuses'});
+$('editVehicles').onclick=()=>openResources({state,save,key:'vehicles'});
+$('deliveryHints').onclick=e=>{
+  const button=e.target.closest('button[data-event]');
+  if(button)edit({event:state.events.find(item=>item.id===button.dataset.event)});
+};
 const drag=enableDrag($('calendar'),{
   find:id=>!busy&&writable&&state.events.find(e=>e.id===id),
-  drop:async(event,range,staffId)=>{
+  trip:(event,range,vehicleId,copy)=>{
+    if(copy){
+      if(event.orderId&&!can('orders'))return;
+      openBooking({state,save,writable,defaults:{...bookingCopy(event),...range}});
+    } else {
+      openBooking({state,save,writable,event,moved:{...range,vehicleId:vehicleId||event.vehicleId}});
+    }
+  },
+  drop:async(event,range,staffId,targetId,copy)=>{
     try {
       $('planStatus').textContent='';
-      await adjustBooking({state,save,event,range,staffId});
+      await adjustBooking({state,save,event,range,staffId,targetId,copy});
     } catch (error) {
       $('planStatus').textContent=error.message;
     }
   }
 });
-const persistStaff=staffIds=>save('view',null,{staffIds});
+const persistStaff=(staffIds,layout)=>save('view',null,{staffIds,layout});
 $('mine').onclick=async()=>{
   try { await persistStaff($('mine').getAttribute('aria-pressed')==='true'?null:[state.myStaffId]); }
   catch(error) { $('planStatus').textContent=error.message; }
@@ -259,7 +330,7 @@ $('dense').onclick=()=>{
   try { localStorage.setItem(compactKey,JSON.stringify(compact)); } catch {}
   render();
 };
-$('person').onclick=()=>openStaffFilter(state.staff,chosenStaff(),persistStaff);
+$('person').onclick=()=>openStaffFilter(state,chosenStaff(),persistStaff);
 $('query').oninput=render;
 $('refresh').onclick=()=>load();
 $('create').onclick=()=>edit();
@@ -282,9 +353,18 @@ $('calendar').onclick=e=>{
     return;
   }
   const data=button.dataset;
+  if('fleetSettings' in data&&writable)$('editVehicles').click();
+  if('group' in data&&state.layout) {
+    const ids=new Set(state.layout.collapsed);
+    if(ids.has(data.group))ids.delete(data.group);else ids.add(data.group);
+    save('view',null,{staffIds:chosenStaff(),layout:{...state.layout,collapsed:[...ids]}},{keepSearch:true})
+      .catch(e=>{$('planStatus').textContent=e.message;});
+    return;
+  }
+  if(data.week){day=data.week;employeeMode='week';render();return;}
   if(data.public&&writable)openHolidays({state,save,day:data.public});
   if (data.event) edit({event:state.events.find(item=>item.id===data.event)});
-  if (data.add) edit({date:data.add,staffId:data.for});
+  if (data.add) edit({date:data.add,staffId:data.for,vehicleId:data.vehicle});
   if (data.day) {
     day=data.day;
     if (!small.matches&&writable) edit({date:day});

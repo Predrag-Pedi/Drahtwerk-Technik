@@ -32,8 +32,6 @@ body:has(>.account-readonly) .plan-readonly {
   color:var(--warn);font-size:12px;font-weight:600;text-align:center;
 }
 .planner #planSettings {position:relative;z-index:6}
-.planner #planOptions {gap:7px}
-.planner #managePlan {display:none}
 .planner #planFocus {color:var(--sb-blue);min-width:38px;padding-inline:10px}
 .planner #planFocus[aria-pressed=true] {background:var(--selected);border-color:var(--sb-blue)}
 .planner .plan-tabs {padding:4px;border-radius:11px;background:var(--theme-inset,#e3eaf4);gap:3px}
@@ -293,7 +291,10 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 /* Keep the person's colour legible even for very light or dark custom colours. */
 :root:not([data-theme=dark]) .planner .booking.bright {--accent:color-mix(in srgb,var(--person) 58%,#192943);--tint:22%}
 :root[data-theme=dark] .planner .booking.bright {--accent:color-mix(in srgb,var(--person) 75%,white);--tint:17%}
-.planner button.booking[data-adjustable] {cursor:grab;position:relative;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding-inline:10px}
+.planner [data-trip-drag] {cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.planner [data-trip-drag]:not(.trip-line),.planner .trip-line[data-trip-drag] span:first-child {touch-action:pinch-zoom}
+.planner .trip-target {box-shadow:inset 0 0 0 2px var(--sb-blue);background:var(--selected)}
+.planner button.booking[data-adjustable] {cursor:grab;position:relative;touch-action:pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding-inline:10px}
 .planner .grip {position:absolute;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;display:grid;place-items:center}
 .grip[data-edge=start] {left:0}
 .grip[data-edge=end] {right:0}
@@ -537,14 +538,6 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 }
 @container plan (max-width: 1080px) {
   .planner #person svg:first-child {display:none}
-  .planner #managePlan {display:inline-flex}
-  .planner #managePlan[aria-expanded=false]+#planOptions {display:none}
-  .planner #planOptions {
-    position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:2px;
-    background:var(--sb-paper);border:var(--stroke);border-radius:10px;
-    box-shadow:0 8px 26px #102b4430;padding:5px;min-width:184px;
-  }
-  .planner #planOptions button {justify-content:flex-start;border:0}
   .planner #summary {gap:8px}
   .planner .plan-filters {gap:6px}
   .planner .plan-filters #person {max-width:164px}
@@ -597,4 +590,150 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner .plan-date #today {padding-inline:4px}
   .planner .plan-date {gap:3px}
   .planner button.week-day {flex-direction:column}
+}
+
+/* Organisation, personal working hours and layout */
+.planner #managePlan {display:inline-flex}
+.planner #managePlan[aria-expanded=false]+#planOptions {display:none}
+.planner #planOptions {
+  position:absolute;top:calc(100% + 6px);right:0;display:grid;gap:2px;
+  background:var(--sb-paper);border:var(--stroke);border-radius:10px;
+  box-shadow:0 8px 26px #102b4430;padding:5px;min-width:200px;max-height:66dvh;overflow:auto;
+}
+.planner #planOptions button {justify-content:flex-start;border:0;color:var(--sb-ink)}
+.planner #periodMode {
+  width:auto;max-width:145px;min-height:34px;padding:5px 9px;margin:0 auto 0 0;
+  font:600 13px var(--dw-font);color:var(--sb-ink);background:var(--sb-paper);
+  border:var(--stroke);border-radius:8px;
+}
+.planner .plan-filters {margin-left:auto}
+.planner #summary {gap:8px}
+#staffFilter .sort-row {display:flex;align-items:center;border-bottom:var(--stroke);padding-right:6px;gap:3px}
+#staffFilter .sort-row label {flex:1;min-width:0;border:none}
+.planner .sort-row button {padding:4px;min-height:32px;width:32px;font-size:16px;border:0;background:transparent;color:var(--sb-muted)}
+.planner .sort-row button:hover {color:var(--sb-blue);background:var(--selected)}
+.planner .sort-row [data-grab] {cursor:grab;touch-action:none;font-size:21px}
+.sort-row.sorting {background:var(--selected);box-shadow:inset 3px 0 var(--sb-blue)}
+.planner .group-bar {position:sticky;left:0;width:100%;padding:5px 12px;min-height:32px;justify-content:start;background:var(--selected);color:var(--sb-blue);border:0;border-radius:0}
+.group-bar small {color:var(--sb-muted)}
+.planner .week-row .personal-rest {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8497ae1a 6px,#8497ae1a 8px)}
+.profile-options {padding-bottom:4px;border-block:var(--stroke);margin:13px 0}
+#personForm .profile-options .assignment-title {flex-wrap:wrap}
+#personForm .profile-options .assignment-title label {margin:4px 0}
+#personForm #editGroups,#staffFilter #sortNames {font-size:12px;min-height:30px;padding:4px 8px;color:var(--sb-blue)}
+#personalFields {border-radius:9px;padding:10px;background:var(--soft);margin-bottom:8px}
+#personalHours {color:var(--sb-blue);font-size:16px}
+#personalFields #percent {width:100px}
+#personalDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#personForm #personalDays label {margin:5px 0}
+#personalDays label span {padding:5px 1px;font-size:12px;min-width:0}
+#personalFields summary,#tripDetails summary {font-size:13px;font-weight:600;cursor:pointer;color:var(--sb-blue);padding:6px 0}
+#personalShifts>div {display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:10px 0;border-top:var(--stroke);padding-top:8px}
+#personalShifts b {grid-column:1/-1;color:var(--sb-blue)}
+#personForm #personalShifts label {margin:0;font-size:12px}
+#resourceDialog {width:min(680px,96vw)}
+#resourceDialog .modal-foot,#copyDialog .modal-foot {position:sticky;bottom:0}
+.resource-row {display:flex;align-items:end;gap:8px;padding:10px 0;border-bottom:var(--stroke);flex-wrap:wrap}
+.resource-row:last-child {margin-bottom:12px}
+.resource-row label:not(.inline) {flex:1 0 120px}
+.resource-row label:has(input[type=color]) {flex:0 0 46px}
+#resourcesForm input[type=color] {min-height:38px;padding:3px;cursor:pointer}
+.resource-row label.inline {min-height:38px;font-size:12px}
+.resource-row button {margin-left:auto}
+.transfer-options,.copy-list {margin:12px 0;border:var(--stroke);border-radius:10px;overflow:auto;max-height:40dvh}
+.transfer-options .inline,.copy-list .inline {padding:12px;gap:12px}
+.transfer-options .inline+.inline,.copy-list .inline+.inline {border-top:var(--stroke)}
+.transfer-options .inline:has(:checked) {background:var(--selected);color:var(--sb-blue)}
+.copy-list small {display:block;font-weight:400;color:var(--sb-muted);margin-top:4px}
+.copy-list label {overflow-wrap:anywhere}
+#copySummary,.copy-title {color:var(--sb-blue);font-size:14px;margin:10px 0}
+#weekCopy #copyTarget {color:var(--sb-ink);margin:8px 0 15px}
+.planner #tripDetails {border-block:var(--stroke);padding:4px 0}
+#tripDetails .fields {margin:10px 0}
+#statusId {border-left-width:5px}
+#tripWarnings:empty {display:none}
+#tripWarnings p {border-radius:6px;padding:8px;background:var(--theme-warning-soft,#fff1d6);color:var(--warn);margin:2px 0}
+#tripWarnings p.over-limit {color:var(--danger);background:var(--theme-danger-soft,#ffded7)}
+.booking-top .status-dot + svg {display:none}
+.status-dot {flex:none;display:inline-block;vertical-align:middle;width:10px;height:10px;border:1px solid #83838350;border-radius:50%;background:var(--status)}
+.planner .booking .trip-data {font-weight:650;color:var(--sb-ink)}
+#deliveryHints {flex:none;border-bottom:var(--stroke);font-size:12px}
+#deliveryHints summary {padding:7px 14px;cursor:pointer;color:var(--warn);font-weight:600}
+#deliveryHints details>div {max-height:20dvh;overflow:auto}
+#deliveryHints button {width:100%;justify-content:space-between;text-align:left;border:0;border-radius:0;border-top:var(--stroke);font-size:12px}
+#deliveryHints button span {font-weight:400;color:var(--warn)}
+#personForm #personalDays label {position:relative;text-align:center}
+#personalDays input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.planner .overview-grid,.fleet-grid {overflow:auto;height:100%;isolation:isolate}
+.overview-line,.fleet-line {display:grid;grid-template-columns:175px repeat(var(--columns,7),minmax(var(--col-min,135px),1fr));border-bottom:var(--stroke);min-width:calc(175px + var(--columns,7)*var(--col-min,135px))}
+.overview-line {--col-min:215px}
+.overview-heading,.fleet-labels {position:sticky;top:0;z-index:4;color:var(--sb-muted);background:var(--soft)}
+.overview-heading>strong,.fleet-labels strong,.fleet-id {position:sticky;left:0;z-index:2;padding:10px 12px;background:var(--soft);font-size:13px;display:flex;align-items:center}
+.planner .overview-heading button {padding:10px 6px;flex-wrap:wrap;gap:4px 8px;border:0;border-left:var(--stroke);border-radius:0;background:var(--soft);font-size:12px}
+.overview-heading button b,.overview-heading button:hover {color:var(--sb-blue)}
+.overview-heading button small {font-size:12px;font-weight:500;color:var(--sb-muted)}
+.overview-cell {padding:9px;border-left:var(--stroke);overflow:hidden}
+.overview-cell>div {display:flex;align-items:center;gap:3px}
+.overview-cell>div+div {justify-content:space-between;padding-top:5px;gap:7px;font-size:11px}
+.overview-cell span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sb-muted)}
+.overview-cell b {white-space:nowrap}
+.planner .overview-shifts button {min-width:0;min-height:29px;flex:1;padding:0;font-size:11px;border-radius:5px}
+.overview-shifts button.planned {background:color-mix(in srgb,var(--mark) 17%,var(--sb-paper));box-shadow:inset 0 -3px var(--mark);border-color:transparent}
+.overview-shifts button.over {background:var(--theme-danger-soft,#ffded7);color:var(--danger)}
+.overview-shifts button:is(.rest,.departed) {background:var(--soft);border-color:transparent;color:var(--sb-muted)}
+.overview-shifts button.today {outline:1px solid var(--sb-blue)}
+.fleet-head {display:flex;align-items:center;justify-content:space-between;min-height:50px;border-bottom:var(--stroke);padding:5px 14px}
+.fleet-grid {height:calc(100% - 50px)}
+.fleet-id {background:var(--sb-paper);flex-direction:column;gap:3px;align-items:start;justify-content:center;overflow-wrap:anywhere}
+.fleet-id b {color:var(--sb-blue);font-size:12px}
+.fleet-id small,.fleet-id span {color:var(--sb-muted)}
+.fleet-labels span {text-align:center;font-size:12px;padding:10px 0}
+.vehicle-day {display:flex;flex-direction:column;gap:4px;min-height:91px;border-left:var(--stroke);padding:5px;justify-content:center}
+.vehicle-day.today,.fleet-labels span.today,.delivery-date.today {background:var(--selected);color:var(--sb-blue)}
+.planner .vehicle-day button.booking {margin:0;width:100%;padding:7px}
+.planner .vehicle-day [data-add] {min-height:28px;background:transparent;border:1px dashed var(--sb-line);color:var(--sb-muted);padding:4px}
+.planner .vehicle-day [data-add]:hover {background:var(--selected);color:var(--sb-blue)}
+.delivery-day {display:grid;grid-template-columns:170px 1fr;border-bottom:var(--stroke);font-size:13px}
+.delivery-date {padding:10px;display:flex;align-items:center;justify-content:space-between;background:var(--soft)}
+.delivery-day>div:nth-child(2) {padding:8px;display:grid;gap:6px;min-width:0}
+.planner button.trip-line {display:grid;grid-template-columns:1fr 2fr 1.55fr 1fr;align-items:center;text-align:left;gap:6px;border-left:4px solid var(--edge);padding:10px 13px;overflow-wrap:anywhere}
+.trip-line small {display:block;font-size:12px;color:var(--sb-muted);font-weight:400;margin-top:4px}
+.trip-status {display:flex;align-items:center;gap:6px}
+@container plan (max-width:1080px) {
+  .planner .plan-head .plan-tabs button {font-size:13px;padding-inline:7px}
+  .planner .plan-head h1 {font-size:19px}
+  .planner .plan-head #create span {display:none}
+  .planner #managePlan span {display:none}
+  .planner .plan-head :is(#create,#managePlan,#planFocus) {padding:0;width:39px;height:40px}
+  .planner .plan-tabs .sb-ic {display:none}
+}
+@container plan (max-width:840px) {
+  .planner .plan-head {flex-wrap:wrap}
+  .planner #planOptions {right:-42px}
+  .planner #periodMode {font-size:12px;height:34px;max-width:125px}
+  .delivery-day {grid-template-columns:130px 1fr}
+}
+@media(max-width:720px){
+  .planner .plan-head .plan-tabs button {min-width:0;font-size:12px;padding-inline:3px}
+  .planner .plan-date {flex:1;justify-content:start;min-width:max-content}
+  .planner #periodMode {padding:3px;max-width:100px}
+  .planner .plan-tools #summary {order:3}
+  .planner .plan-tools .plan-filters {order:2}
+  .planner #summary {font-size:11px}
+  .planner .plan-filters:has(#person[hidden]) {grid-template-columns:1fr}
+  .overview-line,.fleet-line {grid-template-columns:120px repeat(var(--columns,7),minmax(var(--col-min,135px),1fr));min-width:calc(120px + var(--columns,7)*var(--col-min,135px))}
+  .overview-line .person-head .avatar {display:none}
+  .planner .delivery-day {display:block}
+  .planner .delivery-date {padding:5px 10px}
+  .planner button.trip-line {grid-template-columns:1fr 1.2fr;gap:9px 10px;font-size:12px}
+  .planner button.trip-line small {font-size:11px}
+}
+@media(max-width:500px){
+  .planner #statusField,.planner #vehicleField,#tripDetails .fields>* {grid-column:1/-1}
+  #staffFilter .sort-row label {padding:7px}
+  #staffFilter .sort-row .avatar {display:none}
+  .planner .plan-tools:has(#periodMode:not([hidden])) .plan-date #today {display:none}
+  .planner .plan-tools #periodMode {margin:0 0 0 auto;width:24%;min-width:68px}
+  #bookingForm .modal-foot {gap:4px}
+  #bookingForm .modal-foot button {font-size:11px;padding:6px 7px}
 }

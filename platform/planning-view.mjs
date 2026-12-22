@@ -1,5 +1,5 @@
 import {icon} from './tool-icons.mjs';
-import {kinds,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway} from './planning-model.mjs';
+import {kinds,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway,movableWeek} from './planning-model.mjs';
 import {hours} from './planning-hours.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 
@@ -26,7 +26,7 @@ const dateClass = (day,today,i,calendar)=> (day===today?' is-today':'')+(!calend
 const abbreviated = day=>fmt(day,{weekday:'short'}).replace(/\.$/,'');
 const dateLabel = day=>fmt(day,{weekday:'long',day:'numeric',month:'long'});
 const rangeLabel = e=>fmt(e.start)+(e.start===e.end?'':' – '+fmt(e.end));
-const longTitle = (e,people)=>[uiText(activities[e.activity]||labels[e.kind]),rangeLabel(e),times(e),e.title!==kinds[e.kind]?e.title:'',orderName(e),e.location,people.map(p=>p.name).join(', ')].filter(Boolean).join(' · ');
+const longTitle = (e,people)=>[uiText(activities[e.activity]||labels[e.kind]),rangeLabel(e),times(e),e.title!==kinds[e.kind]?e.title:'',e.plantName,orderName(e),e.status?.name,e.vehicle?.plate,e.location,people.map(p=>p.name).join(', ')].filter(Boolean).join(' · ');
 const alert = '<span class="clash" title="Doppelbelegung" aria-label="Doppelbelegung">!</span>';
 const collision = (e,others,first,last)=>others.some(o=>o.id!==e.id && !(isAway(e.kind)&&isAway(o.kind)&&(e.kind==='publicDay'||o.kind==='publicDay')) && o.end>=first && o.start<=last && overlaps(e,o));
 
@@ -37,8 +37,8 @@ export function periodLabel(days,day,month) {
   return `<b><span>KW</span> ${weekNumber(start)}</b><span translate="no">${a} – ${fmt(end,{day:'numeric',month:'short',year:'numeric'})}</span>`;
 }
 
-function card(e,people,clash,{style='',compact=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
-  const name = title(e), label = activities[e.activity]||labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
+export function card(e,people,clash,{style='',compact=false,trip=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
+  const name = [e.plantName,title(e)].filter(Boolean).join(' · '), label = activities[e.activity]||labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
   const time=compact?e.from:times(e);
   const showDates=!compact&&!time&&(isAway(e.kind)&&name===label||mobile&&e.start!==e.end&&e.kind==='work');
   const sub=compact ? people.map(p=>p.name).join(', ') : (e.number!==name?e.number:'');
@@ -49,15 +49,16 @@ function card(e,people,clash,{style='',compact=false,adjustable=false,mobile=fal
     ? `<span class="booking-number" translate="no"><bdi dir="ltr">${esc(sub)}</bdi></span>`
     : `<span>${heading?esc(heading)+' ':''}${!compact && heading?'':`<span>${label}</span>`}</span>`;
   const grip=edge=>`<span aria-hidden="true" class="grip" data-edge="${edge}"></span>`;
-  const grips=adjustable&&!e.linked?(starts?grip('start'):'')+(ends?grip('end'):''):'';
+  const grips=adjustable&&!e.linked&&!e.weekdays?(starts?grip('start'):'')+(ends?grip('end'):''):'';
   const ink=people.length&&darkInk(colour)?' bright':'';
   const description=esc(longTitle(e,people));
   return `<button type="button" class="booking${ink} kind-${e.kind}${compact?' compact':''}${people.length?'':' vacant'}"
-    ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${description}"
+    ${trip?'data-trip-drag':''} ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${description}"
     ${stackSize>1?`aria-label="${description}${clash?' · '+esc(uiText('Doppelbelegung')):''}"`:''}>
-    <span class="booking-top">${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
+    <span class="booking-top">${statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
     ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
     <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(caption)}</strong>${grips}
+    ${compact&&(e.status||e.vehicle)?`<small class="trip-data" translate="no">${esc([e.status?.name,e.vehicle?.plate].filter(Boolean).join(' · '))}</small>`:''}
     ${sub?`<small translate="no">${esc(sub)}</small>`:compact&&!people.length?'<small>Ohne Zuteilung</small>':''}
   </button>`;
 }
@@ -81,12 +82,30 @@ export function bookingGroups(events,dates) {
   return groups;
 }
 
-export function weekView({days,day,today,staff,events,writable,mobile,all,canMoveDelivery,load,calendar}) {
+export const statusDot=e=>e.status?`<i class="status-dot" style="--status:${e.status.colour}" title="${esc(e.status.name)}" aria-label="${esc(e.status.name)}" translate="no"></i>`:'';
+export function staffRows(staff,groups,layout,render) {
+  if(!layout?.grouped||!groups?.length)return staff.map(render).join('');
+  const buckets=new Map();
+  for(const p of staff){
+    const id=p.groupId||'';
+    if(!buckets.has(id))buckets.set(id,[]);
+    buckets.get(id).push(p);
+  }
+  return [...buckets].map(([id,people])=>{
+    const closed=layout.collapsed.includes(id);
+    const name=groups.find(g=>g.id===id)?.name;
+    return `<button type="button" class="group-bar" data-group="${esc(id)}" aria-expanded="${!closed}">${icon(closed?'next':'down')}
+      ${name?`<span translate="no">${esc(name)}</span>`:'<span>Ohne Gruppe</span>'}<small>${people.length}</small></button>`+
+      (closed?'':people.map(render).join(''));
+  }).join('');
+}
+export function weekView({days,day,today,staff,events,writable,mobile,all,canMoveDelivery,load,calendar,groups,layout,raw=events}) {
+  const weekly=new Set(raw.filter(movableWeek).map(e=>e.id));
   const dates = mobile?[day]:days, last=dates.at(-1), first=dates[0];
   const header=`<div class="week-heading">${!mobile?'<strong>Mitarbeitende</strong>':''}${days.map((d,i)=>
     `<button class="week-day${dateClass(d,today,i,calendar)}" data-day="${d}" aria-pressed="${d===day}" title="${dateLabel(d)}"><span>${abbreviated(d)}</span><b>${Number(d.slice(8))}</b></button>`).join('')}</div>`;
   const dateLabels=dates.map(dateLabel);
-  const people = staff.map(p=>{
+  const people = staffRows(staff,groups,layout,p=>{
     const assigned=events.filter(e=>e.staffIds.includes(p.id) && e.end>=first && e.start<=last);
     const unfiltered=all.filter(e=>e.staffIds.includes(p.id));
     const bars=bookingGroups(assigned,dates).map(({start,end,entries})=>{
@@ -95,7 +114,7 @@ export function weekView({days,day,today,staff,events,writable,mobile,all,canMov
       const cards=entries.map(e=>card(e,[p],collision(e,unfiltered,dates[start],dates[end]),{
         style:split?'':style,mobile,stackSize:entries.length,
         starts:start===0||e.start===dates[start],ends:end===dates.length-1||e.end===dates[end],
-        adjustable:writable&&!e.weekdays&&e.kind!=='publicDay'&&(!e.linked||canMoveDelivery)
+        adjustable:writable&&(!e.weekdays||weekly.has(e.id))&&e.kind!=='publicDay'&&(!e.linked||canMoveDelivery)
       })).join('');
       if (!split) return cards;
       const more=entries.length>3?`<button type="button" class="stack-more" style="${style}" title="Weitere anzeigen">${entries.length} <span>Einsätze</span>${icon('down')}</button>`:'';
@@ -109,37 +128,39 @@ export function weekView({days,day,today,staff,events,writable,mobile,all,canMov
       const style=`grid-column:${i+2}`;
       const hidden=unfiltered.some(e=>onDay(e,d)&&!events.includes(e));
       const booked=loadRow?.dates.get(d);
-      const cls='day-slot'+(d===today?' is-today':'')+(!calendar.week[days.indexOf(d)]?' weekend':'')+
+      const cls='day-slot'+(d===today?' is-today':'')+(!(p.week||calendar.week)[days.indexOf(d)]?' weekend personal-rest':'')+
         (hidden?' occupied':'')+(booked?.remaining<0?' over-day':'')+(unfiltered.some(e=>onDay(e,d))?' has-booking':'');
+      if(p.firstDay&&d<p.firstDay)return `<div style="${style}" class="day-slot departed" title="Vor dem Eintritt"></div>`;
       if (p.lastDay&&d>p.lastDay) return `<div style="${style}" class="day-slot departed" title="Nach dem Austritt"></div>`;
       return writable&&availableOn(p,d)?`<button style="${style}" class="${cls}" data-add="${d}" data-for="${p.id}"
         aria-label="${esc(p.name)} · ${dateLabels[i]} · ${uiText('Einsatz planen')}">${mobile&&!bars.length?(hidden?'<span>Belegt</span>':'<span>Frei</span>'):''}${icon('plus')}</button>`:
         `<div style="${style}" class="${cls}"></div>`;
     }).join('');
     return `<div class="week-row" data-row="${p.id}">${identity}${cells}${bars.join('')}</div>`;
-  }).join('');
+  });
   return `<div class="week-grid">${header}${people||empty('Keine Mitarbeitenden in dieser Ansicht.')}</div>`;
 }
 
-export function monthView({days,day,today,events,people,writable,mobile,all,calendar}) {
+export function monthView({days,day,today,events,people,writable,mobile,all,calendar,canMoveDelivery}) {
   const rows=days.map(d=>events.filter(e=>onDay(e,d)));
   const details=(e,d)=>{
     const team=e.staffIds.map(id=>people.get(id));
     const clash=team.length && collision(e,all.filter(o=>o.staffIds.some(id=>e.staffIds.includes(id))),d,d);
-    return card(e,team,clash,{compact:true});
+    return card(e,team,clash,{compact:true,trip:writable&&!e.weekdays&&(!e.linked||canMoveDelivery)});
   };
   const headings=days.slice(0,7).map(d=>`<strong>${abbreviated(d)}</strong>`).join('');
   const cells=days.map((d,i)=>{
     const entries=rows[i];
     const cls=dateClass(d,today,i,calendar)+(d.slice(0,7)!==day.slice(0,7)?' outside':'');
     const num=Number(d.slice(8)),holiday=calendar.holidays.get(d);
-    if (mobile) return `<button class="month-day${cls}" data-day="${d}" aria-pressed="${d===day}" aria-label="${dateLabel(d)} · ${entries.length}"><b>${num}</b>${holiday?'<i class="public-mark"></i>':''}<span>${entries.slice(0,4).map(e=>`<i style="--person:${people.get(e.staffIds[0])?.colour||'var(--unfilled)'}"></i>`).join('')}</span></button>`;
-    return `<div class="month-day${cls}">${writable?`<button data-add="${d}" aria-label="${dateLabel(d)} · ${uiText('Termin planen')}"><b>${num}</b>${icon('plus')}</button>`:`<b>${num}</b>`}${holiday?`<small class="public-label" translate="no">${esc(holiday.label)}</small>`:''}${entries.map(e=>details(e,d)).join('')}</div>`;
+    if (mobile) return `<button class="month-day${cls}" data-trip-date="${d}" data-day="${d}" aria-pressed="${d===day}" aria-label="${dateLabel(d)} · ${entries.length}"><b>${num}</b>${holiday?'<i class="public-mark"></i>':''}<span>${entries.slice(0,4).map(e=>`<i style="--person:${e.status?.colour||people.get(e.staffIds[0])?.colour||'var(--unfilled)'}"></i>`).join('')}</span></button>`;
+    return `<div class="month-day${cls}" data-trip-date="${d}">${writable?`<button data-add="${d}" aria-label="${dateLabel(d)} · ${uiText('Termin planen')}"><b>${num}</b>${icon('plus')}</button>`:`<b>${num}</b>`}${holiday?`<small class="public-label" translate="no">${esc(holiday.label)}</small>`:''}${entries.map(e=>details(e,d)).join('')}</div>`;
   }).join('');
-  const agenda=mobile?`<div class="agenda"><strong>${dateLabel(day)}</strong>${calendar.holidays.has(day)?`<small class="public-label" translate="no">${esc(calendar.holidays.get(day).label)}</small>`:''}${events.filter(e=>onDay(e,day)).map(e=>details(e,day)).join('')||'<span>Keine Termine</span>'}${writable?`<button data-add="${day}">${icon('plus')}Termin planen</button>`:''}</div>`:'';
+  const agenda=mobile?`<div class="agenda" data-trip-date="${day}"><strong>${dateLabel(day)}</strong>${calendar.holidays.has(day)?`<small class="public-label" translate="no">${esc(calendar.holidays.get(day).label)}</small>`:''}${events.filter(e=>onDay(e,day)).map(e=>details(e,day)).join('')||'<span>Keine Termine</span>'}${writable?`<button data-add="${day}">${icon('plus')}Termin planen</button>`:''}</div>`:'';
   return `<div class="month-grid">${headings}${cells}</div>${agenda}`;
 }
-export function legend(month) {
+export function legend(month,statuses=[]) {
+  if(month&&statuses.length)return statuses.map(status=>`<span translate="no">${statusDot({status})}${esc(status.name)}</span>`).join('');
   return (month?fieldKinds:['work',...fieldKinds,'holiday','away','publicDay']).map(key=>`<span>${icon(symbols[key])}${labels[key]}</span>`).join('');
 }
 export const noTeam = writable=>empty('Noch keine Mitarbeitenden erfasst.',writable?'team':'','Mitarbeiter hinzufügen');
