@@ -101,10 +101,10 @@ function commands(){
  function open(){
   if($('editor').hidden||document.querySelector('dialog[open]'))return;
   commands=[];
-  for(const [selector,group] of [['#pageCaption [data-page]','Blatt'],['.editor-tools button','Werkzeug'],['#projectMenu button,#exportPdf,#addPage,#view3D,#fit,#actualZoom','Projekt']]){
+  for(const [selector,group] of [['#pageCaption [data-page]','Blatt'],['.editor-tools button:not([data-ribbon]),#help','Werkzeug'],['#projectMenu button,#exportPdf,#addPage,#view3D,#fit,#actualZoom','Projekt']]){
    for(const target of all(selector)){
     if(target.hidden||target.disabled)continue;
-    const name=target.textContent.trim()||target.getAttribute('aria-label')||target.title;
+    const name=target.dataset.page?target.querySelector('span').textContent+' · '+target.querySelector('strong').textContent:target.textContent.trim()||target.getAttribute('aria-label')||target.title;
     if(name)commands.push({name,target,group});
    }
   }
@@ -127,29 +127,20 @@ function commands(){
 
 export function installStudio({current,key}){
  const layout=document.querySelector('.drawing-layout');
- const rail=all('[data-shelf]');
- const active=()=>document.querySelector('[data-left].active')?.dataset.left;
- const sync=()=>{
-  const hide=layout.classList.contains('hide-library');
-  for(const b of rail){
-   const selected=b.dataset.shelf===active();
-   b.setAttribute('aria-expanded',String(selected&&!hide));
-   if(selected)$('shelfTitle').textContent=active()==='templates'?'Makros & Vorlagen':b.textContent;
+ $('closeLibrary').onclick=()=>{
+  if(matchMedia('(max-width:1100px)').matches){
+   layout.classList.remove('show-left');$('toggleLeft').focus();
+  }else{
+   layout.classList.add('hide-library');$('restoreLibrary').focus();
   }
-  $('panelRight').setAttribute('aria-pressed',String(!layout.classList.contains('hide-properties')));
  };
- for(const b of rail)b.onclick=()=>{
-  const match=active()===b.dataset.shelf;
-  layout.classList.toggle('hide-library',match&&!layout.classList.contains('hide-library'));
-  if(!match)document.querySelector('[data-left="'+b.dataset.shelf+'"]').click();
-  sync();
+ $('restoreLibrary').onclick=()=>{
+  layout.classList.remove('hide-library');
+  document.querySelector('[data-left].active')?.focus();
  };
- $('closeLibrary').onclick=()=>{layout.classList.add('hide-library');rail.find(b=>b.dataset.shelf===active())?.focus();};
  $('railAdd').onclick=()=>$('addPage').click();
- $('panelRight').onclick=()=>$('showProperties').click();
- const observer=new MutationObserver(sync);
- for(const node of [layout,...all('[data-left]')])observer.observe(node,{attributes:true,attributeFilter:['class']});
- sync();installRulers(current,key);commands();
+ $('panelRight').onclick=$('closeProperties').onclick=()=>$('showProperties').click();
+ installRulers(current,key);commands();
 }
 
 const expanded=new Map();
@@ -160,27 +151,4 @@ export function propertyGroup(root,title,initial=false){
  group.ontoggle=()=>{if(group.isConnected)expanded.set(title,group.open);};
  group.append(caption);root.append(group);
  return group;
-}
-
-// Large projects may contain hundreds of sheets. Only draw thumbnails that
-// are actually visible. SVGs in separate image documents keep IDs isolated.
-let thumbnails;
-export function previewPages(doc,svgPage){
- thumbnails?.disconnect();
- if($('pagesPanel').hidden||!globalThis.IntersectionObserver)return;
- const pages=new Map(doc.pages.map(page=>[page.id,page]));
- thumbnails=new IntersectionObserver((entries,observer)=>{
-  for(const {target,isIntersecting} of entries){
-   if(!isIntersecting||!target.isConnected)continue;
-   observer.unobserve(target);
-   const page=pages.get(target.dataset.page);
-   if(!page)continue;
-   const img=new Image();
-   img.alt='';img.decoding='async';img.className='sheet-preview';
-   img.onerror=()=>img.remove();
-   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgPage(doc,page,{grid:false}));
-   target.prepend(img);
-  }
- },{root:$('cadLibrary')});
- for(const button of all('#pageList [data-page]:not(:has(img))'))thumbnails.observe(button);
 }

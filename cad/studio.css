@@ -23,17 +23,14 @@
  .studio-examples small{display:block;margin-top:4px;font-size:12px;color:var(--theme-muted,#637c94);font-weight:400}
  #cadHome .studio-examples button:hover{border-color:var(--theme-focus,#4f89da);background:var(--theme-hover,#fbfdff)}
  .studio-examples :is(img,svg){width:76px;height:60px;border-radius:6px;object-fit:contain;background:var(--theme-inset,#f4f8fd);padding:5px;color:var(--theme-link,#2a608b);flex:none}
- .suite-cad #editor{--line:var(--theme-line,#d7dfe9);--active:var(--theme-blue-soft,#e6f0ff);--blue:var(--theme-link,#165dd0);--strong:#0e2137;--slate:var(--theme-label,#233d54);--rail:62px;--properties:226px;background:var(--theme-raised,#e3e9f1)}
+ .suite-cad #editor{--line:var(--theme-line,#d7dfe9);--active:var(--theme-blue-soft,#e6f0ff);--blue:var(--theme-link,#165dd0);--strong:#0e2137;--slate:var(--theme-label,#233d54);--properties:226px;background:var(--theme-raised,#e3e9f1)}
  .suite-cad #editor .editor-heading{background:var(--strong);padding:6px 12px 6px 9px;min-height:52px;border:none}
  #editor .editor-heading #backHome{border:1px solid #405269;background:#1a324d;color:#e2ecfa;border-radius:7px}
  #editor .editor-title{border-left:1px solid #42576d;padding-left:12px;line-height:1.35}
  #editor #saveState{display:flex;align-items:center;gap:6px;color:#bdd0e2}
  #editor #saveState:before{content:'';height:5px;width:5px;flex:none;background:currentColor;border-radius:50%}
- #editor .editor-heading .editor-ribbon{padding:3px;background:#081a2d;border-radius:8px}
- #editor .editor-heading .editor-ribbon button{color:#b5c8dc;border:0;border-radius:6px;min-height:30px}
- #editor .editor-heading .editor-ribbon button.active{background:#2e4965;box-shadow:0 1px 3px #0002;color:white}
  #editor .editor-heading button.primary{background:#1563da;border-radius:7px}
- #editor :is(.studio-rail,#findCommand,#panelRight) svg{display:block;flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ #editor :is(#findCommand,#panelRight) svg{display:block;flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
  #editor #findCommand{display:flex;align-items:center;gap:9px;border:1px solid #43576e;color:#c0d2e5;background:#1b3047;font-size:12px;min-height:34px;padding:4px 8px;border-radius:7px}
  #editor #findCommand kbd{font:10px system-ui;color:#e0ecf6;padding:3px 5px;background:#324960;border-radius:4px}
  .suite-cad #editor .editor-tools{padding:5px 9px;min-height:50px;gap:10px;box-shadow:0 1px 4px #132a440c;z-index:2}
@@ -43,12 +40,11 @@
  #editor .editor-tools .inline-check{display:flex;align-items:center;gap:5px;background:var(--theme-raised,#f2f5fa);padding:7px;font-weight:550;color:var(--theme-muted,#5b7387);border-radius:6px}
  #editor .inline-check:has(:checked){color:var(--theme-link,#205490);background:var(--theme-blue-soft,#ecf4ff)}
  #editor .inline-check input{margin:0;width:14px;height:14px;accent-color:var(--theme-focus,#2060c3)}
- #editor .studio-rail,#editor .studio-panel-title{display:none}
  #editor :is(.left-panel,.right-panel){background:var(--theme-panel,#fff)}
  #editor :is(.left-panel,.right-panel) :is(input,textarea,select){font-size:12px;min-height:32px;color:var(--theme-text,#17304d);border-color:var(--theme-border,#d6e0eb);border-radius:6px;background-color:var(--theme-field,#f9fbfd)}
  #editor :is(.left-panel,.right-panel) input[type=checkbox]{min-height:0}
  #editor :is(.left-panel,.right-panel) :is(input,textarea,select):focus{background-color:var(--theme-field,white);border-color:var(--theme-focus,#4284e2);outline:2px solid var(--theme-focus,#e6f0ff)}
- #editor .right-panel>.panel-heading,#editor .studio-panel-title{margin:0 0 13px;letter-spacing:.1px;line-height:1;color:var(--theme-text,#17334a);font-size:14px;font-weight:650;min-height:44px;border-bottom:1px solid var(--theme-line,#e0e8f1);align-items:center;justify-content:space-between;background:var(--theme-panel,#fff)}
+ #editor .right-panel>.panel-heading{margin:0 0 13px;letter-spacing:.1px;line-height:1;color:var(--theme-text,#17334a);font-size:14px;font-weight:650;min-height:44px;border-bottom:1px solid var(--theme-line,#e0e8f1);align-items:center;justify-content:space-between;background:var(--theme-panel,#fff)}
  #editor .right-panel>.panel-heading{display:flex;position:sticky;top:0;z-index:2}
  #editor .right-panel{padding:0 14px 24px;scrollbar-width:thin}
  #editor #inspector h3{color:var(--theme-label,#466280);font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:18px 0 10px}
@@ -124,19 +120,11 @@
  #commandList small{color:var(--theme-muted,#55718b)}
 }
 @media screen and (min-width:1101px){
- #editor .drawing-layout:not(.focus-drawing){display:grid;grid-template-columns:var(--rail) min(var(--library-width),40vw) 5px minmax(0,1fr) var(--properties)}
+ #editor .drawing-layout:not(.focus-drawing){display:grid;grid-template-columns:min(var(--library-width),40vw) 5px minmax(0,1fr) var(--properties)}
  #editor .drawing-layout.hide-properties{--properties:0px}
- #editor .drawing-layout.hide-library:not(.focus-drawing){grid-template-columns:var(--rail) minmax(0,1fr) var(--properties)}
- #editor .hide-library :is(#cadLibrary,#librarySplitter),#editor .panel-tabs,#editor .focus-drawing #panelRight{display:none}
- #editor .drawing-layout:not(.focus-drawing) .studio-rail{display:flex;flex-direction:column;align-items:center;gap:6px;background:#112941;padding:10px 5px;min-height:0;overflow:auto;scrollbar-width:thin}
- #editor .studio-rail button{background:none;color:#b8cbe0;display:flex;flex:none;align-items:center;flex-direction:column;gap:6px;font-size:10px;line-height:14px;font-weight:500;border:0;box-shadow:none;border-radius:7px;padding:9px 0;width:100%}
- #editor .studio-rail button:hover{color:#fff;background:#264965}
- #editor .studio-rail button[aria-expanded=true]{background:#1c61c3;color:white}
- #editor .studio-rail button[aria-pressed=true]{color:#96d3ff;background:#23435e}
- #editor .studio-rail svg{width:21px;height:21px}
- #editor #rulerMode{margin-top:auto}
+ #editor .drawing-layout.hide-library:not(.focus-drawing){grid-template-columns:minmax(0,1fr) var(--properties)}
+ #editor .hide-library :is(#cadLibrary,#librarySplitter),#editor .focus-drawing #panelRight{display:none}
  #editor .left-panel{padding:0 10px 10px}
- #editor .studio-panel-title{display:flex;flex-shrink:0;margin-bottom:10px}
  #editor #closeLibrary{border:none;color:var(--theme-label,#466078);background:var(--theme-raised,#eef3f7);font-size:20px;padding:0;width:26px;height:26px;min-height:26px}
  #editor #librarySplitter{width:5px;background:var(--theme-raised,#e1e8f1)}
 }
@@ -168,12 +156,9 @@
  #cadHome .project-edited{display:none}
  #cadHome .project-number{max-width:72%}
 }
-@media screen and (max-height:520px){#editor .editor-heading .editor-ribbon{padding:0}#editor .editor-tools button{flex-direction:row}}
+@media screen and (max-height:520px){#editor .editor-tools button{flex-direction:row}}
 
 @media screen {
- #editor #pageList .page-entry{position:relative;display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:6px;margin:0 0 8px;border:1px solid var(--theme-line,#d8e2ed);text-align:left;padding:8px;overflow-wrap:anywhere}
- #editor #pageList .page-entry.current{border-color:var(--theme-focus,#2868ce);box-shadow:inset 0 0 0 1px var(--theme-brand,#2868ce)}
- #editor .page-entry .sheet-preview{pointer-events:none;width:100%;height:clamp(86px,14vh,158px);object-fit:contain;grid-column:1/-1;background:#fff;border:1px solid #d8e3ed}
  #editor #inspector .inspector-title{font-size:13px;margin:0 0 14px;color:var(--theme-label,#38546f)}
  #editor .property-group{border-block-start:1px solid var(--theme-line,#e1e8f0);margin:0}
  #editor .property-group summary{display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--theme-text,#243e55);font-weight:650;font-size:12px;padding:13px 0;cursor:pointer;list-style:none}
@@ -229,6 +214,7 @@
   [data-paper=dark] #paper :is([fill="#364354"],[fill="#6b7278"]) {fill:var(--sheet-detail)}
   [data-paper=dark] #paper :is([fill="#f3f5f7"],[fill="#fafafa"],[fill="#f2f4f6"],[fill="#f1f3f5"],[fill="#f1f2ef"],
     [fill="#e7e7e3"],[fill="#e2ebee"],[fill="#bfc6cd"],[fill="#aab1b6"]) {fill:#2b3c50}
+  [data-paper=dark] #paper :is(.cabinet-side,.cabinet-dimensions,.cabinet-panels) {stroke:var(--sheet-detail)}
   [data-paper=dark] #paper #grid circle {fill:#536782}
   [data-paper=dark] #paper :is([fill="#1d5bb5"],[fill="#1767aa"],[fill="#2463eb"]) {fill:var(--sheet-active)}
   [data-paper=dark] #paper :is([stroke="#2463eb"],[stroke="#1767aa"]) {stroke:var(--sheet-active)}

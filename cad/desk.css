@@ -1,0 +1,188 @@
+/* Editor controls only. The technical drawing and exports keep their own fonts. */
+@font-face{font-family:InterDesk;src:url("./inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@media screen {
+ .suite-cad #editor{
+  --desk-panel:#fff;--desk-soft:#f4f7fb;--desk-line:#dce3ed;--desk-muted:#5c7089;--desk-ink:#1b3049;
+  --desk-link:#2157cf;--desk-active:#e8f0ff;--desk-stage:#e2e8f1;
+  --properties:clamp(242px,18.5vw,310px);
+  font:13px/1.38 InterDesk,Inter,system-ui,sans-serif;color:var(--desk-ink)
+ }
+ [data-theme=dark] .suite-cad #editor{
+  --desk-panel:#19283f;--desk-soft:#21314a;--desk-line:#354760;--desk-muted:#a7b9d0;--desk-ink:#dce8f7;
+  --desk-link:#93bcff;--desk-active:#234173;--desk-stage:#0c1525
+ }
+ #editor :is(input,button,textarea,select){font-family:inherit}
+ #editor .desk-icon,#editor #rulerMode svg{width:17px;height:17px;flex:none}
+ #editor #rulerMode svg{stroke:currentColor;fill:none;stroke-width:1.7}
+ #editor [hidden]{display:none!important}
+ .suite-cad #editor .editor-heading{background:#101e36;padding:6px 14px;gap:13px;min-height:54px;position:relative;z-index:25}
+ #editor .editor-heading #backHome{display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;font-size:18px;color:#fff;font-weight:690;letter-spacing:-.6px}
+ #editor .editor-heading #backHome:before,#editor .editor-heading #exportPdf:after{content:none}
+ #backHome img{border-radius:8px}
+ #editor .editor-title{min-width:0;max-width:22vw;flex:1}
+ #editor .editor-title strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:580}
+ #editor .editor-title small{font-size:10.5px}
+ #editor #drawingModes{display:flex;align-items:center;gap:3px;border:1px solid #33445d;border-radius:9px;padding:3px;background:#0a162a;flex:none}
+ #editor #drawingModes button,#editor #exportPdf{border:none;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:7px;min-height:30px;border-radius:6px;padding:5px 13px;background:transparent;font-size:12.5px;color:#b8c9e1;font-weight:570}
+ #editor #drawingModes button:disabled{opacity:.48}
+ #editor #drawingModes button:enabled:hover{background:#233654}
+ #editor #drawingModes button[aria-pressed=true],#editor #exportPdf{background:#3163de;color:#fff}
+ #editor #exportPdf:hover{background:#2457cb}
+ #editor #findCommand{margin-left:auto}
+ #editor .editor-heading .actions{margin-left:0;gap:8px}
+ #editor .editor-heading .actions summary{font-weight:530}
+ .suite-cad #editor .editor-tools{padding:5px 10px;min-height:46px;gap:7px;background:var(--desk-panel);border-bottom:1px solid var(--desk-line)}
+ #editor .editor-tools .editor-ribbon{display:flex;flex-wrap:nowrap;padding:2px;gap:1px;background:var(--desk-soft);border-radius:7px}
+ #editor .editor-tools .editor-ribbon button{font-size:11px;padding:5px 7px;min-height:28px;font-weight:600;color:var(--desk-muted);white-space:nowrap}
+ #editor .editor-tools .editor-ribbon .active{color:var(--desk-link);background:var(--desk-panel);border-color:var(--desk-line);box-shadow:0 1px 3px #142c4511}
+ #editor .editor-tools .tool-group button{font-size:12px;font-weight:540;padding:5px 7px;gap:6px;color:var(--desk-ink)}
+ #editor .editor-tools button.active:not([data-ribbon]){background:var(--desk-active);color:var(--desk-link);border-color:transparent}
+ #editor .editor-tools .inline-check{padding:4px 6px;white-space:nowrap;font-weight:520;background:transparent;color:var(--desk-link)}
+ #editor #quickFocus{flex:none;padding:6px}
+ #editor #quickFocus svg{width:18px;height:18px}
+ #editor .canvas-caption{min-height:43px;background:var(--desk-panel);padding:4px 9px;gap:4px;position:relative;z-index:4;border-color:var(--desk-line)}
+ #editor .canvas-caption :is(button,summary){min-height:30px;align-items:center}
+ #editor .canvas-caption :is(#prevSheet,#nextSheet,#restoreLibrary,#railAdd,#doorSheet),#editor #closeProperties{
+  display:flex;gap:4px;padding:5px;color:var(--desk-muted);border:0;background:none;box-shadow:none;flex:none;font-weight:540;font-size:12px
+ }
+ #editor #railAdd svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7}
+ #editor .canvas-caption :is(#doorSheet,#railAdd){color:var(--desk-link);padding-inline:7px}
+ #editor .canvas-caption :is(button,summary):not(:disabled):hover,#editor #closeProperties:hover{color:var(--desk-link);background:var(--desk-active)}
+ #editor #pagePicker{flex:1;min-width:0;position:relative;overflow:visible}
+ #editor #pagePicker>summary{cursor:pointer;display:flex;gap:8px;color:var(--desk-ink);font-size:12.5px;font-weight:600;list-style:none}
+ #editor #sheetNumber{background:var(--desk-active);color:var(--desk-link);border-radius:5px;padding:3px 6px;font-size:12px;font-weight:650}
+ #sheetTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #editor .canvas-caption #pageCaption{
+  position:absolute;z-index:6;top:calc(100% + 5px);left:0;display:grid;max-height:min(53dvh,450px);width:min(315px,75vw);
+  overflow:auto;border-radius:8px;border:1px solid var(--desk-line);background:var(--desk-panel);box-shadow:0 8px 25px #142b4c23;padding:5px
+ }
+ #editor #pageCaption .page-entry{display:flex;align-items:center;gap:9px;max-width:none;text-align:left;width:100%;min-width:0}
+ #editor #pageCaption .page-entry:before{display:none}
+ #editor #pageCaption strong{font-weight:540;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #editor #pageCaption .page-entry.current{background:var(--desk-active);color:var(--desk-link)}
+ #editor .canvas-caption .view-controls{display:flex;align-items:center;gap:1px;flex:none;border-left:1px solid var(--desk-line);padding-left:6px}
+ #editor .view-controls button{display:grid;min-width:27px;background:transparent;border:0;color:var(--desk-muted);padding:3px}
+ #editor #zoomLabel{font-size:11.5px;font-weight:580;width:46px;text-align:center}
+ #editor #actualZoom{font-size:11px}
+ #editor #viewport{background:var(--desk-stage);padding:17px}
+ #editor #paper{outline:1px solid #23395626;box-shadow:0 4px 15px #14274318}
+ #editor #rulerX,#editor #rulerY,#editor .studio-unit{background:var(--desk-soft);border-color:var(--desk-line)}
+ #editor .canvas-status{min-height:31px;gap:12px;background:var(--desk-panel);color:var(--desk-muted);padding:2px 10px}
+ #editor .canvas-status .placement-hint{display:flex;min-width:0;flex:1;background:none;padding:0;border:0;white-space:nowrap;overflow:hidden}
+ #editor #toolCaption{font-size:11px;font-weight:520;overflow:hidden;text-overflow:ellipsis}
+ #editor .canvas-status #placementKeys{display:none}
+ #editor #cursorPosition{font:11px InterDesk,system-ui,sans-serif}
+ #editor .canvas-status #help{border:none;background:none;color:var(--desk-muted);font-size:11px;min-height:24px;padding:2px 6px}
+
+ /* A single tree and one live thumbnail, even for large distributions. */
+ #editor #cadLibrary{background:var(--desk-panel);padding:0 11px 10px;min-width:0;flex-direction:column}
+ #editor #cadLibrary .panel-tabs{display:flex;align-items:center;gap:3px;background:var(--desk-panel);padding:0 5px;margin:0 -11px 10px;min-height:43px;border-bottom:1px solid var(--desk-line);flex:none;overflow:visible}
+ #editor .panel-tabs button{height:42px;min-width:0;padding:3px 4px;flex:1 1 auto;font-weight:580;font-size:12px;white-space:nowrap;color:var(--desk-muted);background:transparent;box-shadow:none;border-radius:0}
+ #editor .panel-tabs button.active{color:var(--desk-link);box-shadow:inset 0 -2px var(--desk-link);background:none}
+ #editor #cadLibrary #closeLibrary{font-size:21px;flex:0 0 23px;min-width:0;width:23px;padding:0;color:var(--desk-muted);background:none}
+ #editor #pagesPanel{display:flex;flex-direction:column;gap:6px;min-height:0;flex:1}
+ #editor #pagesPanel>.panel-heading{display:flex;gap:6px;flex:none;border:0;padding:0;margin:0}
+ #editor #pageSearch{min-width:0;flex:1;width:auto;background:var(--desk-soft);font-size:12.4px}
+ #editor #addPage{min-width:29px;min-height:31px;padding:0}
+ #editor #switchBoard{display:flex;align-items:center;gap:7px;font-size:13px;justify-content:space-between;color:var(--desk-link);font-weight:650;border:none;flex:none;background:transparent;width:100%;padding:6px 8px;text-align:left}
+ #editor #activeBoard{max-width:90%;white-space:nowrap}
+ #editor #pageList{min-height:105px;flex:1;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+ #editor #pageList summary{display:flex;align-items:center;gap:9px;font-size:12.4px;cursor:pointer;font-weight:625;list-style:none;min-height:33px;padding:0 6px;color:var(--desk-ink)}
+ #editor #pageList summary:before{content:'';height:5px;width:5px;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(-45deg)}
+ #editor #pageList [open]>summary:before{transform:rotate(45deg)}
+ #editor #pageList summary small{margin-left:auto;color:var(--desk-muted);font-size:11px;font-weight:520}
+ #editor #pageList details{position:relative;margin:0 0 4px}
+ #editor #pageList details[open]:before{content:'';position:absolute;top:34px;left:9px;bottom:0;border-left:1px solid var(--desk-line)}
+ #editor #pageList .page-entry{position:relative;display:flex;box-shadow:none;text-align:left;align-items:center;gap:9px;margin:0 0 1px 16px;width:calc(100% - 16px);border:0;padding:5px 8px;min-height:30px;min-width:0;border-radius:5px;color:var(--desk-ink);background:none}
+ #editor #pageList .page-entry :is(span,strong){font-size:12.4px;color:inherit;font-weight:470}
+ #editor #pageList .page-entry span{color:var(--desk-muted);min-width:21px;font-variant-numeric:tabular-nums}
+ #editor #pageList .page-entry strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #editor #pageList .page-entry.current{background:var(--desk-active);color:var(--desk-link)}
+ #editor #pageList .current :is(span,strong){font-weight:625;color:inherit}
+ #editor #pageList .current:after{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:auto;flex:none}
+ #editor #pageList :is(summary,.page-entry):hover,#editor #switchBoard:hover{background:var(--desk-soft)}
+ #editor #sheetMap{display:block;flex:none;width:100%;background:transparent;border:0;border-top:1px solid var(--desk-line);border-radius:0;padding:10px 4px 2px}
+ #sheetMap>span:first-child{display:flex;justify-content:space-between;gap:8px;text-transform:uppercase;color:var(--desk-muted);font-size:10px;letter-spacing:.7px;font-weight:660;margin-bottom:9px}
+ #sheetMap .map-image{display:block;position:relative;max-width:min(100%,22vh,235px);margin:auto;aspect-ratio:420/297;box-shadow:0 0 0 1px var(--desk-line);cursor:crosshair}
+ #sheetMap img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+ #sheetMap i{position:absolute;box-shadow:inset 0 0 0 1px var(--desk-link);background:#3163de12;pointer-events:none}
+ #editor #pagesPanel .page-actions{display:flex;flex:none;gap:4px;margin:0}
+ #editor #pagesPanel .page-actions button:first-child{flex:1}
+ #editor #pagesPanel :is(.page-actions button,#deletePage){font-size:11.5px;min-height:27px;padding:4px 8px}
+ #editor #deletePage{flex:none;margin:0}
+ #editor #cadProperties{background:var(--desk-panel);padding:0 15px 14px;border-color:var(--desk-line);scrollbar-width:thin;min-width:0}
+ #editor #cadProperties>.panel-heading{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;min-height:43px;background:var(--desk-panel);padding:0 12px 0 16px;margin:0 -15px 14px;border-color:var(--desk-line);color:var(--desk-ink);font-size:13px;font-weight:630}
+ #editor .cabinet-facts{margin:0;border-bottom:1px solid var(--desk-line);padding:0 0 12px;margin-bottom:13px}
+ #editor .cabinet-facts h2{font-size:16px;line-height:1.2;display:flex;align-items:center;gap:10px;margin:0 0 10px;overflow-wrap:anywhere}
+ #editor .cabinet-facts h2:before{content:"";background:repeating-linear-gradient(var(--desk-link) 0 1px,transparent 1px 4px);width:15px;height:17px;border:1.5px solid var(--desk-link);outline:4px solid var(--desk-soft);box-shadow:inset 0 0 0 2px var(--desk-panel);flex:none;border-radius:2px;margin:4px}
+ #editor .cabinet-facts dl{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;font-size:12px;margin:0}
+ #editor .cabinet-facts dt{color:var(--desk-muted)}
+ #editor .cabinet-facts dd{text-align:right;overflow-wrap:anywhere;margin:0;font-weight:590;font-variant-numeric:tabular-nums}
+ #editor .device-bmk{display:block;overflow-wrap:anywhere;font-size:17px;margin-bottom:4px;color:var(--desk-ink)}
+ #editor #inspector .inspector-title{font-weight:625;font-size:13px;overflow-wrap:anywhere;color:var(--desk-ink)}
+ #editor #inspector :is(input,textarea,select){border-radius:6px}
+ #editor #linkedDevices{position:sticky;bottom:-14px;background:var(--desk-panel);padding:10px 0 12px;display:grid;gap:4px;max-height:30%;overflow:auto;border-top:1px solid var(--desk-line)}
+ #editor #linkedDevices button{padding:7px 10px;min-height:34px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-weight:610;background:var(--desk-active);color:var(--desk-link);border:none}
+ #editor #linkedDevices small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #editor .canvas-caption #restoreLibrary{display:none}
+}
+@media screen and (min-width:1101px){
+ #editor .drawing-layout.hide-library:not(.focus-drawing) #restoreLibrary{display:flex}
+ #editor .drawing-layout:not(.hide-library):not(.focus-drawing) #cadLibrary{display:flex}
+ #editor #librarySplitter{background:linear-gradient(to right,var(--desk-panel) 2px,var(--desk-line) 2px 3px,var(--desk-panel) 3px)}
+ #editor #librarySplitter:hover{background:var(--desk-active)}
+}
+@media screen and (min-width:1381px){
+ #editor #drawingModes{position:absolute;left:50%;transform:translateX(-50%)}
+}
+@media screen and (max-width:1380px){
+ #editor .editor-title{max-width:17vw}
+ #editor .editor-tools .tool-group button{padding:5px;gap:4px;font-size:11.5px}
+ #editor .editor-tools .inline-check{padding-inline:3px}
+}
+@media screen and (max-width:1100px){
+ .suite-cad #editor .editor-heading{gap:8px;flex-flow:row nowrap}
+ #editor #backHome span,#editor .editor-heading a.home{display:none!important}
+ #editor .editor-title{max-width:none}
+ #editor #drawingModes button{padding-inline:9px}
+ #editor #cadLibrary .panel-tabs{margin-bottom:8px}
+ #editor #cadLibrary #closeLibrary{font-size:0}
+ #editor #cadLibrary #closeLibrary:after{content:'×';font-size:22px}
+ #editor #viewport{padding:10px}
+ #editor .editor-tools .tool-group button{font-size:11px}
+}
+@media screen and (max-width:740px){
+ .suite-cad #editor .editor-heading{flex-wrap:wrap;gap:4px;padding:5px 7px}
+ #editor #drawingModes{order:10;flex:1;margin:auto}
+ #editor #drawingModes button{flex:1;min-height:26px;font-size:12px}
+ #editor #findCommand{order:11}
+ #editor .editor-title{max-width:none;flex:1;min-width:0}
+ #editor #backHome img{width:26px;height:26px}
+ #editor #exportPdf svg{display:none}
+ #editor .editor-heading .actions #exportPdf{font-size:11px;padding:5px 7px}
+ #editor .editor-tools .editor-ribbon{order:2}
+ #editor .editor-tools .inline-check,#editor #quickFocus{order:3}
+ #editor .editor-tools .tool-group button{min-width:50px;gap:2px;font-size:10px}
+ #editor .canvas-status{gap:4px;font-size:10.5px}
+}
+@media screen and (max-height:720px){#editor #sheetMap{display:none}}
+@container (max-width:940px){
+ #editor .canvas-caption :is(#railAdd,#doorSheet,.cad-plan-action) span,#editor #actualZoom{display:none}
+ #editor .canvas-caption{gap:2px;padding-inline:5px}
+ #editor .canvas-caption #pageCaption{min-width:0}
+ #editor #pagePicker>summary{font-size:11.8px;gap:4px}
+}
+@container (max-width:665px){
+ #editor .canvas-caption #checkBoard,#editor .canvas-caption #openSheets{display:none}
+ #editor .canvas-caption .view-controls{padding-left:0;border:0}
+}
+@container (max-width:545px){
+ #editor .canvas-caption{flex-wrap:wrap;gap:2px;padding:2px 4px}
+ #editor .canvas-caption #pagePicker{min-width:calc(100% - 96px)}
+ #editor #railAdd{margin-right:auto}
+ #editor .canvas-caption .view-controls{margin-left:auto;gap:0}
+ #editor .canvas-caption :is(#dispoMenu summary,#view3D,#doorSheet){padding-inline:5px;font-size:11px}
+ #editor .canvas-caption #dispoMenu .project-commands{left:-36px;right:auto}
+ #editor #zoomLabel{width:36px;font-size:10px}
+ #editor .canvas-caption #pageCaption{width:min(290px,80vw)}
+}

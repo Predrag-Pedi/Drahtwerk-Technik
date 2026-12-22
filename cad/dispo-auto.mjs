@@ -1,6 +1,6 @@
 import {assignFields,requiredFields} from './field-plan.mjs';
 import {deviceFacts,sourceKey} from './device-facts.mjs';
-import {addDispositionDescription} from './dispo-description.mjs?v=20261119-7';
+import {addDispositionDescription} from './dispo-description.mjs?v=20261222';
 import {smisslineTemplate,smisslineFeed,smisslineProjectSupply,commonProjectSupply} from './smissline-packing.mjs?v=20261119-7';
 import {smisslineRails,onSmissline} from './system-layout.mjs?v=20261119-7';
 import {fuseTemplate,copperFuse,neutralTemplate,fuseZoneHeight} from './fuse-systems.mjs?v=20261119-7';

@@ -5,7 +5,7 @@ import {planSections,sheetSvg} from './planning-sheets.mjs';
 import {builtFields,checkCuts} from './door-layout.mjs';
 import {specFields,sheetNames,validatePlanning} from './plan-settings.mjs';
 import {csv} from './schema-assembly.mjs?v=20261119-7';
-import {download} from './export.mjs?v=20261221';
+import {download} from './export.mjs?v=20261222';
 
 const context=doc=>[doc.name,doc.distribution?.name].filter(Boolean).join('  /  ');
 export function openComparison(doc,jump,compare){
@@ -27,7 +27,7 @@ export function openComparison(doc,jump,compare){
  if(doc.pages.some(p=>p.type==='dispo'))footer.append(action('Varianten vergleichen',()=>{box.close();compare();},'primary'));
  show();
 }
-export function openPlanning(doc,save,print){
+export function openPlanning(doc,save,print,doorPage=null){
  const {box,body,footer,error,show}=dialog('Planunterlagen',context(doc),'plan-book');
  const draft=structuredClone({enabled:{},spec:{},cuts:[],...doc.planning}),tables=planTables(doc);
  const fields=builtFields(doc),doors=fields.filter(f=>f.leaves.length);
@@ -153,5 +153,10 @@ export function openPlanning(doc,save,print){
   }catch(e){error.textContent=e.message;}
  }
  footer.append(action('Anhang als PDF',()=>commit(true)),action('Übernehmen',()=>commit(false),'primary'));
+ if(doorPage){
+  refresh();
+  const pageIndex=sections.door.findIndex(s=>s.field.page.id===doorPage);
+  if(pageIndex>=0){kind='door';index=pageIndex;}
+ }
  showSections();show();
 }
