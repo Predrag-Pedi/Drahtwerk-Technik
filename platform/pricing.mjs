@@ -54,6 +54,21 @@ export function catalogue(input){
  };
 }
 
+// The control counts individual accounts from 1, independent of billable blocks.
+export const scalePosition=(users,max)=>100*(users-1)/(max-1);
+export function scaleMarks({included,step},max,width){
+ const marks=[1,max];
+ const candidates=[included,included+step,included+2*step,20,30,included+3*step];
+ // Keep targets separate when the developer changes the block size or the
+ // entered count extends the scale. Give the endpoints and included seats priority.
+ if(max>30)for(let i=1;i<5;i++)candidates.push(Math.round(max*i/5));
+ const gap=Math.max(24,Math.min(40,width*.08),String(max).length*9+6);
+ for(const n of candidates){
+  if(n>1&&n<max&&marks.every(m=>width*Math.abs(n-m)/(max-1)>=gap))marks.push(n);
+ }
+ return marks.sort((a,b)=>a-b);
+}
+
 export function quote(c,id,users,annual=false,selected=[]){
  integer(users,1,10000,'Anzahl aktiver Benutzerkonten prüfen.');
  insist(typeof annual==='boolean','Zahlungsweise prüfen.');

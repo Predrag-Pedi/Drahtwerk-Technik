@@ -1,4 +1,4 @@
-import {catalogue,quote,cheapest,money,toolNames,tools} from './pricing.mjs';
+import {catalogue,quote,cheapest,money,toolNames,tools,scalePosition,scaleMarks} from './pricing.mjs';
 import {planAllows} from './model.mjs';
 import {requestJSON} from './request.mjs';
 
@@ -28,7 +28,7 @@ function rate(q){
 function start(c){
  let annual=false,users=c.included,custom=false,chosen=new Set(c.packages[0].modules);
  const limit=c.included+Math.floor((10000-c.included)/c.step)*c.step;
- const presets=[...new Set([c.included,c.included+c.step,c.included+2*c.step,20,30])].filter(n=>n<=limit).sort((a,b)=>a-b);
+ const initialMax=Math.min(limit,Math.max(30,c.included+2*c.step));
  period.hidden=false;
  period.innerHTML=`<button type="button" aria-pressed="true">Monatlich</button><button type="button" aria-pressed="false"><span>Jährlich</span>${c.discount?` <b>−${c.discount} %</b>`:''}</button>`;
  calculator.innerHTML=`<div class="price-controls">
@@ -36,8 +36,8 @@ function start(c){
    <div class="price-counter"><button type="button" data-add="-1" aria-label="Eine Person weniger">−</button>
     <input type="number" min="1" max="${limit}" step="1" id="priceUsers" required value="${users}" inputmode="numeric">
     <button type="button" data-add="1" aria-label="Eine Person mehr">+</button></div></div>
-  <div class="price-range"><input type="range" id="priceScale" min="1" max="${Math.min(limit,Math.max(30,users))}" value="${users}" aria-label="Teamgrösse einstellen">
-   <div class="price-presets">${presets.map(n=>`<button type="button" data-users="${n}" aria-pressed="false">${n}</button>`).join('')}</div></div>
+  <div class="price-range"><input type="range" id="priceScale" min="1" max="${initialMax}" step="1" value="${users}" aria-label="Teamgrösse einstellen">
+   <div class="price-presets"></div></div>
   <div class="price-blocks"><strong id="priceSeats" aria-live="polite"></strong>
    <div>${c.included} <span>inklusive</span> · ${cost(c.extra)} <span>je weitere</span> ${c.step} <span>pro Monat</span><span id="beforeDiscount" hidden> <span>vor Rabatt</span></span></div></div>
  </div>
@@ -49,7 +49,17 @@ function start(c){
   <p>Pro Benutzer ist eine Anmeldung gleichzeitig möglich. Mehrere Tabs im selben Browser bleiben nutzbar.</p></details>`;
  const el=id=>document.getElementById(id);
  const number=el('priceUsers'),range=el('priceScale'),panel=el('priceResults'),switcher=el('priceSwitch');
+ const labels=calculator.querySelector('.price-presets');
+ function drawScale(){
+  const max=Number(range.max);
+  labels.innerHTML=scaleMarks(c,max,labels.clientWidth).map(n=>
+   `<button type="button" data-users="${n}" style="left:${scalePosition(n,max)}%" aria-pressed="${n===users}">${n}</button>`
+  ).join('');
+ }
+ drawScale();
+ new ResizeObserver(drawScale).observe(labels);
  function update(){
+  range.style.setProperty('--position',scalePosition(users,Number(range.max))+'%');
   const sample=quote(c,c.packages[0].id,users,annual);
   for(const b of calculator.querySelectorAll('[data-users]'))b.setAttribute('aria-pressed',Number(b.dataset.users)===users);
   for(const b of calculator.querySelectorAll('[data-add]'))b.disabled=Number(b.dataset.add)>0?users>=limit:users<=1;
@@ -102,10 +112,15 @@ function start(c){
   }
   update();
  }
- function setCount(value){
+ function setCount(value,resetScale=false){
   users=Math.max(1,Math.min(limit,Math.round(value)||1));
   if(number.valueAsNumber!==users)number.value=users;
-  range.max=Math.min(limit,Math.max(30,users));
+  // Only direct entry can shrink an extended scale. Keep marks still during a drag or click.
+  const max=Math.max(resetScale?initialMax:Number(range.max),users);
+  if(max!==Number(range.max)){
+   range.max=max;
+   drawScale();
+  }
   range.value=users;
   update();
  }
@@ -113,8 +128,8 @@ function start(c){
   const btn=e.target.closest('button');
   if(btn){annual=btn===period.lastElementChild;update();}
  };
- number.oninput=()=>{if(number.validity.valid)setCount(number.valueAsNumber);};
- number.onblur=number.onchange=()=>{if(!number.validity.valid)setCount(number.valueAsNumber||users);};
+ number.oninput=()=>{if(number.validity.valid)setCount(number.valueAsNumber,true);};
+ number.onblur=number.onchange=()=>{if(!number.validity.valid)setCount(number.valueAsNumber||users,true);};
  range.oninput=()=>setCount(range.valueAsNumber);
  panel.onchange=e=>{
   const key=e.target.dataset.tool;
