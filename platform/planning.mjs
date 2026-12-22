@@ -1,10 +1,12 @@
+import {findStaff} from './planning-finder.mjs';
+import {openReservation} from './planning-vehicle.mjs';
 import {openResources} from './planning-team.mjs';
 import {openWeekCopy} from './planning-copy.mjs';
-import {rangeDays,previewWeeks,fleetView,deliveryList,alerts} from './planning-overviews.mjs';
+import {rangeDays,previewWeeks,fleetView,deliveryList,deliveryPanel} from './planning-overviews.mjs';
 import {api,can,serverMode,localScope} from './client.mjs';
 import {swissDay} from './model.mjs';
 import {icon} from './tool-icons.mjs';
-import {addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns,availableOn,activities} from './planning-model.mjs';
+import {addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns,availableOn,activities,vehicleUses} from './planning-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 import {calendarOf,publicEvents,weekLoad} from './planning-hours.mjs';
 import {openHours,openHolidays} from './planning-settings.mjs';
@@ -18,7 +20,7 @@ const small=matchMedia('(max-width: 720px)');
 const params=new URLSearchParams(location.search);
 let day=swissDay(), month=params.get('view')==='lieferplan', orderId=params.get('order')||'';
 let state=null, busy=false, sequence=0, initial=true, firstVacant='';
-let vacantOnly=false,fleet=false;
+let vacantOnly=false,fleet=false,activePanel='';
 let employeeMode='week',deliveryMode='month';
 const currentMode=()=>fleet?'week':month?deliveryMode:employeeMode;
 const monthRange=range=>range==='month'||range==='list';
@@ -51,6 +53,8 @@ function chosenStaff() {
 function receive(data) {
   sortStaff(data);
   state=data;
+  if(state.own&&fleet)fleet=month=false;
+  if(!data.accounts&&lastUndo)showUndo(null);
   const order=state.orders.find(o=>o.id===orderId);
   if (initial && order?.deliveryDate && order.status!=='cancelled') {
     day=order.deliveryDate;
@@ -81,11 +85,12 @@ function render() {
   const fleetItems=new Map(state.resources.vehicles.map(v=>[v.id,v]));
   const statuses=new Map(state.resources.statuses.map(t=>[t.id,t]));
   const all=visibleRuns(state.events,days,calendar.holidays)
+    .filter(e=>e.kind!=='vehicle'||fleet&&!(e.end===days[0]&&e.to==='00:00'))
     .map(e=>({...e,vehicle:fleetItems.get(e.vehicleId),status:statuses.get(e.statusId)}))
     .sort((a,b)=>a.start.localeCompare(b.start)||a.from.localeCompare(b.from)||a.title.localeCompare(b.title));
   const includes=v=>(v||'').toLocaleLowerCase().includes(q);
   const matches=new Set(state.staff.filter(p=>q&&(includes(p.name)||includes(p.role))).map(p=>p.id));
-  const matchesJob=e=>[e.title,e.number,e.project,e.plantName,e.vehicle?.name,e.vehicle?.plate,e.vehicle?.purpose,e.status?.name,e.location,uiText(activities[e.activity])].some(includes);
+  const matchesJob=e=>[e.title,e.number,e.project,e.plantName,e.vehicle?.name,e.vehicle?.plate,e.vehicle?.purpose,e.status?.name,e.location,uiText(activities[e.activity]||vehicleUses[e.vehicleUse])].some(includes);
   // A search selects vehicles, never a subset of their reservations.
   const fleetMatches=new Set(all.filter(e=>e.vehicleId&&(!q||matchesJob(e)||e.staffIds.some(id=>matches.has(id)))).map(e=>e.vehicleId));
   const events=fleet?all.filter(e=>fleetMatches.has(e.vehicleId)):all.filter(e=>(!month||fieldKinds.includes(e.kind)) && (!orderId||orderId===e.orderId) &&
@@ -126,7 +131,8 @@ function render() {
   $('dragHint').textContent=month?'Termin auf einen anderen Tag ziehen und vor dem Speichern prüfen.':mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
   $('week').setAttribute('aria-pressed',String(!month));
   $('month').setAttribute('aria-pressed',String(month&&!fleet));
-  const createLabel=month?'Termin planen':'Einsatz planen';
+  $('findFree').hidden=fleet||state.own||!state.staff.length;
+  const createLabel=fleet?'Fahrzeug reservieren':month?'Termin planen':'Einsatz planen';
   $('create').lastElementChild.textContent=createLabel;
   $('create').setAttribute('aria-label',createLabel);
   $('create').title=createLabel;
@@ -146,12 +152,13 @@ function render() {
   const view={days,day,today,staff,range,query:q,groups:state.resources.groups,layout:state.layout,
     vehicles:state.resources.vehicles,raw:state.events,events:month?events:events.concat(publicDays).sort((a,b)=>a.start.localeCompare(b.start)),
     people,writable,mobile,all:all.concat(publicDays),canMoveDelivery:can('orders',true),load,calendar};
-  const grid=$('calendar').querySelector('.week-grid');
+  const grid=$('calendar').querySelector('.week-grid,.fleet-grid');
   const scroll=grid?.scrollLeft||0,top=grid?.scrollTop||0;
-  const hints=$('deliveryHints'),wasOpen=hints.querySelector('details')?.open;
-  hints.innerHTML=month&&!fleet&&!state.own?alerts(visible,state,today,calendar):'';
+  const hints=$('deliveryHints');
+  const hintTop=$('deliveryRows')?.scrollTop||0;
+  hints.innerHTML=month&&!fleet&&!state.own?deliveryPanel({visible,state,today,calendar,orderId,query:q,writable,active:activePanel}):'';
   hints.hidden=!hints.innerHTML;
-  if(wasOpen&&!hints.hidden)hints.firstElementChild.open=true;
+  if($('deliveryRows'))$('deliveryRows').scrollTop=hintTop;
   let content;
   if(state.own&&!state.myStaffId)content='<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>';
   else if(fleet)content=fleetView(view);
@@ -159,7 +166,7 @@ function render() {
   else if(!state.staff.length)content=noTeam(writable);
   else content=overview?previewWeeks(view):weekView(view);
   $('calendar').innerHTML=content;
-  if (!month) $('calendar').querySelector('.week-grid')?.scrollTo(scroll,top);
+  if (!month||fleet) $('calendar').querySelector('.week-grid,.fleet-grid')?.scrollTo(scroll,top);
   $('legend').hidden=fleet||overview;
   $('legend').innerHTML=legend(month,state.resources.statuses);
 }
@@ -198,7 +205,8 @@ async function save(collection,previous,value,extra={}) {
     }
     if(collection==='copy-week')day=value.target;
     if (collection==='events' && value) {
-      if (!fieldKinds.includes(value.kind)) month=fleet=false;
+      if(value.kind==='vehicle')month=fleet=true;
+      else if (!fieldKinds.includes(value.kind)) month=fleet=false;
       if (fleet&&!value.vehicleId)fleet=false;
       if (!value.staffIds.length) month=true;
       const dates=rangeDays(day,currentMode());
@@ -209,11 +217,37 @@ async function save(collection,previous,value,extra={}) {
       vacantOnly=false;
       if (!edit) $('query').value='';
     }
-    const {savedId,...snapshot}=data;
+    const {savedId,undo,...snapshot}=data;
+    if(collection!=='view')showUndo(undo,collection,previous,value);
     receive(snapshot);
     return {...state,savedId};
   } finally {busy=false;}
 }
+let lastUndo,undoTimer;
+function showUndo(handle,collection,previous,value) {
+  clearTimeout(undoTimer);
+  lastUndo=handle;
+  $('undoBar').hidden=!handle;
+  if(!handle)return;
+  const action=collection==='copy-week'?'Woche kopiert':!value?'Eintrag gelöscht':previous?.revision?'Änderung gespeichert':'Eintrag gespeichert';
+  const entry=value||previous;
+  const details=entry.start&&[fmt(entry.start),entry.title||state.orders.find(o=>o.id===entry.orderId)?.number||
+    state.resources.vehicles.find(v=>v.id===entry.vehicleId)?.name].filter(Boolean).join(' · ');
+  $('undoLabel').innerHTML=`<b>${uiText(action)}</b>${details?` <span translate="no">· ${esc(details)}</span>`:''}`;
+  undoTimer=setTimeout(()=>showUndo(null),handle.ttl);
+}
+$('hideUndo').onclick=()=>showUndo(null);
+$('undoChange').onclick=async()=>{
+  if(!lastUndo||busy)return;
+  try {await save('undo',null,{token:lastUndo.token});}
+  catch(error){
+    if(error.status===409){
+      showUndo(null);
+      await load();
+    }
+    $('planStatus').textContent=error.message;
+  }
+};
 function clearOrder() {
   orderId='';
   $('orderFilter').hidden=true;
@@ -221,6 +255,7 @@ function clearOrder() {
 }
 function switchPlan(deliveries,unassigned=false,vehicles=false) {
   searches[searchKey()]=$('query').value;
+  activePanel='';
   fleet=vehicles;
   month=deliveries;
   vacantOnly=unassigned;
@@ -234,8 +269,20 @@ function move(n) {
   if (next>='1000-01-01' && next<='9998-12-31') day=next;
   render();
 }
+function reserve(draft,event) {
+  if(!state.resources.vehicles.some(v=>!v.retired)&&!event){
+    openResources({state,save,key:'vehicles',done:next=>{
+      if(next.resources.vehicles.some(v=>!v.retired))reserve(draft);
+    }});
+    return;
+  }
+  openReservation({state,draft,event,save,writable,delivery:trip=>
+    openBooking({state,save,writable,defaults:{kind:'delivery',staffIds:[],...trip}})});
+}
 function edit({event,date=day,staffId,vehicleId}={}) {
   if (!state || (!event&&!writable)) return;
+  if(event?.kind==='vehicle')return reserve(event,event);
+  if(!event&&fleet)return reserve({vehicleId,start:date,end:date});
   const chosen=chosenStaff();
   const person=staffId||(chosen?.length===1?chosen[0]:'');
   const staffIds=state.staff.some(p=>availableOn(p,date)&&p.id===person)?[person]:[];
@@ -277,7 +324,13 @@ document.addEventListener('keydown',e=>{
     manageButton.focus();
     return;
   }
-  if (e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if(e.target.closest('input,select,textarea,[contenteditable]'))return;
+  if(lastUndo&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='z'){
+    e.preventDefault();
+    $('undoChange').click();
+    return;
+  }
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
   if ((e.shiftKey&&e.key.toLowerCase()==='f')||(e.key==='Escape'&&document.body.classList.contains('plan-focus'))) {
     e.preventDefault();
     focusButton.click();
@@ -297,13 +350,27 @@ $('periodMode').onchange=()=>{
 };
 $('editStatuses').onclick=()=>openResources({state,save,key:'statuses'});
 $('editVehicles').onclick=()=>openResources({state,save,key:'vehicles'});
+$('findFree').onclick=()=>findStaff({day,state,writable,plan:range=>
+  openBooking({state,save,writable,defaults:{kind:month?'delivery':'work',orderId,fromFinder:true,...range}})});
 $('deliveryHints').onclick=e=>{
-  const button=e.target.closest('button[data-event]');
-  if(button)edit({event:state.events.find(item=>item.id===button.dataset.event)});
+  const button=e.target.closest('button');
+  if(!button||busy)return;
+  const data=button.dataset;
+  if(data.panel){
+    activePanel=activePanel===data.panel?'':data.panel;
+    render();
+    $('deliveryRows').scrollTop=0;
+    $('deliveryHints').querySelector(`[data-panel="${data.panel}"]`)?.focus({preventScroll:true});
+  }
+  if(data.event)edit({event:state.events.find(item=>item.id===data.event)});
+  if(data.pending&&writable)openBooking({state,save,writable,defaults:{
+    kind:'delivery',start:day,end:day,staffIds:[],orderId:data.pending,plantId:data.plant
+  }});
 };
 const drag=enableDrag($('calendar'),{
   find:id=>!busy&&writable&&state.events.find(e=>e.id===id),
   trip:(event,range,vehicleId,copy)=>{
+    if(event.kind==='vehicle')return reserve({...event,...range,vehicleId},copy?null:event);
     if(copy){
       if(event.orderId&&!can('orders'))return;
       openBooking({state,save,writable,defaults:{...bookingCopy(event),...range}});

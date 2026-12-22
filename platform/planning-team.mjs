@@ -15,7 +15,7 @@ export function openResources({state,save,key,done}) {
   dialog.innerHTML=heading('resourceTitle',names[key])+`<form id="resourcesForm">
     <div class="booking-body">
       <p>${key==='vehicles'?'Ein reserviertes Fahrzeug ist im gebuchten Zeitraum belegt. Fahrzeuge mit bisherigen Einsätzen lassen sich ausser Betrieb setzen.':
-        key==='statuses'?'Namen und Farben gelten für die ganze Firma. Erledigte Termine bleiben im Plan sichtbar.':
+        key==='statuses'?'Mit «Neu planen» markierte Termine erscheinen in einer eigenen Liste im Lieferplan.':
         'Die Zuordnung erfolgt in der Teamverwaltung bei der jeweiligen Person. Die Anzeige im Plan wählt jeder selbst.'}</p>
       <div id="resourceRows"></div>
       <button type="button" id="addResource">${icon('plus')}${plus[key]}</button>
@@ -29,11 +29,22 @@ export function openResources({state,save,key,done}) {
     row.dataset.resource=v.id;
     row.innerHTML=`${key==='statuses'?`<label>Farbe<input name="colour" type="color" value="${v.colour}"></label>`:''}
       <label class="resource-name">Name<input name="label" maxlength="80" value="${esc(v.name)}" required></label>
-      ${key==='statuses'?`<label class="inline"><input name="done" type="checkbox" ${v.done?'checked':''}>Erledigt</label>`:''}
+      ${key==='statuses'?`<label class="inline"><input name="done" type="checkbox" ${v.done?'checked':''}>Erledigt</label>
+      <label class="inline"><input name="reschedule" type="checkbox" ${v.reschedule?'checked':''}>Neu planen</label>`:''}
       ${key==='vehicles'?`<label>Kennzeichen<input name="plate" maxlength="30" value="${esc(v.plate)}" required></label>
       <label>Verwendung<input name="purpose" placeholder="z. B. Service" maxlength="120" value="${esc(v.purpose)}"></label>
       <label class="inline"><input type="checkbox" name="retired" ${v.retired?'checked':''}>Ausser Betrieb</label>`:''}
       <button type="button" title="${inUse.has(v.id)?'Dieser Eintrag wird noch verwendet.':'Entfernen'}" aria-label="Entfernen" ${inUse.has(v.id)?'disabled':''}>${icon('x')}</button>`;
+    if(key==='statuses'){
+      const done=row.querySelector('[name=done]'),move=row.querySelector('[name=reschedule]');
+      done.onchange=()=>{if(done.checked)move.checked=false;};
+      move.onchange=()=>{if(move.checked)done.checked=false;};
+    }
+    if(key==='vehicles'){
+      const specs={payload:'Nutzlast (kg)',length:'Länge (mm)',width:'Breite (mm)',height:'Höhe (mm)'};
+      row.insertAdjacentHTML('beforeend',`<div class="vehicle-specs">${Object.entries(specs).map(([name,label])=>
+        `<label>${label}<input type="number" name="${name}" value="${esc(v[name])}" min="0.01" max="10000000" step="any"></label>`).join('')}</div>`);
+    }
     row.querySelector('button').onclick=()=>row.remove();
     $('resourceRows').append(row);
     return row;
@@ -45,7 +56,7 @@ export function openResources({state,save,key,done}) {
     e.preventDefault();
     const entries=Array.from($('resourceRows').children,row=>{
       const entry={id:row.dataset.resource,name:row.querySelector('[name=label]').value};
-      for(const input of row.querySelectorAll('input:not([name=label])'))entry[input.name]=input.type==='checkbox'?input.checked:input.value;
+      for(const input of row.querySelectorAll('input:not([name=label])'))entry[input.name]=input.type==='checkbox'?input.checked:input.type==='number'&&input.value?input.valueAsNumber:input.value;
       return entry;
     });
     submit(dialog,async()=>{

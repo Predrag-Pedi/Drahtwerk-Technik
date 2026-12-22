@@ -1,3 +1,4 @@
+import {bookingUndo} from './planning-undo.mjs';
 import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
@@ -152,7 +153,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     }
   }
 
-  function copyWeek(s,input) {
+  const undo=bookingUndo({db,clock,save,setDeliveryDate,requireArea});
+
+  function copyWeek(s,input,log) {
     const {source,target,items,staffIds}=input.value||{};
     const state=snapshot(s),calendar=calendarOf(state);
     if(![source,target].every(d=>validDay(d)&&d>='1000-01-01'&&d<='9998-12-25'&&d===monday(d))||source===target||
@@ -176,13 +179,14 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       if(conflicts(value,entries,calendar.holidays).length)fail(409,'Doppelbelegung in der Zielwoche. Es wurde nichts kopiert.');
       const id=randomUUID();
       save(s,areas.events,id,value,0,quota);
+      log.created(id);
       entries.push({...value,id});
       audit(db,s.user.id,s.company.id,'planning.saved',id);
     }
   }
 
-  function change(s,collection,id,method,input) {
-    if(collection==='copy-week')return copyWeek(s,input);
+  function change(s,collection,id,method,input,log) {
+    if(collection==='copy-week')return copyWeek(s,input,log);
     if(collection==='resources'){
       const company=s.company.id,area='planningCalendar';
       const current=read(company,area).find(r=>r.id==='resources');
@@ -262,6 +266,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     }
     if(single&&input.replaceWith&&previous.staffIds.includes(input.replaceWith))fail(400,'Bereits zugeteilt.');
     const event=validateBooking(draft,state.staff,previous,calendar.holidays);
+    if(previous&&(previous.kind==='vehicle')!==(event.kind==='vehicle'))fail(400,'Ungültige Einsatzart.');
     if(event.statusId&&!state.resources.statuses.some(t=>t.id===event.statusId))fail(400,'Unbekannter Lieferstatus.');
     if(event.vehicleId){
       const vehicle=state.resources.vehicles.find(v=>v.id===event.vehicleId);
@@ -281,7 +286,10 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
           if (order.revision!==input.orderRevision) stale();
           if (order.deliveryOnHold) fail(409,'Bitte das Lieferdatum im Auftrag wieder eintragen.');
           if (!id && state.events.some(e=>e.linked && e.orderId===order.id && e.revision)) stale();
-          if (event.start!==order.deliveryDate) setDeliveryDate(s,order.id,input.orderRevision,event.start);
+          if (event.start!==order.deliveryDate) {
+            log.order(order);
+            setDeliveryDate(s,order.id,input.orderRevision,event.start);
+          }
         } else if (event.kind==='delivery' && order.deliveryDate===event.start && !previous && !event.plantId) {
           fail(409,'Bitte die bestehende Lieferung im Lieferplan öffnen.');
         }
@@ -297,6 +305,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       audit(db,s.user.id,company,'planning.saved',target);
     }
     const eventId=single?randomUUID():target;
+    if(!id||single)log.created(eventId);
     save(s,area,eventId,event,single?0:input.revision);
     audit(db,s.user.id,company,'planning.saved',eventId);
     return eventId;
@@ -324,7 +333,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       requireArea(freshSession(req,s),'planning',true);
       return json(res,result);
     }
-    const match=path.slice(base.length).match(/^\/(staff|events|import|schedule|holidays|resources|copy-week)(?:\/([a-f0-9-]{36}))?$/);
+    const match=path.slice(base.length).match(/^\/(staff|events|import|schedule|holidays|resources|copy-week|undo)(?:\/([a-f0-9-]{36}))?$/);
     if (!match) fail(404,'Eintrag nicht gefunden.');
     const [,collection,id]=match;
     if ((id&&!Object.hasOwn(areas,collection)) || !(id ? method==='PUT'||(method==='DELETE' && collection==='events') : method==='POST'))
@@ -335,8 +344,15 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     try {
       const writer=freshSession(req,s);
       requireArea(writer,'planning',true);
-      const savedId=change(writer,collection,id,method,input);
-      result={...snapshot(writer),savedId};
+      if(collection==='undo') {
+        undo.restore(writer,input.value?.token);
+        result=snapshot(writer);
+      } else {
+        const log=['events','copy-week'].includes(collection)?undo.begin(writer,id):null;
+        const savedId=change(writer,collection,id,method,input,log);
+        if(!log)undo.discard(writer.company.id);
+        result={...snapshot(writer),savedId,...(log?{undo:log.finish()}:{})};
+      }
       db.exec('COMMIT');
     } catch(error) {
       db.exec('ROLLBACK');

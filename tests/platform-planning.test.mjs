@@ -12,7 +12,8 @@ import {calendarOf,defaultWeek,weekTotal,validateWeek,distribute,validateYear,pu
 import {firstOccurrence,visibleRuns,occurs} from '../platform/planning-model.mjs';
 import {bookingGroups,weekView} from '../platform/planning-view.mjs';
 import {partTime} from '../platform/planning-shifts.mjs';
-import {transfer,deliveryHints,weekCopies} from '../platform/planning-resources.mjs';
+import {availability} from '../platform/planning-availability.mjs';
+import {validateResources,excessWeight,deliveryBacklog,transfer,deliveryHints,weekCopies} from '../platform/planning-resources.mjs';
 import {swissData} from '../server/swiss-holidays.mjs';
 import {pageTool,permissionsFor} from '../platform/model.mjs';
 
@@ -789,4 +790,162 @@ test('removing a holiday cannot reactivate an overlapping vehicle reservation',a
   assert.equal((await post({start:next,end:next})).status,201);
   assert.equal((await set(1,[])).status,409);
   assert.deepEqual((await api()).data.years[0].days,[day]);
+});
+
+test('undo only accepts the issuing writer and tab token, keeps revisions monotonic and ignores personal filters',async t=>{
+  const {api,add}=await setup(t),a=await add();
+  const value={...booking,staffIds:[a.id]};
+  const post=await api('events','POST',{revision:0,value});
+  const id=post.data.savedId,undo=(handle,user)=>api('undo','POST',{value:handle},user);
+  assert.ok(post.data.undo.token);
+  assert.ok(!(await api()).data.undo);
+  for(const [user,status] of [['other',409],['writer',409],['reader',403],['solo',403]])
+    assert.equal((await undo(post.data.undo,user)).status,status);
+  assert.equal((await undo({token:'arbitrary'})).status,409);
+  const moved=await api('events/'+id,'PUT',{revision:1,value:{...value,start:next,end:next}});
+  assert.equal((await undo(post.data.undo)).status,409);
+  assert.equal((await api('view','PUT',{staffIds:[a.id]})).status,200);
+  const reset=await undo(moved.data.undo);
+  assert.equal(reset.status,201);
+  assert.deepEqual(reset.data.visibleStaff,[a.id]);
+  const restored=reset.data.events.find(e=>e.id===id);
+  assert.equal(restored.revision,3);
+  assert.equal(restored.start,start);
+  assert.equal((await undo(moved.data.undo)).status,409);
+  const deleted=await api('events/'+id,'DELETE',{revision:3});
+  const restoredAgain=await undo(deleted.data.undo);
+  assert.equal(restoredAgain.data.events.find(e=>e.id===id).revision,4);
+  const later=await api('events/'+id,'PUT',{revision:4,value:{...value,title:'Vorbereitung'}},'writer');
+  await api('events/'+id,'PUT',{revision:5,value:{...value,title:'Zweite Planung'}});
+  assert.equal((await undo(later.data.undo,'writer')).status,409);
+  assert.equal((await api()).data.events.find(e=>e.id===id).title,'Zweite Planung');
+});
+
+test('undo restores a linked order date atomically and refuses to overwrite external changes',async t=>{
+  const {api,db}=await setup(t);
+  const initial=(await api()).data.events[0];
+  const post=()=>api('events','POST',{revision:0,value:{...initial,start:next,end:next},orderRevision:1});
+  const saved=await post();
+  assert.equal(saved.data.orders[0].deliveryDate,next);
+  const undo=value=>api('undo','POST',{value});
+  const restored=await undo(saved.data.undo);
+  assert.equal(restored.data.orders[0].deliveryDate,start);
+  assert.equal(restored.data.orders[0].revision,3);
+  assert.equal(restored.data.events[0].revision,0);
+  const second=await api('events','POST',{revision:0,value:{...initial,start:next,end:next},orderRevision:3});
+  assert.equal((await api('/api/company/orders/ab','PATCH',{revision:4,value:{...order,reference:'Geändert'}})).status,200);
+  assert.equal((await undo(second.data.undo)).status,409);
+  assert.equal((await api()).data.events[0].revision,1);
+  const edited=await api('events/'+second.data.savedId,'PUT',{revision:1,value:{...initial,start:next,end:next},orderRevision:5});
+  db.prepare('UPDATE planning_undo SET expires=0').run();
+  assert.equal((await undo(edited.data.undo)).status,409);
+});
+
+test('one undo reverses both halves of a split booking or a complete week copy',async t=>{
+  const {api,add}=await setup(t),a=await add(),b=await add('B');
+  const value={...booking,staffIds:[a.id,b.id]};
+  const {data:{savedId:id}}=await api('events','POST',{revision:0,value});
+  const split=await api('events/'+id,'PUT',{revision:1,onlyStaffId:a.id,value:{...value,start:next,end:next}});
+  const work=data=>data.events.filter(e=>e.kind==='work');
+  assert.equal(work(split.data).length,2);
+  const restored=await api('undo','POST',{value:split.data.undo});
+  assert.deepEqual(work(restored.data).map(e=>e.staffIds),[[a.id,b.id]]);
+  const second=await api('events','POST',{revision:0,value:{...value,start:next,end:next}});
+  const copy=await api('copy-week','POST',{value:{source:start,target:addDays(start,7),
+    items:work(second.data).map(({id,revision})=>({id,revision})),staffIds:[a.id,b.id]}});
+  assert.equal(work(copy.data).length,4);
+  assert.equal(work((await api('undo','POST',{value:copy.data.undo})).data).length,2);
+});
+
+test('availability respects the full range, shifts, breaks, departures, holidays and exceptions',()=>{
+  const short=partTime(defaultWeek(),50,2400);
+  const staff=[{...person,id:'p'},{...person,id:'half',week:short},{...person,id:'left',active:false,lastDay:start},
+    {...person,id:'new',firstDay:next}];
+  const events=[{...booking,kind:'school',id:'school',end:addDays(start,14),weekdays:[0,1],except:[start],from:'08:00',to:'11:00'}];
+  const cal=calendarOf({staff});
+  const free=(range={})=>availability({start,end:next,...range},staff,events,cal)?.free.map(x=>[x.person.id,x.minutes]);
+  assert.deepEqual(free(),[['half',480]]);
+  assert.deepEqual(free({id:'school'}),[['p',960],['half',480]]);
+  assert.deepEqual(free({end:start}),[['p',480],['half',240],['left',480]]);
+  assert.deepEqual(free({from:'11:00',to:'14:00'}),[['p',240]]);
+  assert.deepEqual(free({from:'12:00',to:'13:00'}),[]);
+  assert.deepEqual(free({from:'07:00',to:'08:00'}),[]);
+  assert.deepEqual(free({start:next,from:'08:00',to:'10:00'}),[['half',120],['new',120]]);
+  assert.deepEqual(free({end:addDays(start,6)}),[]);
+  assert.equal(free({end:addDays(start,366)}),undefined);
+  cal.holidays.set(next,{date:next,part:'pm'});
+  assert.deepEqual(free(),[]);
+  assert.deepEqual(free({from:'08:00',to:'11:30'}),[['half',420]]);
+  cal.holidays.set(next,{date:next,part:'full'});
+  assert.deepEqual(free({weekdays:[0,1],skipHolidays:true}),free({end:start}));
+});
+
+test('outstanding deliveries count missing installations once and separate company-defined rescheduling',()=>{
+  const plants=['HV','UV 1','UV 2','UV 3','UV 4'].map(id=>({id,name:id}));
+  const orders=[{id:'a',status:'progress',plants},{id:'b',status:'open',plants:[]},
+    {id:'c',status:'cancelled',plants},{id:'d',status:'completed',plants}];
+  const resources=validateResources({...catalog,statuses:[{...catalog.statuses[0],reschedule:true}]});
+  const delivery={kind:'delivery',orderId:'a',start,revision:1};
+  const trips=plants.slice(0,4).map(p=>({...delivery,plantId:p.id}));
+  const check=events=>deliveryBacklog({orders,resources,events});
+  const result=check([...trips,{...trips[0],statusId:'s'},{...delivery,kind:'work',plantId:'UV 4'}]);
+  assert.deepEqual(result.pending.map(p=>[p.order.id,p.plant?.id]),[['a','UV 4'],['b',undefined]]);
+  assert.equal(result.reschedule.length,1);
+  assert.equal(check([{...delivery,revision:0}]).pending.length,6);
+  assert.equal(check([delivery]).pending.length,1);
+  assert.equal(check([delivery,{...delivery,orderId:'b',revision:0}]).pending.length,0);
+  assert.throws(()=>validateResources({...resources,statuses:[{...resources.statuses[0],done:true}]}),{status:400});
+});
+
+test('standalone fleet reservations block appointments and order moves across midnight, with no staff load',async t=>{
+  const {api,add}=await setup(t);
+  const a=await add();
+  await api('staff/'+a.id,'PUT',{revision:1,value:{...a,userId:'solo'}});
+  await api('resources','POST',{revision:0,value:catalog});
+  const reservation={kind:'vehicle',vehicleUse:'inspection',vehicleId:'v',title:'MFK',start:next,end:addDays(next,2),from:'14:00',to:'09:00',staffIds:[]};
+  const post=(value,user)=>api('events','POST',{value,revision:0,orderRevision:1,allowOverlap:true},user);
+  for(const bad of [{vehicleUse:'bad'},{vehicleId:''},{staffIds:[a.id]},{statusId:'s'},{orderId:'ab'},{linked:true},{weekdays:[1]}])
+    assert.equal((await post({...reservation,...bad})).status,400);
+  assert.equal((await post(reservation,'reader')).status,403);
+  const saved=await post(reservation,'writer');
+  assert.equal(saved.status,201);
+  assert.equal((await api('','GET',undefined,'solo')).data.events.length,0);
+  assert.equal(plannedMinutes(reservation,calendarOf({})),0);
+  const delivery={...booking,kind:'delivery',vehicleId:'v',staffIds:[],from:'14:00',to:'17:00',orderId:'ab',linked:true};
+  assert.equal((await post(delivery)).status,201);
+  assert.equal((await api('/api/company/orders/ab','PATCH',{revision:1,value:{...order,deliveryDate:next}})).status,409);
+  const trip={...delivery,linked:false,orderId:'',start:next,end:next};
+  assert.equal((await post(trip)).status,409);
+  assert.equal((await post({...trip,from:'08:00',to:'14:00'})).status,201);
+  const last=reservation.end;
+  assert.equal((await post({...trip,start:last,end:last,from:'09:00'})).status,201);
+  assert.equal((await post({...trip,start:last,end:last,from:'08:59'})).status,409);
+  assert.equal((await post({...trip,end:last,weekdays:[2],from:'10:00',to:'11:00'})).status,409);
+  assert.equal((await post({...reservation,start:next,end:next,from:'17:00',to:'18:00'})).status,409);
+  assert.equal((await api('events/'+saved.data.savedId,'PUT',{revision:1,value:trip})).status,400);
+});
+
+test('optional load limits round-trip, flag excess weight and do not prevent planning',async t=>{
+  const {api}=await setup(t);
+  const v={...catalog.vehicles[0],payload:950.5,length:2850,width:1730,height:1500};
+  for(const bad of [{payload:-1},{length:0},{width:'2400'},{height:Infinity}])
+    assert.throws(()=>validateResources({...catalog,vehicles:[{...v,...bad}]}),{status:400});
+  const saved=await api('resources','POST',{revision:0,value:{...catalog,vehicles:[v]}});
+  assert.equal(saved.data.resources.vehicles[0].width,1730);
+  assert.equal(excessWeight(v,1080),129.5);
+  assert.equal(excessWeight(v,950.5),0);
+  assert.equal(excessWeight({},2000),0);
+  assert.equal((await api('events','POST',{revision:0,value:{...booking,kind:'delivery',vehicleId:'v',staffIds:[],weight:1080}})).status,201);
+});
+
+test('a planner without order access can undo removing an existing assignment without seeing the order',async t=>{
+  const {api,add}=await setup(t),a=await add();
+  const value={...(await api()).data.events[0],staffIds:[a.id]};
+  const main=await api('events','POST',{revision:0,value,orderRevision:1});
+  const remove=await api('events/'+main.data.savedId,'DELETE',{revision:1},'writer');
+  const undo=await api('undo','POST',{value:remove.data.undo},'writer');
+  assert.equal(undo.status,201);
+  assert.equal(undo.data.orders.length,0);
+  assert.deepEqual(undo.data.events[0].staffIds,[a.id]);
+  assert.equal(undo.data.events[0].revision,2);
 });

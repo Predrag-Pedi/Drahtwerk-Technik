@@ -17,12 +17,22 @@ export function validateResources(data) {
         if(!validColour(item.colour))invalid('Bitte eine Farbe auswählen.');
         row.colour=item.colour;
         row.done=item.done===true;
+        if(item.reschedule===true){
+          if(row.done)invalid('Erledigt und neu planen schliessen sich aus.');
+          row.reschedule=true;
+        }
       }
       if(key==='vehicles') {
         row.plate=label(item.plate,30);
         row.purpose=label(item.purpose??'',120);
         if(!row.plate)invalid('Kennzeichen eingeben.');
         row.retired=item.retired===true;
+        for(const key of ['payload','length','width','height']){
+          const n=item[key];
+          if(n===undefined||n==='')continue;
+          if(!Number.isFinite(n)||n<=0||n>10000000)invalid('Nutzlast und Lademasse prüfen.');
+          row[key]=n;
+        }
       }
       const unique=(row.plate||name).toLowerCase().replace(/\s+/g,'');
       if(names.has(unique))invalid('Name oder Kennzeichen bereits vorhanden.');
@@ -99,4 +109,33 @@ export function weekCopies(sources,staff,monday,target,calendar) {
     }
   }
   return result;
+}
+
+export const excessWeight=(vehicle,weight)=>vehicle?.payload&&weight>vehicle.payload?
+  Math.max(0.001,Number((weight-vehicle.payload).toFixed(3))):0;
+
+// A date inherited from an order does not identify a specific installation.
+// A stored booking for the entire order explicitly covers all installations.
+export function deliveryBacklog({orders,events,resources}) {
+  const byOrder=new Map(),pending=[],reschedule=[];
+  const flagged=new Map(resources.statuses.filter(s=>s.reschedule&&!s.done).map(s=>[s.id,s]));
+  for(const event of events){
+    if(flagged.has(event.statusId))reschedule.push({...event,status:flagged.get(event.statusId)});
+    if(event.kind!=='delivery'||!event.orderId)continue;
+    if(!byOrder.has(event.orderId))byOrder.set(event.orderId,new Set());
+    byOrder.get(event.orderId).add(event.plantId||(event.revision===0?null:'*'));
+  }
+  for(const order of orders){
+    if(['completed','cancelled'].includes(order.status))continue;
+    const covered=byOrder.get(order.id);
+    if(covered?.has('*'))continue;
+    const plants=order.plants||[];
+    if(covered?.has(null)&&plants.length<=1)continue;
+    if(!plants.length)pending.push({order});
+    else for(const plant of plants)if(!covered?.has(plant.id))pending.push({order,plant});
+  }
+  reschedule.sort((a,b)=>a.start.localeCompare(b.start));
+  pending.sort((a,b)=>(a.order.deliveryDate||'9999').localeCompare(b.order.deliveryDate||'9999')||
+    (a.order.number||'').localeCompare(b.order.number||''));
+  return {pending,reschedule};
 }
