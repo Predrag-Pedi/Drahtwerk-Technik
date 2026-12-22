@@ -56,7 +56,7 @@
       <div class="plan-filters">
         <button id="mine" hidden aria-pressed="false"><span data-icon="user"></span><span>Meine Einsätze</span></button>
         <label class="plan-search"><span data-icon="search"></span><input type="search" id="query" placeholder="Plan durchsuchen" aria-label="Plan durchsuchen"></label>
-        <select id="person" aria-label="Mitarbeitende filtern"><option value="">Alle Mitarbeitenden</option></select>
+        <button id="person" aria-haspopup="dialog" aria-label="Mitarbeitende filtern" hidden><span data-icon="clients"></span><span>Alle Mitarbeitenden</span><span data-icon="down"></span></button>
       </div>
     </div>
     <div id="capacity" hidden></div>
@@ -67,6 +67,7 @@
 </main>
 <dialog id="editor" class="planner" data-ui-text aria-labelledby="editorTitle"></dialog>
 <dialog id="teamEditor" class="planner" data-ui-text aria-labelledby="teamTitle"></dialog>
+<dialog id="staffFilter" class="planner" data-ui-text aria-labelledby="staffFilterTitle"></dialog>
 <dialog id="settingsDialog" class="planner" data-ui-text aria-labelledby="settingsTitle"></dialog>
 <dialog id="adjustDialog" class="planner" data-ui-text aria-labelledby="adjustTitle"></dialog>
 <script type="module" src="platform/planning.mjs"></script>

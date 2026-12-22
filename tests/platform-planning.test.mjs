@@ -500,3 +500,125 @@ test('team readers see neutral absence labels for medical entries belonging to o
   assert.doesNotMatch(JSON.stringify(publicView),/accident|Privat|Ort/);
   assert.equal((await api('','GET',undefined,'solo')).data.events[0].kind,'accident');
 });
+
+test('work steps and combined deliveries round-trip while free text and absence bookings remain independent',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add();
+  for (const [i,activity] of ['build','wiring','test'].entries()) {
+    const date=addDays(start,i+1);
+    const value={...booking,start:date,end:date,orderId:'ab',title:'Feld 01',activity,staffIds:[p.id]};
+    const made=await api('events','POST',{revision:0,value});
+    assert.equal(made.status,201);
+    const saved=made.data.events.find(e=>e.id===made.data.savedId);
+    assert.equal(saved.activity,activity);
+    assert.equal(saved.title,value.title);
+    assert.equal(saved.kind,'work');
+  }
+  const delivery=(await api()).data.events.find(e=>e.linked);
+  const value={...delivery,staffIds:[p.id],activity:'deliveryAssembly'};
+  const saved=await api('events','POST',{revision:0,value,orderRevision:1});
+  assert.equal(saved.status,201);
+  const events=saved.data.events.filter(e=>e.linked);
+  assert.equal(events.length,1);
+  assert.equal(events[0].activity,'deliveryAssembly');
+  assert.equal(events[0].kind,'delivery');
+  const updated=await api('events/'+events[0].id,'PUT',{revision:1,orderRevision:1,value:{...value,activity:'delivery'}});
+  assert.equal(updated.status,200);
+  assert.equal(updated.data.events.find(e=>e.linked).activity,'delivery');
+  for (const edit of [{activity:'unknown'},{activity:'__proto__'},{kind:'work',activity:'delivery'},
+    {kind:'delivery',activity:'build'},{kind:'school',activity:'test'},{activity:['build']}])
+    assert.throws(()=>validateBooking({...booking,staffIds:[p.id],...edit},[p]),{status:400});
+  assert.equal(validateBooking({...booking,staffIds:[p.id]},[p]).activity,undefined);
+});
+
+test('week filter is per account and company, permits team readers and never limits delivery data',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add(),q=await add('Prüfung'),r=await add('Service');
+  const set=(staffIds,user='reader')=>api('view','PUT',{staffIds},user);
+  const read=async user=>(await api('','GET',undefined,user)).data;
+  const value={...booking,kind:'delivery',staffIds:[r.id]};
+  assert.equal((await api('events','POST',{revision:0,value})).status,201);
+  assert.equal((await set([p.id,q.id])).status,200);
+  assert.equal((await set([r.id],'writer')).status,200);
+  const view=await read('reader');
+  assert.deepEqual(view.visibleStaff,[p.id,q.id]);
+  assert.equal(view.staff.length,3);
+  assert.deepEqual(view.events[0].staffIds,[r.id]);
+  assert.deepEqual((await read('writer')).visibleStaff,[r.id]);
+  assert.equal((await read('admin')).visibleStaff,undefined);
+  assert.equal((await read('other')).visibleStaff,undefined);
+  for(const ids of [[],[p.id,p.id],['invalid'],p.id,undefined]) assert.equal((await set(ids)).status,400);
+  assert.equal((await set([p.id],'other')).status,400);
+  for(const user of ['personal','solo','denied'])assert.equal((await set([p.id],user)).status,403);
+  assert.equal((await api('view','PUT',{staffIds:null},'reader',{'X-CSRF-Token':''})).status,403);
+  assert.equal((await api('view','PUT',{staffIds:null},'reader',{'X-Company-Id':'two'})).status,409);
+  assert.deepEqual((await read('reader')).visibleStaff,[p.id,q.id]);
+  assert.equal((await set(null)).status,200);
+  assert.equal((await read('reader')).visibleStaff,null);
+  assert.deepEqual((await read('writer')).visibleStaff,[r.id]);
+});
+
+test('last working day preserves history and blocks later work, series and drag adjustments',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add('Temporär');
+  const set=(lastDay,revision=1)=>api('staff/'+p.id,'PUT',{revision,value:{...p,active:false,lastDay}});
+  const post=value=>api('events','POST',{revision:0,value:{...booking,staffIds:[p.id],...value}});
+  const future=await post({orderId:'ab',end:next});
+  assert.equal(future.status,201);
+  const id=future.data.savedId;
+  assert.equal((await set('2027-02-29')).status,400);
+  assert.equal((await set(start)).status,409);
+  const result=await set(next);
+  assert.equal(result.status,200);
+  assert.equal(result.data.staff[0].lastDay,next);
+  const before=result.data.events.find(e=>e.id===id);
+  assert.deepEqual(before.staffIds,[p.id]);
+  assert.equal(before.number,order.number);
+  assert.equal((await post({start:addDays(start,-1),end:addDays(start,-1)})).status,201);
+  const day=addDays(next,1);
+  assert.equal((await post({start:day,end:day})).status,400);
+  assert.equal((await post({start:day,end:addDays(day,30),kind:'school',weekdays:[2]})).status,400);
+  assert.equal((await api('events/'+id,'PUT',{revision:1,value:{...before,end:day}})).status,400);
+  const live=(await api()).data;
+  assert.deepEqual(live.events.find(e=>e.id===id),before);
+  const load=weekLoad(live.staff,live.events,calendarDays(start),calendarOf(live));
+  assert.equal(load.target,2*480);
+  assert.equal(load.planned,2*480);
+  assert.equal(load.people.get(p.id).dates.get(day).available,0);
+  const back=await api('staff/'+p.id,'PUT',{revision:2,value:{...live.staff[0],active:true}});
+  assert.equal(back.status,200);
+  assert.equal(back.data.staff[0].lastDay,undefined);
+  assert.equal((await post({start:day,end:day})).status,201);
+});
+
+test('order dates moved beyond the last day no longer count a departed person in the delivery team',async t=>{
+  const {api,add}=await setup(t);
+  const p=await add(), q=await add('Service');
+  const [event]=(await api()).data.events;
+  assert.equal((await api('events','POST',{value:{...event,staffIds:[p.id,q.id],activity:'deliveryAssembly'},revision:0,orderRevision:1})).status,201);
+  assert.equal((await api('staff/'+p.id,'PUT',{revision:1,value:{...p,active:false,lastDay:start}})).status,200);
+  const patch=(revision,deliveryDate)=>api('/api/company/orders/ab','PATCH',{revision,value:{...order,deliveryDate,status:'progress'}});
+  assert.equal((await patch(1,next)).status,200);
+  const [changed]=(await api()).data.events;
+  assert.deepEqual(changed.staffIds,[q.id]);
+  assert.equal(changed.activity,'deliveryAssembly');
+  assert.equal((await patch(2,start)).status,200);
+  assert.deepEqual((await api()).data.events[0].staffIds,[p.id,q.id]);
+});
+
+test('weekly cards show the department under the name, label timed work and close cells after departure',t=>{
+  const previous=globalThis.document;
+  globalThis.document={documentElement:{lang:'de-CH'}};
+  t.after(()=>{globalThis.document=previous;});
+  const p={...person,id:'p',active:false,lastDay:start,role:'Werkstatt & <Service>'};
+  const event={...booking,id:'e',activity:'wiring',from:'08:00',to:'11:00',title:'Verteiler'};
+  const staff=[p],days=calendarDays(start),calendar=calendarOf({}),all=[event];
+  const view={days,day:start,staff,calendar,events:all,all,load:weekLoad(staff,all,days,calendar),writable:true};
+  for(const mobile of [true,false]){
+    const html=weekView({...view,mobile});
+    assert.match(html,/Werkstatt 01<\/strong><small class="person-role" translate="no">Werkstatt &amp; &lt;Service&gt;<\/small><small class="person-hours/);
+    assert.match(html,/Verdrahtung · Verteiler/);
+    assert.equal(html.match(/data-add=/g).length,1);
+    assert.equal(html.match(/day-slot departed/g)?.length||0,mobile?0:6);
+  }
+});

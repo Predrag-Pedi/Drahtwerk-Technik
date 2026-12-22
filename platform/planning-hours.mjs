@@ -136,7 +136,7 @@ export function weekLoad(staff,events,days,calendar) {
     const mine=inWeek.filter(e=>e.staffIds.includes(p.id)),sum=zero();
     const dates=new Map();
     for(const date of days) {
-      const load=dailyLoad(mine,date,calendar);
+      const load=p.lastDay&&date>p.lastDay?zero():dailyLoad(mine,date,calendar);
       dates.set(date,load);
       add(sum,load);
       if(load.remaining<0)overloaded++;

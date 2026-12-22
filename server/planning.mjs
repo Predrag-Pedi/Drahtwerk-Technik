@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
-import {validateStaff,validateBooking,conflicts,nextColour,isAway} from '../platform/planning-model.mjs';
+import {validateStaff,validateBooking,conflicts,nextColour,isAway,afterDeparture} from '../platform/planning-model.mjs';
 import {calendarOf,publicEvents,validateYear,validateWeek} from '../platform/planning-hours.mjs';
 import {swissHolidays} from './swiss-holidays.mjs';
 
@@ -21,6 +21,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`);
   const companyAccounts=db.prepare(`SELECT id,name FROM users WHERE company_id=? AND role!='developer'
     AND enabled=1 AND deleted_at IS NULL ORDER BY name COLLATE NOCASE,id`);
+  const getView=db.prepare('SELECT staff_ids FROM planning_views WHERE company_id=? AND user_id=?');
+  const setView=db.prepare(`INSERT INTO planning_views(company_id,user_id,staff_ids) VALUES (?,?,?)
+    ON CONFLICT(company_id,user_id) DO UPDATE SET staff_ids=excluded.staff_ids`);
   function snapshot(s) {
     const company=s.company.id, writer=s.permissions.planning==='write', own=s.permissions.planning==='own';
     const accounts=new Map(companyAccounts.all(company).map(a=>[a.id,a]));
@@ -44,6 +47,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     const orders=new Map(orderRows.map(o=>[o.id,o]));
     const linked=new Map(bookings.filter(e=>e.linked).map(e=>[e.orderId,e]));
     const events=[];
+    const departures=new Map(staff.filter(p=>p.lastDay).map(p=>[p.id,p.lastDay]));
     function add(event,order) {
       if (own && !event.staffIds.includes(myStaffId)) return;
       if (own) event={...event,staffIds:[myStaffId]};
@@ -63,12 +67,17 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       if (!booking && !canReadOrders(s)) continue;
       // The order is the single source of the delivery date, including after
       // moving, clearing or restoring it. Staffing lives in the planning record.
+      // Orders can move independently of the planner, even after a cancellation.
+      // Keep the original assignment on file, but never count a departed person.
+      const staffIds=(booking?.staffIds||[]).filter(id=>!departures.has(id)||order.deliveryDate<=departures.get(id));
       add({id:'order-'+order.id,revision:0,orderId:order.id,linked:true,kind:'delivery',
-        staffIds:[],title:'',from:'',to:'',location:'',notes:'',...booking,
+        title:'',from:'',to:'',location:'',notes:'',...booking,staffIds,
         start:order.deliveryDate,end:order.deliveryDate},order);
     }
     const assignedOrders=new Set(events.map(e=>e.orderId));
+    const view=!own&&getView.get(company,s.user.id);
     return {staff,events,myStaffId,own,schedule,years,
+      ...(view?{visibleStaff:JSON.parse(view.staff_ids)}:{}),
       orders:canReadOrders(s)?orderRows.filter(o=>!own||assignedOrders.has(o.id)):[],
       ...(writer?{accounts:[...accounts.values()]}:{})};
   }
@@ -128,7 +137,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     if (!input.value || typeof input.value!=='object') fail(400,'Angaben fehlen.');
     const target=id||randomUUID();
     if (collection==='staff') {
-      const person=validateStaff({userId:previous?.userId,...input.value});
+      const person=validateStaff({userId:previous?.userId,lastDay:previous?.lastDay,...input.value});
+      if (person.lastDay && state.events.some(e=>e.staffIds.includes(id)&&afterDeparture(e,person.lastDay)))
+        fail(409,'Bitte zuerst die Einsätze nach dem letzten Arbeitstag anpassen.');
       if (person.userId) {
         const user=state.accounts.find(a=>a.id===person.userId);
         if (!user&&person.userId!==previous?.userId) fail(400,'Benutzerauswahl prüfen.');
@@ -182,6 +193,22 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
   }
 
   return async function handle({req,res,s,path,method}) {
+    // A personal view never changes the shared schedule or the user's permissions.
+    if (path===base+'/view' && method==='PUT') {
+      const input=await body(req,512*1024);
+      const current=freshSession(req,s);
+      requireArea(current,'planning');
+      if (current.permissions.planning==='own') fail(403,'Kein Zugriff auf den Teamplan.');
+      const ids=input?.staffIds;
+      const company=current.company.id;
+      if (ids!==null) {
+        const valid=new Set(read(company,areas.staff).map(p=>p.id));
+        if (!Array.isArray(ids)||!ids.length||ids.length!==new Set(ids).size||ids.some(id=>!valid.has(id)))
+          fail(400,'Mitarbeiterauswahl prüfen.');
+      }
+      setView.run(company,current.user.id,JSON.stringify(ids));
+      return json(res,snapshot(current));
+    }
     requireArea(s,'planning',method!=='GET');
     if (path===base && method==='GET') return json(res,snapshot(s));
     if(path===base+'/holidays'&&method==='GET') {
