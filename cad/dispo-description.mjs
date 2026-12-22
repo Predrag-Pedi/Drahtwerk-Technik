@@ -32,15 +32,21 @@ export function dispositionDescription(c,title='',elements){
  lines.push('Einbauten und Verdrahtung gemäss Schema');return lines.filter(Boolean).join('\n');
 }
 export function addDispositionDescription(g,p,doc){
- const text=dispositionDescription(g.config,doc.name,g.elements),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,height=lines.length*11+8,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
+ const text=dispositionDescription(g.config,doc.name,g.elements),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
  if(!cabinets.length)return;
  const left=Math.min(...cabinets.map(e=>e.x)),right=Math.max(...cabinets.map(e=>e.x+e.width*f)),top=Math.min(...cabinets.map(e=>e.y));
  // Keep model scale. Shift the assembled drawing together to make room on the
  // right; the description is a normal movable, exportable text element.
- const required=right-left+width+65,available=DRAW.right-DRAW.left;
+ const available=DRAW.right-DRAW.left,front=right-left+width+65;
+ // Reserve a gap for a true-scale side view only if the complete row fits.
+ const depth=cabinets[0].depth;
+ const gap=cabinets[0].frameStyle==='almatec-an'&&depth>0&&front+depth*f+40<=available?depth*f+40:0;
+ const required=front+gap;
  let x=right+35,y=Math.max(DRAW.top+10,top);
- if(required<=available){const dx=(DRAW.left+DRAW.right-required)/2+30-left;g.elements.forEach(e=>e.x+=dx);x=right+dx+35;}
+ if(required<=available){const dx=(DRAW.left+DRAW.right-required)/2+30-left;g.elements.forEach(e=>e.x+=dx);x=right+dx+35+gap;}
  else{y=Math.max(...cabinets.map(e=>e.y+e.height*f))+35;x=DRAW.left+20;}
+ const pitch=Math.max(11,Math.min(20,Math.floor((DRAW.bottom-y-12)/lines.length)));
+ const height=lines.length*pitch+(pitch>11?12:8);
  const e=createElement(p,'text',0,0);Object.assign(e,{x,y,width,height,text:lines.join('\n'),generatedDispo:true,dispoDescription:true});g.elements.push(e);
  return y+height>DRAW.bottom?'Beschreibung liegt ausserhalb des Zeichenbereichs. Textblock verschieben oder Blattmassstab anpassen.':null;
 }

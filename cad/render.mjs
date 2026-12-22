@@ -5,9 +5,9 @@ import {dimensionGeometry} from './drawing-tools.mjs?v=20261119-7';
 import {tariffTextEdits,tariffMarkup} from './tariffs.mjs?v=20261119-7';
 import {deviceColor,pageGroupColor} from './dispo-colors.mjs?v=20261119-7';
 import {joinDinRails} from './frame-layout.mjs?v=20261119-7';
-import {cabinetShell,cabinetPanels} from './cabinet-render.mjs?v=20261119-7';
+import {cabinetShell,cabinetPanels,cabinetSide} from './cabinet-render.mjs?v=20261222';
 import {continuationCut,meterView} from './meter-view.mjs?v=20261119-7';
-import {standardFrame} from './standard-render.mjs?v=20261119-9';
+import {standardFrame} from './standard-render.mjs?v=20261222';
 import {frameMarkup} from './frame-render.mjs?v=20261119-7';
 import {connectionCandidates,connectionPoint,referenceText,linked,otherEnd} from './continuations.mjs?v=20261119-7';
 import {templateLines,linePoints} from './line-edit.mjs?v=20261119-7';
@@ -39,16 +39,30 @@ export function glyph(kind){switch(kind){
 }}
 export function cabinetDimensions(e,w,h,p){
  const cabinets=p.elements.filter(q=>q.kind==='cabinet'),first=!cabinets.some(q=>q.x<e.x-.01);
- const width=path(`M0 0V-25 M${w} 0V-25 M0 -20H${w} M-3 -17L3 -23 M${w-3} -17L${w+3} -23`)+text(w/2,-25,e.width,'text-anchor="middle" font-size="9"');
- const height=first?path(`M0 0H-30 M0 ${h}H-30 M-25 0V${h} M-28 3L-22 -3 M-28 ${h+3}L-22 ${h-3}`)+text(-31,h/2,e.height,`text-anchor="middle" font-size="9" transform="rotate(-90 -31 ${h/2})"`):'';
- return `<g class="cabinet-dimensions" stroke-width=".5">${width}${height}</g>`;
+ const width=path(`M0 0V-25 M${w} 0V-25 M0 -20H${w} M-3 -17L3 -23 M${w-3} -17L${w+3} -23`)+text(w/2,-25,e.width,'text-anchor="middle" font-size="11"');
+ const height=first?path(`M0 0H-30 M0 ${h}H-30 M-25 0V${h} M-28 3L-22 -3 M-28 ${h+3}L-22 ${h-3}`)+text(-31,h/2,e.height,`text-anchor="middle" font-size="11" transform="rotate(-90 -31 ${h/2})"`):'';
+ return `<g class="cabinet-dimensions" stroke="#52677e" stroke-width=".75">${width}${height}</g>`;
+}
+// Keep the description a single, directly editable text element. Respect
+// the existing footprint of descriptions on older drawings.
+function descriptionMarkup(e,attributes){
+ const rows=e.text.split('\n'),pitch=Math.min(20,Math.max(11,(e.height-8)/rows.length));
+ const font=Math.min(13,pitch*.73+1);
+ return rows.map((row,i)=>{
+  const y=pitch*(i+1),heading=i===0||/^Feld [0-9]/.test(row);
+  const size=heading?Math.min(pitch*.95,font+3):font;
+  const fit=row.length*size*.56>e.width?` textLength="${e.width}" lengthAdjust="spacingAndGlyphs"`:'';
+  const rule=i===2&&pitch>15?`<path d="M0 ${y-pitch+4}h${e.width}" stroke-width=".75" stroke="#8799ae"/>`:'';
+  return rule+text(0,y,row,`font-size="${size}" fill="${heading?'#182c42':'#364354'}" font-weight="${heading||i===2?'bold':'normal'}"${fit} ${attributes}`);
+ }).join('');
 }
 // Keep fine conductors visible at fit-to-page zoom. Limit the correction on
 // very small screens, and retain the original line weights on export and zoom-in.
 const schemaStroke=(page,zoom)=>page.type==='schema'&&zoom>0?Math.min(2.4,1.2/zoom):0;
 export function elementMarkup(e,p,d,editor=false,groupSelect=false,selected=false,zoom=editor?1:0){if(p.type==='dispo')groupSelect=true;e=meterView(e,p);const cut=continuationCut(e);const [w,h]=size(e,p),s=symbols[e.kind];const editText=key=>editor?`data-element-text="${esc(key)}" pointer-events="all"`:'';let body='';
  if(manualInterior(e)){const m=manualInterior(e),f=W/420/p.scale,sockel=e.manualPart.plinth;body=`<rect width="${w}" height="${h}" fill="#f3f5f7"/><rect x="${m.left*f}" y="${m.top*f}" width="${(m.right-m.left)*f}" height="${(m.bottom-m.top)*f}" fill="white"/>`+(sockel?`<rect y="${h-sockel*f}" width="${w}" height="${sockel*f}" fill="#111111"/>`:'')+cabinetDimensions(e,w,h,p);}
- else if(e.kind==='cabinet'&&e.frameStyle?.startsWith('almatec-')){body=cabinetShell(e,W/420/p.scale)+cabinetDimensions(e,w,h,p);}
+ else if(e.kind==='cabinet'&&e.frameStyle?.startsWith('almatec-')){const fields=p.elements.filter(q=>q.kind==='cabinet').sort((a,b)=>a.x-b.x||a.y-b.y);
+  body=cabinetShell(e,W/420/p.scale,fields.findIndex(q=>q.id===e.id)+1)+cabinetDimensions(e,w,h,p);}
  else if(frameMarkup(e,w,h)!==null){body=frameMarkup(e,w,h);}
  else if(e.dispoKind==='meter'&&e.meterState==='empty'){
   const size=Math.min(11,w/9),attrs=`text-anchor="middle" font-size="${size}"`;
@@ -56,13 +70,14 @@ export function elementMarkup(e,p,d,editor=false,groupSelect=false,selected=fals
  }
  else if(e.kind==='template'&&e.template){const labels=templateLabels(e,p);for(const key of functionKeys(e))labels[key]=functionBmk(d,p,e,key);const hits=editor&&!groupSelect?templateLines(e.template).map((l,i)=>`<path class="template-line-hit" data-template-line="${esc(e.id)}:${i}" d="M ${l.a.x} ${l.a.y} L ${l.b.x} ${l.b.y}" fill="none" stroke="transparent" stroke-width="7" vector-effect="non-scaling-stroke" pointer-events="stroke"/>`).join(''):'';body=templateMarkup(e.template,w,h,labels,p.type==='schema'?tariffTextEdits(d,e):(e.textEdits||{}),editor,hits,e.textOffsets||{},e.terminalSide,d.drawingLanguage,Math.max(.75,schemaStroke(p,zoom)));}
  else if(s.ports.length)body=`<g transform="scale(${w/s.w} ${h/s.h})">${e.kind==='contact'&&functionData(e).contactType==='NC'?path('M20 0V20 M20 40V60 M20 40L8 17 M12 21H26'):e.kind==='contact'&&functionData(e).contactType==='CO'?path('M20 0V20 M20 40V60 M20 40L8 17 M35 0V20H28'):glyph(e.kind)}</g>`;
- else if(e.kind==='text')body=e.text.split('\n').map((l,i)=>text(0,e.dispoDescription?10+i*11:16+i*17,l,(e.dispoDescription?'font-size="9" ':'')+editText('field:text'))).join('');
+ else if(e.kind==='text'&&e.dispoDescription)body=descriptionMarkup(e,editText('field:text'));
+ else if(e.kind==='text')body=e.text.split('\n').map((l,i)=>text(0,16+i*17,l,editText('field:text'))).join('');
  else if(e.kind==='dimension'&&e.measure){const m=dimensionGeometry(e,p);body=path(m.path)+text(m.x,m.y,e.text||m.text,`text-anchor="middle" font-size="10" ${m.vertical?`transform="rotate(-90 ${m.x} ${m.y})"`:''}`);}
  else if(e.kind==='dimension')body=path(`M0 10V30 M${w} 10V30 M0 20H${w} M-4 24L4 16 M${w-4} 24L${w+4} 16`)+text(w/2,12,e.text||`${Math.round(w*(p.type==='dispo'?p.scale:1)*420/W)} mm`,'text-anchor="middle"');
  else{body=`<rect width="${w}" height="${h}" fill="${e.kind==='duct'?'#f2f4f6':'white'}"/>`;if(e.kind==='cabinet')body+=`<rect x="5" y="5" width="${Math.max(1,w-10)}" height="${Math.max(1,h-10)}"/>` +cabinetDimensions(e,w,h,p);if(e.kind==='rail')body+=line(0,h/3,w,h/3)+line(0,2*h/3,w,2*h/3);if(e.kind==='module')body+=line(0,h*.3,w,h*.3);if(e.kind==='duct'){if(h>w){for(let y=6;y<h;y+=9)body+=line(0,y,w*.3,y)+line(w*.7,y,w,y);}else for(let x=6;x<w;x+=9)body+=line(x,0,x,h*.3)+line(x,h*.7,x,h);}if(e.text&&e.kind!=='cabinet')body+=text(w/2,h/2,e.text,'text-anchor="middle" font-size="10"');}
  if(e.kind==='cabinet'&&e.frameStyle?.startsWith('almatec-'))body+=cabinetPanels(e,W/420/p.scale);
  if(e.profile==='smissline'&&e.drawingLabel)body+=text(w/2,-5,e.drawingLabel,'font-size="7" fill="#364354" text-anchor="middle"');
- if(e.kind==='cabinet'&&p.type==='dispo'&&e.dispoStructure){const f=W/420/p.scale;body+=e.dispoStructure.filter(r=>r.plateType&&r.frameStyle?.startsWith('measurement:')).map(r=>`<rect x="${r.x*f}" y="${r.y*f}" width="${r.width*f}" height="${r.height*f}" fill="white" stroke="#182c42" stroke-width=".6"/>`).join('');body+=dispoDrawingRails(e).map(r=>(r.profile==='wire-basket'||r.profile==='wiring-duct'||['smissline-auxiliary','smissline-carrier'].includes(r.frameStyle)||r.profile==='smissline-stop')?`<g transform="translate(${r.x*f} ${r.y*f})" stroke="#899198" stroke-width=".45">${frameMarkup(r,r.width*f,r.height*f)}</g>`:`<g transform="translate(${r.x*f} ${r.y*f})" fill="none" stroke="#899198" stroke-width=".45"><rect width="${r.width*f}" height="${r.height*f}" fill="#fafafa"/>${text(3,r.height*f/2+2,r.drawingLabel||(r.profile==='AS35'?'DIN 35':r.profile==='copper'?'Cu':'Kamm'),'font-size="6" fill="#6b7278" stroke="none"')}</g>`).join('');}
+ if(e.kind==='cabinet'&&p.type==='dispo'&&e.dispoStructure){const f=W/420/p.scale;body+=e.dispoStructure.filter(r=>r.plateType&&r.frameStyle?.startsWith('measurement:')).map(r=>`<rect x="${r.x*f}" y="${r.y*f}" width="${r.width*f}" height="${r.height*f}" fill="white" stroke="#182c42" stroke-width=".6"/>`).join('');body+=dispoDrawingRails(e).map(r=>(r.profile==='wire-basket'||r.profile==='wiring-duct'||['smissline-auxiliary','smissline-carrier'].includes(r.frameStyle)||r.profile==='smissline-stop')?`<g transform="translate(${r.x*f} ${r.y*f})" stroke="#899198" stroke-width=".45">${frameMarkup(r,r.width*f,r.height*f)}</g>`:`<g transform="translate(${r.x*f} ${r.y*f})" fill="none" stroke="#899198" stroke-width=".45"><rect width="${r.width*f}" height="${r.height*f}" fill="${r.profile==='copper'?'#d69c70':'#e2ebee'}"/><path d="M0 ${r.height*f*.2}H${r.width*f}M0 ${r.height*f*.8}H${r.width*f}" stroke="#94a6b9"/>${text(3,r.height*f/2+2,r.drawingLabel||(r.profile==='AS35'?'DIN 35':r.profile==='copper'?'Cu':'Kamm'),'font-size="6" fill="#364354" stroke="none"')}</g>`).join('');}
  if(cut!==null){const id='meter-cut-'+e.id.replace(/[^a-zA-Z0-9_-]/g,'');body=`<defs><clipPath id="${id}"><rect x="-20" y="-20" width="${w+40}" height="${cut*h/e.template.viewHeight+20}"/></clipPath></defs><g clip-path="url(#${id})">${body}</g>`;}
  if(e.dispoKind==='smissline-accessory'&&e.tag!=='Füllstück')body+=text(w/2,h/2,e.tag,`text-anchor="middle" dominant-baseline="middle" font-size="${Math.min(w*.6,8)}" transform="rotate(-90 ${w/2} ${h/2})"`);
  if(e.kind==='template'&&e.text)body+=text(w/2,h+18,e.text,'text-anchor="middle" '+editText('field:text'));
@@ -73,7 +88,7 @@ export function elementMarkup(e,p,d,editor=false,groupSelect=false,selected=fals
  let connections='';
  if(e.autoConnect&&p.type==='schema'&&p.bus&&e.rotation===0){for(const [i,pt] of ports(e,p).entries()){const phase=e.autoPhases?.[i]||e.template?.ports?.[i]?.phase,y=BUS[phase];if(y===undefined||pt.x<DRAW.left||pt.x>DRAW.right||pt.y<y-.1)continue;connections+=`<g fill="none" stroke="#182c42" stroke-width="${Math.max(1.1,schemaStroke(p,zoom))}"><path d="M${pt.x} ${y}V${pt.y}" ${phase==='N'?'stroke-dasharray="8 5"':''}/><circle cx="${pt.x}" cy="${y}" r="2.4" fill="#182c42"/>${editor?`<circle data-auto-port="${esc(e.id)}:${i}" cx="${pt.x}" cy="${y}" r="7" fill="transparent" stroke="none" pointer-events="all" style="cursor:ns-resize"/>`:""}</g>`;}}
  if(p.type==='schema'&&e.template&&!e.template.ports?.length)for(const pt of ports(e,p))connections+=`<circle cx="${pt.x}" cy="${pt.y}" r="2.4" fill="#182c42" stroke="none"/>`;
- for(const key of functionKeys(e)){const data=functionData(e,key),label=e.template?.labels?.find(l=>l.key===key),caption=data.description||(label?.letter==='P'?data.circuitName||e.circuitName:'');if(caption&&!data.descriptionTextKey){const terminals=(e.template?.labels||[]).filter(l=>l.letter==='X').sort((a,b)=>b.matrix[5]-a.matrix[5]);const terminal=terminals.find(l=>!label||Math.abs(l.anchor.x-label.anchor.x)<e.template.viewWidth*.3)||terminals[0];const x=terminal?terminal.matrix[4]*w/e.template.viewWidth:label?label.matrix[4]*w/e.template.viewWidth:w/2,y=cut!==null?cut*h/e.template.viewHeight+20:terminal?Math.min(h-32,terminal.matrix[5]*h/e.template.viewHeight+52):h+18;body+=text(x,y,caption,'font-size="10" fill="#000" stroke="none"');}}
+ for(const key of functionKeys(e)){const data=functionData(e,key),label=e.template?.labels?.find(l=>l.key===key),caption=data.description||(label?.letter==='P'?data.circuitName||e.circuitName:'');if(caption&&!data.descriptionTextKey){const terminals=(e.template?.labels||[]).filter(l=>l.letter==='X').sort((a,b)=>b.matrix[5]-a.matrix[5]);const terminal=terminals.find(l=>!label||Math.abs(l.anchor.x-label.anchor.x)<e.template.viewWidth*.3)||terminals[0];const x=terminal?terminal.matrix[4]*w/e.template.viewWidth:label?label.matrix[4]*w/e.template.viewWidth:w/2,y=cut!==null?cut*h/e.template.viewHeight+20:terminal?Math.min(h-32,terminal.matrix[5]*h/e.template.viewHeight+52):h+(!e.template&&e.text?32:18);body+=text(x,y,caption,'font-size="10" fill="#000" stroke="none"');}}
  if(e.template&&cut===null)for(const a of extraTerminalSections(e))body+=text(a.x*w/e.template.viewWidth,a.y*h/e.template.viewHeight,a.section+' mm²',`font-size="${a.fontSize*h/e.template.viewHeight}" fill="#000" stroke="none"`);
  const color=deviceColor(d,p,e);if(color)body=`<g class="dispo-colored" style="color:${color}" stroke="${color}">${body}</g>`;
  if(editor&&selected)body=`<g class="cad-selected">${body}</g>`;
@@ -85,13 +100,14 @@ export function svgPage(d,p,{editor=false,selected=null,selection=[],grid=true,l
  const chosenIds=new Set(editor?[selected,...selection.filter(s=>s.kind==='element'||s.kind==='wire').map(s=>s.id)]:[]);
  let body='';if(editor&&grid&&p.grid)body+='<defs><pattern id="grid" x="-5" y="-5" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".8" fill="#b6c5d5" stroke="none"/></pattern></defs><rect x="40" y="40" width="1120" height="750" fill="url(#grid)" stroke="none"/>';
  if(frame)body+=standardFrame(d,p);
+ if(frame&&p.type==='dispo')body+=cabinetSide(p,d.drawingLanguage,size);
  if(p.type==='schema'&&p.bus)for(let n=0;n<4;n++){const by=Object.values(BUS)[n];body+=`<g ${n===3?'stroke-dasharray="8 5"':''}>${line(60,by,1140,by)}</g>`+text(45,by-4,['L1','L2','L3','N'][n],'font-size="10"');}
  const wireMarkup=w=>{const pts=wirePoints(p,w);return `<g data-wire="${esc(w.id)}"><polyline points="${pts.map(pt=>pt.x+','+pt.y).join(' ')}" stroke="transparent" stroke-width="12" fill="none"/><polyline points="${pts.map(pt=>pt.x+','+pt.y).join(' ')}" fill="none" stroke="${chosenIds.has(w.id)?'#2463eb':w.stroke||'#182c42'}" stroke-width="${Math.max(w.strokeWidth||1.4,stroke)}" ${w.dashed?'stroke-dasharray="7 5"':''}/>${w.label?text(pts[0].x+5,pts[0].y-7,w.label):''}</g>`;};
  body+=p.wires.filter(w=>!w.direct).map(wireMarkup).join('');
  body+=p.elements.map(e=>elementMarkup(e,p,d,editor,!lineMode,chosenIds.has(e.id),screenZoom)).join('');
  body+=p.wires.filter(w=>w.direct).map(wireMarkup).join('');
  body+=p.elements.map(e=>referenceMarkup(d,p,e)+tariffMarkup(d,p,e)).join('');
- if(p.type==='dispo')for(const g of dispoCaptionGroups(p))body+=text((g.left+g.right)/2,g.top-10,g.name,`font-size="7" fill="${p.dispoConfig?.groupColors===false?'#182c42':pageGroupColor(d,p,g.name)||'#182c42'}" stroke="none" text-anchor="middle"`);
+ if(p.type==='dispo')for(const g of dispoCaptionGroups(p))body+=text((g.left+g.right)/2,g.top-10,g.name,`font-size="7" paint-order="stroke" stroke-width="2" style="stroke:var(--sheet-bg,white)" fill="${p.dispoConfig?.groupColors===false?'#182c42':pageGroupColor(d,p,g.name)||'#182c42'}" stroke="none" text-anchor="middle"`);
  if(editor)for(const w of p.wires){const pts=wirePoints(p,w);body+=`<polyline data-wire="${esc(w.id)}" points="${pts.map(pt=>pt.x+','+pt.y).join(' ')}" fill="none" stroke="transparent" stroke-width="10" vector-effect="non-scaling-stroke" pointer-events="stroke"/>`;}
  const connections=connectionCandidates(d,p);
  for(const a of connections){const pt=connectionPoint(d,a),ref=referenceText(d,a),left=a.kind==='bus'&&a.side==='left',right=a.kind==='bus'&&a.side==='right'||pt.x>950,x=pt.x+(right?-5:left?3:5),y=pt.y-3;

@@ -1,7 +1,7 @@
 import {sheetSvg} from './planning-sheets.mjs';
 import {drawingPageTitle} from './template-language.mjs';
 import {svgPdfLinks} from './pdf-links.mjs?v=20261119-7';
-import {svgPage} from './render.mjs?v=20261119-7';
+import {svgPage} from './render.mjs?v=20261222';
 import {imagePdf} from './image-pdf.mjs?v=20261119-7';
 export function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name.replace(/[\\/:*?"<>|]/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export function selectedPdfPages(d,pageIds){if(pageIds===undefined)return d.pages;if(!Array.isArray(pageIds)||!pageIds.length||pageIds.some(id=>!d.pages.some(p=>p.id===id)))throw Error('Gültige Seiten für den PDF-Export auswählen.');return d.pages.filter(p=>pageIds.includes(p.id));}
