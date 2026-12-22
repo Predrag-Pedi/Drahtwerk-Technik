@@ -1,7 +1,7 @@
 import {can} from './client.mjs';
 import {icon} from './tool-icons.mjs';
 import {swissDay} from './model.mjs';
-import {weekday,firstOccurrence,kinds,fieldKinds,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays} from './planning-model.mjs';
+import {weekday,firstOccurrence,kinds,fieldKinds,activities,activityKind,colours,conflicts,validateBooking,validColour,nextColour,darkInk,isAway,addDays,durationDays,afterDeparture,availableOn,validDay} from './planning-model.mjs';
 import {esc,fmt,personLabel,orderName,times,title} from './planning-view.mjs';
 import {initRepeat,plannedText,repeatFields,shiftButtons} from './planning-repeat.mjs';
 import {calendarOf,publicEvents} from './planning-hours.mjs';
@@ -83,16 +83,74 @@ function importTeam({state,save,available}) {
   };
 }
 
+export function openStaffFilter(staff,selected,persist) {
+  const dialog=$('staffFilter');
+  const chosen=selected?new Set(selected):null;
+  const today=swissDay();
+  const current=staff.filter(p=>availableOn(p,today)),former=staff.filter(p=>!availableOn(p,today));
+  const rows=people=>people.map(p=>`<label class="inline"><input type="checkbox" name="staff" value="${esc(p.id)}" ${!chosen||chosen.has(p.id)?'checked':''}>${personLabel(p)}</label>`).join('');
+  dialog.innerHTML=heading('staffFilterTitle','Mitarbeitende filtern')+`
+    <form id="staffFilterForm">
+      <div class="booking-body">
+        <p>Die Auswahl gilt nur für deinen Mitarbeiterplan. Im Lieferplan siehst du weiterhin alle freigegebenen Termine.</p>
+        <input id="staffSearch" type="search" placeholder="Name oder Abteilung" aria-label="Mitarbeitende suchen" autofocus>
+        <div class="assignment-title"><label class="inline"><input id="checkMatches" type="checkbox">Alle sichtbaren auswählen</label>
+          <button type="button" id="clearStaff">Auswahl leeren</button></div>
+        <div class="account-list">${rows(current)}
+          ${former.length?`<details><summary>Frühere Mitarbeitende</summary>${rows(former)}</details>`:''}
+          <p id="noStaffMatch" hidden>Keine Treffer</p>
+        </div>
+        <p role="alert"></p>
+      </div>
+      <div class="modal-foot"><button type="button" id="showEveryone">Alle Mitarbeitenden</button>
+        <button type="submit" class="primary"><span>Auswahl speichern</span> <b id="staffCount"></b></button></div>
+    </form>`;
+  show(dialog);
+  const form=$('staffFilterForm'),all=$('checkMatches'),search=$('staffSearch'),past=form.querySelector('details');
+  const boxes=[...form.querySelectorAll('input[name=staff]')];
+  const visible=()=>boxes.filter(box=>!box.parentElement.hidden&&(!past||past.open||!past.contains(box)));
+  const selectedIds=()=>boxes.filter(b=>b.checked).map(b=>b.value);
+  function update() {
+    const shown=visible(),count=shown.filter(box=>box.checked).length,n=selectedIds().length;
+    all.disabled=!shown.length;
+    all.checked=count>0&&count===shown.length;
+    all.indeterminate=count>0&&count<shown.length;
+    $('staffCount').textContent=n;
+    form.querySelector('[type=submit]').disabled=!n;
+    $('noStaffMatch').hidden=!search.value||!!shown.length;
+  }
+  search.oninput=()=>{
+    const term=search.value.toLocaleLowerCase().trim();
+    for (const box of boxes) box.parentElement.hidden=!box.parentElement.textContent.toLocaleLowerCase().includes(term);
+    if (past) {
+      past.hidden=!past.querySelector('label:not([hidden])');
+      past.open=!!term;
+    }
+    update();
+  };
+  if (past) past.ontoggle=update;
+  all.onchange=()=>{for (const box of visible()) box.checked=all.checked;};
+  form.onchange=update;
+  $('clearStaff').onclick=()=>{for (const box of boxes) box.checked=false;update();};
+  const apply=ids=>submit(dialog,async()=>{await persist(ids);dialog.close();});
+  $('showEveryone').onclick=()=>apply(null);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const ids=selectedIds();
+    if (ids.length) apply(ids.length===staff.length?null:ids);
+  };
+  update();
+}
+
 export function openTeam({state,save,id,onAdded}) {
   const dialog=$('teamEditor');
   const person=state.staff.find(p=>p.id===id);
   const taken=new Set(state.staff.filter(p=>p!==person).map(p=>p.userId));
   const available=(state.accounts||[]).filter(a=>!taken.has(a.id));
   const current=available.find(a=>a.id===person?.userId);
-  const used=new Set(state.staff.filter(p=>p.active&&p!==person).map(p=>p.colour));
+  const used=new Set(state.staff.filter(p=>availableOn(p,swissDay())&&p!==person).map(p=>p.colour));
   const colour=person?.colour||nextColour(used);
   const palette=[...new Set([...colours,...state.staff.map(p=>p.colour)])];
-  const future=person && state.events.some(e=>e.end>=swissDay()&&e.staffIds.includes(person.id));
   dialog.innerHTML=heading('teamTitle','Team verwalten')+`
     <div class="team-body">
       ${state.staff.length && !onAdded?`<div class="team-list">
@@ -115,8 +173,14 @@ export function openTeam({state,save,id,onAdded}) {
           <input type="text" id="hexCode" value="${colour}" maxlength="7" aria-label="Farbcode" pattern="#[a-fA-F0-9]{6}" required>
           <span id="colourUsed"></span>
         </div>
-        ${person?`<label class="inline"><input type="checkbox" name="active" ${person.active?'checked':''}>Für neue Einsätze verfügbar</label>
-          <p>Bestehende Einsätze bleiben sichtbar.</p>`:''}
+        ${person?`<div class="departure">
+          <label class="inline"><input id="leaving" type="checkbox" ${person.active?'':'checked'}>Austritt festlegen</label>
+          <div id="departureFields">
+            <label>Letzter Arbeitstag<input id="lastDay" type="date" min="1000-01-01" max="9998-12-31" value="${person.lastDay||''}"></label>
+            <p>Der letzte Arbeitstag zählt noch mit. Frühere Einsätze bleiben erhalten.</p>
+            <div id="departureConflicts" hidden></div>
+          </div>
+        </div>`:''}
         <p role="alert"></p>
         <div class="modal-foot"><button type="button" data-close>Schliessen</button><button type="submit" class="primary">Speichern</button></div>
       </form>
@@ -131,6 +195,36 @@ export function openTeam({state,save,id,onAdded}) {
   if ($('findStaff')) searchRows($('findStaff'),()=>dialog.querySelectorAll('.team-list>button'));
   for (const b of dialog.querySelectorAll('[data-person]')) b.onclick=()=>openTeam({state,save,id:b.dataset.person});
   const form=$('personForm'), name=form.elements.namedItem('name'), user=$('linkedUser');
+  if (person) {
+    const leaving=$('leaving'),last=$('lastDay'),issues=$('departureConflicts');
+    function previewDeparture() {
+      $('departureFields').hidden=last.disabled=!leaving.checked;
+      last.required=leaving.checked&&!!(person.active||person.lastDay);
+      const later=leaving.checked&&validDay(last.value)?state.events.filter(e=>
+        e.staffIds.includes(id)&&afterDeparture(e,last.value)).sort((a,b)=>a.start.localeCompare(b.start)):[];
+      issues.hidden=!later.length;
+      form.querySelector('[type=submit]').disabled=!!later.length;
+      issues.innerHTML='<p>Bitte zuerst die Einsätze nach dem letzten Arbeitstag anpassen.</p>'+later.map((e,i)=>
+        `<button type="button" data-later="${i}">${icon('calendar')}<span translate="no">${esc([e.start,e.end!==e.start?'– '+e.end:'',title(e)].filter(Boolean).join(' '))}</span></button>`).join('');
+      issues.onclick=e=>{
+        const button=e.target.closest('[data-later]');
+        if (!button) return;
+        // Keep the unsaved last day and other staff fields while reassigning a job.
+        openBooking({state,event:later[button.dataset.later],writable:true,save:async(...args)=>{
+          const result=await save(...args);
+          state=result;
+          previewDeparture();
+          return result;
+        }});
+      };
+    }
+    leaving.onchange=()=>{
+      if (leaving.checked&&!last.value) last.value=addDays(swissDay(),-1);
+      previewDeparture();
+    };
+    last.oninput=previewDeparture;
+    previewDeparture();
+  }
   user.value=person?.userId||'';
   let manual=name.value;
   function syncUser() {
@@ -155,8 +249,8 @@ export function openTeam({state,save,id,onAdded}) {
   form.onsubmit=event=>{
     event.preventDefault();
     const data=new FormData(form);
-    const value={userId:user.value,name:name.value,role:data.get('role'),colour:picker.value,active:!person||data.has('active')};
-    if (future && person.active && !value.active && !confirmMessage('Diese Person ist noch eingeplant. Trotzdem deaktivieren?')) return;
+    const active=!person||!$('leaving').checked;
+    const value={userId:user.value,name:name.value,role:data.get('role'),colour:picker.value,active,lastDay:active?'':$('lastDay').value};
     if (person && value.userId && value.userId!==person.userId && state.events.some(e=>e.staffIds.includes(person.id)) &&
       !confirmMessage('Auch bisherige Einsätze mit diesem Konto verknüpfen?')) return;
     submit(dialog,async()=>{
@@ -177,8 +271,8 @@ export function openBooking({state,save,event,writable,defaults}) {
     <form id="bookingForm">
     <div class="booking-body">
       <fieldset class="fields" ${writable?'':'disabled'}>
-        <label>Einsatzart<select id="kind" ${event?.linked?'disabled':''}>${Object.entries(kinds).map(([k,v])=>option(k,v)).join('')}</select></label>
         <label id="orderSearchField" class="wide" hidden>Auftrag suchen<input id="orderSearch" type="search" placeholder="Nummer oder Projekt"></label>
+        <label id="kindField">Einsatzart<select id="kind" ${event?.linked?'disabled':''}>${Object.entries(kinds).map(([k,v])=>option(k,v)).join('')}</select></label>
         <label id="orderField" ${!orderAccess&&!draft.orderId?'hidden':''}>Auftrag<select id="order" ${!canPick?'disabled':''}>
           ${option('','Ohne Auftrag')+orderOptions.map(o=>option(o.id,orderName(o),true)).join('')}
           ${!orderAccess&&draft.orderId?option(draft.orderId,orderName(draft),true):''}</select>
@@ -189,7 +283,11 @@ export function openBooking({state,save,event,writable,defaults}) {
           <p id="sourceHint"></p>
           <button id="existing" type="button" hidden>Bestehende Lieferung öffnen</button>
         </div>
-        <label class="wide">Bezeichnung<input id="jobTitle" maxlength="150" placeholder="Projekt oder Tätigkeit" value="${esc(isAway(draft.kind)&&draft.title===kinds[draft.kind]?'':draft.title)}"></label>
+        <label id="activityField">Tätigkeit<select id="activity">
+          ${event?.linked?'':option('','Freie Bezeichnung')}
+          ${Object.entries(activities).filter(([key])=>!event?.linked||activityKind(key)==='delivery').map(([key,name])=>option(key,name)).join('')}
+        </select></label>
+        <label id="jobField">Bezeichnung<input id="jobTitle" maxlength="150" placeholder="Projekt oder Tätigkeit" value="${esc(isAway(draft.kind)&&draft.title===kinds[draft.kind]?'':draft.title)}"></label>
         <label>Von<input type="date" id="start" required value="${draft.start}" min="1000-01-01" max="9998-12-31"></label>
         <label>Bis<input type="date" id="end" required value="${draft.end}" min="${draft.start}" max="9998-12-31"></label>
         ${writable&&!event?.linked?`<div class="wide day-stepper" id="duration">
@@ -206,7 +304,7 @@ export function openBooking({state,save,event,writable,defaults}) {
         <label id="toLabel">Ende<input type="time" id="to" value="${draft.to||'12:00'}"></label>
         <p class="wide" id="timeHint" hidden>Die Uhrzeit gilt an jedem gewählten Tag.</p>
         <div class="wide">
-          <div class="assignment-title"><strong>Mitarbeitende</strong>${writable?'<button type="button" id="newPerson">+ Mitarbeiter hinzufügen</button>':''}</div>
+          <div class="assignment-title"><strong>Mitarbeitende</strong>${writable&&!$('teamEditor').open?'<button type="button" id="newPerson">+ Mitarbeiter hinzufügen</button>':''}</div>
           <div id="assignmentFilter" hidden>
             <input id="findAssignee" type="search" placeholder="Name oder Abteilung" aria-label="Mitarbeitende suchen">
             <button type="button" id="showSelected" aria-pressed="false"><span>Ausgewählt</span> <b id="selectedStaff"></b></button>
@@ -231,12 +329,15 @@ export function openBooking({state,save,event,writable,defaults}) {
     </form>`;
   const form=$('bookingForm');
   $('kind').value=draft.kind;
+  const activity=$('activity');
+  activity.value=draft.activity||(draft.kind==='delivery'?'delivery':'');
   $('order').value=draft.orderId||'';
   $('orderSearch').oninput=()=>{
     const term=$('orderSearch').value.toLocaleLowerCase().trim();
     for (const item of $('order').options) item.hidden=Boolean(item.value&&!item.selected&&!item.textContent.toLocaleLowerCase().includes(term));
   };
   const staffIds=()=>Array.from($('assign').querySelectorAll(':checked'),el=>el.value);
+  const people=new Map(state.staff.map(p=>[p.id,p]));
   const order=()=>state.orders.find(o=>o.id===$('order').value);
   const delivery=()=>state.events.find(e=>e.linked&&e.orderId===$('order').value);
   let selectedOnly=false;
@@ -249,7 +350,9 @@ export function openBooking({state,save,event,writable,defaults}) {
     const term=$('findAssignee').value.trim().toLocaleLowerCase();
     const rows=$('assign').querySelectorAll('label');
     for (const row of rows) {
-      row.hidden=selectedOnly?!row.querySelector('input').checked:!row.textContent.toLocaleLowerCase().includes(term);
+      const box=row.querySelector('input');
+      const pastEnd=!box.checked&&!availableOn(people.get(box.value),$('start').value);
+      row.hidden=pastEnd||(selectedOnly?!box.checked:!row.textContent.toLocaleLowerCase().includes(term));
     }
     $('noStaffFound').hidden=!term||!!$('assign').querySelector('label:not([hidden])');
   }
@@ -259,12 +362,11 @@ export function openBooking({state,save,event,writable,defaults}) {
     filterAssignees();
   };
   $('findAssignee').oninput=()=>{selectedOnly=false;filterAssignees();};
-  $('assign').onchange=filterAssignees;
   function choices(ids) {
     $('assignmentFilter').hidden=!writable||state.staff.length<7;
     $('findAssignee').value='';
     selectedOnly=false;
-    const visible=state.staff.filter(p=>(p.active||draft.staffIds.includes(p.id))&&(writable||ids.includes(p.id)));
+    const visible=state.staff.filter(p=>(p.active||p.lastDay||draft.staffIds.includes(p.id))&&(writable||ids.includes(p.id)));
     visible.sort((a,b)=>Number(ids.includes(b.id))-Number(ids.includes(a.id)));
     $('assign').innerHTML=visible.map(p=>
       `<label><input type="checkbox" value="${p.id}" ${ids.includes(p.id)?'checked':''}>${personLabel(p)}</label>`).join('');
@@ -276,7 +378,7 @@ export function openBooking({state,save,event,writable,defaults}) {
   const portions=shiftButtons(calendar,changed);
   function value(strict=false) {
     const linked=$('sync').checked, full=$('wholeDay').checked;
-    return repeat({title:$('jobTitle').value,kind:$('kind').value,orderId:$('order').value,linked,
+    return repeat({title:$('jobTitle').value,kind:$('kind').value,activity:activity.value,orderId:$('order').value,linked,
       start:$('start').value,end:linked?$('start').value:$('end').value,from:full?'':$('from').value,to:full?'':$('to').value,
       staffIds:staffIds(),location:$('place').value,notes:$('notes').value},strict);
   }
@@ -287,6 +389,8 @@ export function openBooking({state,save,event,writable,defaults}) {
     if (away) $('order').value='';
     const selected=order(), scheduled=delivery();
     const isDelivery=$('kind').value==='delivery';
+    $('activityField').hidden=!isDelivery&&$('kind').value!=='work';
+    $('jobField').classList.toggle('wide',$('activityField').hidden);
     const attached=event?.linked;
     $('orderSearchField').hidden=away||!canPick||!writable||orderOptions.length<12;
     $('orderField').hidden=away || !orderAccess&&!draft.orderId;
@@ -298,7 +402,6 @@ export function openBooking({state,save,event,writable,defaults}) {
     const eligible=!event&&isDelivery&&selected&&!selected.deliveryOnHold&&!alreadyPlanned&&(orderWrite||selected.deliveryDate);
     $('syncLabel').hidden=!eligible;
     $('sync').checked=Boolean(attached || eligible);
-    $('jobTitle').placeholder=away?kinds[$('kind').value]:selected?.project||(!orderAccess&&draft.project)||'Projekt oder Tätigkeit';
     updateDate();
   }
   function updateDate() {
@@ -319,7 +422,8 @@ export function openBooking({state,save,event,writable,defaults}) {
     $('from').disabled=$('to').disabled=$('wholeDay').checked;
     $('timeHint').hidden=$('wholeDay').checked||v.start===v.end;
     $('end').min=v.start;
-    $('jobTitle').required=!v.orderId&&!isAway(v.kind);
+    $('jobTitle').required=!v.orderId&&!v.activity&&!isAway(v.kind);
+    $('jobTitle').placeholder=isAway(v.kind)?kinds[v.kind]:order()?.project||(!orderAccess&&draft.project)||activities[v.activity]||'Projekt oder Tätigkeit';
     if ($('duration')) {
       const n=durationDays(v);
       $('duration').hidden=!!v.weekdays||v.linked||!Number.isFinite(n)||n<1;
@@ -328,7 +432,12 @@ export function openBooking({state,save,event,writable,defaults}) {
       $('shorter').disabled=n<=1;
       $('longer').disabled=v.end>='9998-12-31';
     }
-    $('assignHint').textContent=v.staffIds.length?'':fieldKinds.includes(v.kind)?'Die Zuteilung ist auch später möglich.':'Mindestens eine Person auswählen.';
+    filterAssignees();
+    const outside=v.staffIds.some(id=>afterDeparture(v,people.get(id)?.lastDay));
+    $('assignHint').classList.toggle('over-limit',outside);
+    $('assignHint').textContent=outside?'Der Einsatz liegt nach dem letzten Arbeitstag einer ausgewählten Person.':
+      v.staffIds.length?'':fieldKinds.includes(v.kind)?'Die Zuteilung ist auch später möglich.':'Mindestens eine Person auswählen.';
+    if (writable) form.querySelector('[type=submit]').disabled=outside;
     portions();
     $('plannedHours').innerHTML=plannedText(v,calendar);
     const overlaps=overlapping({...v,id:event?.id},state,calendar);
@@ -344,8 +453,9 @@ export function openBooking({state,save,event,writable,defaults}) {
       $('allow').checked=false;
       update();
     };
-    $('newPerson').onclick=()=>openTeam({state,save,onAdded:(next,id)=>{
+    if ($('newPerson')) $('newPerson').onclick=()=>openTeam({state,save,onAdded:(next,id)=>{
       state={...state,staff:next.staff,events:next.events,accounts:next.accounts};
+      people.set(id,next.staff.find(p=>p.id===id));
       choices([...staffIds(),id]);
       $('allow').checked=false;
       update();
@@ -355,7 +465,16 @@ export function openBooking({state,save,event,writable,defaults}) {
       if (target.id==='allow') return;
       $('allow').checked=false;
       if (target.id==='start'&&$('start').value && ($('sync').checked||$('end').value===lastStart||$('end').value<$('start').value)) $('end').value=$('start').value;
-      if (['kind','order'].includes(target.id)) updateSource();
+      if (target===activity) {
+        const kind=activityKind(activity.value);
+        if ($('kind').value!==kind) {
+          $('kind').value=kind;
+          updateSource();
+        } else update();
+      } else if (target.id==='kind') {
+        activity.value=target.value==='delivery'?'delivery':'';
+        updateSource();
+      } else if (target.id==='order') updateSource();
       else if (target.id==='sync') updateDate();
       else if (!['jobTitle','place','notes'].includes(target.id)) update();
       lastStart=$('start').value;

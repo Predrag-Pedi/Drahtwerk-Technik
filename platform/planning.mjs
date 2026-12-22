@@ -1,12 +1,13 @@
 import {api,can,serverMode,localScope} from './client.mjs';
 import {swissDay} from './model.mjs';
 import {icon} from './tool-icons.mjs';
-import {calendarDays,addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns} from './planning-model.mjs';
+import {calendarDays,addDays,shiftMonth,fieldKinds,validDay,firstOccurrence,visibleRuns,availableOn,activities} from './planning-model.mjs';
+import {uiText} from '../ui/locale-text.mjs';
 import {calendarOf,publicEvents,weekLoad} from './planning-hours.mjs';
 import {openHours,openHolidays} from './planning-settings.mjs';
 import {capacityView,periodLabel,weekView,monthView,legend,noTeam,esc,orderName} from './planning-view.mjs';
 import {enableDrag} from './planning-drag.mjs';
-import {openBooking,openTeam,adjustBooking} from './planning-editor.mjs';
+import {openBooking,openTeam,openStaffFilter,adjustBooking} from './planning-editor.mjs';
 
 const $ = id=>document.getElementById(id);
 const base='/company/planning', writable=serverMode && can('planning',true);
@@ -14,22 +15,25 @@ const small=matchMedia('(max-width: 720px)');
 const params=new URLSearchParams(location.search);
 let day=swissDay(), month=params.get('view')==='lieferplan', orderId=params.get('order')||'';
 let state=null, busy=false, sequence=0, initial=true, firstVacant='';
+let vacantOnly=false;
+const searches={week:'',month:''};
 const compactKey=localScope()+'planning.compact';
 const focusKey=localScope()+'planning.focus';
 let compact;
 try { compact=JSON.parse(localStorage.getItem(compactKey)); } catch {}
-const sortStaff = data=>data.staff.sort((a,b)=>Number(b.active)-Number(a.active)||a.name.localeCompare(b.name,'de-CH',{numeric:true}));
+function sortStaff(data) {
+  const today=swissDay();
+  data.staff.sort((a,b)=>Number(availableOn(b,today))-Number(availableOn(a,today))||a.name.localeCompare(b.name,'de-CH',{numeric:true}));
+}
+function chosenStaff() {
+  if (month) return null;
+  if (state.own) return [state.myStaffId];
+  if (state.visibleStaff!==undefined) return state.visibleStaff;
+  return !writable&&!orderId&&state.myStaffId?[state.myStaffId]:null;
+}
 function receive(data) {
   sortStaff(data);
   state=data;
-  const person=$('person').value;
-  $('person').innerHTML='<option value="">Alle Mitarbeitenden</option><option value="none">Ohne Zuteilung</option>'+
-    state.staff.map(p=>`<option value="${p.id}" translate="no">${esc(p.name)}</option>`).join('');
-  const selectMine=state.own || (initial&&!writable&&!orderId&&state.myStaffId);
-  $('person').value=selectMine?state.myStaffId:(state.staff.some(p=>p.id===person)||person==='none'?person:'');
-  $('person').hidden=state.own;
-  $('mine').hidden=!state.myStaffId;
-  $('mine').disabled=state.own;
   const order=state.orders.find(o=>o.id===orderId);
   if (initial && order?.deliveryDate && order.status!=='cancelled') {
     day=order.deliveryDate;
@@ -47,30 +51,40 @@ function receive(data) {
 function render() {
   if (!state) return;
   drag.cancel();
-  const days=calendarDays(day,month),today=swissDay(), person=$('person').value;
+  const days=calendarDays(day,month),today=swissDay(),ids=chosenStaff(),selected=ids&&new Set(ids);
   const q=$('query').value.toLocaleLowerCase().trim();
   const people=new Map(state.staff.map(p=>[p.id,p]));
   const calendar=calendarOf(state);
-  const publicDays=publicEvents(calendar,state.staff.map(p=>p.id)).filter(e=>days.includes(e.start));
+  const publicDays=month?[]:publicEvents(calendar,[]).filter(e=>days.includes(e.start)).map(e=>({
+    ...e,staffIds:state.staff.filter(p=>availableOn(p,e.start)).map(p=>p.id)
+  }));
   const all=visibleRuns(state.events,days,calendar.holidays)
     .sort((a,b)=>a.start.localeCompare(b.start)||a.from.localeCompare(b.from)||a.title.localeCompare(b.title));
   const includes=v=>(v||'').toLocaleLowerCase().includes(q);
   const matches=new Set(state.staff.filter(p=>q&&(includes(p.name)||includes(p.role))).map(p=>p.id));
-  const matchesJob=e=>[e.title,e.number,e.project,e.location].some(includes);
+  const matchesJob=e=>[e.title,e.number,e.project,e.location,uiText(activities[e.activity])].some(includes);
   const events=all.filter(e=>(!month||fieldKinds.includes(e.kind)) && (!orderId||orderId===e.orderId) &&
-    (!person || (person==='none'?!e.staffIds.length:e.staffIds.includes(person))) &&
+    (!selected||e.staffIds.some(id=>selected.has(id))) && (!vacantOnly||!e.staffIds.length) &&
     (!q||e.staffIds.some(id=>matches.has(id))||matchesJob(e)));
   const assigned=new Set(events.flatMap(e=>e.staffIds));
   const byJob=new Set(q?events.filter(matchesJob).flatMap(e=>e.staffIds):[]);
-  const staff=state.staff.filter(p=>(!person || p.id===person) && (p.active || assigned.has(p.id)) &&
+  const staff=state.staff.filter(p=>(!selected||selected.has(p.id)) && (availableOn(p,days[0])||assigned.has(p.id)) &&
     (!q||matches.has(p.id)||byJob.has(p.id)));
   const visible=month?events.filter(e=>e.start<shiftMonth(day,1)&&e.end>=day.slice(0,7)+'-01'):events;
   const vacant=visible.filter(e=>!e.staffIds.length);
   firstVacant=vacant[0]?.start;
   const count=vacant.length;
   const mobile=small.matches;
-  $('mine').setAttribute('aria-pressed',String(!!person&&person===state.myStaffId));
-  const dense=compact??(state.staff.filter(p=>p.active).length>=12);
+  $('mine').hidden=month||!state.myStaffId;
+  $('mine').disabled=state.own;
+  $('mine').setAttribute('aria-pressed',String(ids?.length===1&&ids[0]===state.myStaffId));
+  $('person').hidden=month||state.own||!state.staff.length;
+  $('person').classList.toggle('filtered',!!ids);
+  const filterLabel=$('person').querySelector('span');
+  const single=ids?.length===1&&people.get(ids[0]);
+  filterLabel.translate=!single;
+  filterLabel.textContent=single?single.name:ids?uiText('Auswahl')+' · '+ids.length:'Alle Mitarbeitenden';
+  const dense=compact??(state.staff.filter(p=>availableOn(p,days[0])).length>=12);
   $('dense').hidden=month||mobile||state.own;
   $('dense').setAttribute('aria-pressed',String(dense));
   $('calendar').classList.toggle('is-compact',!!dense&&!mobile&&!state.own);
@@ -82,13 +96,13 @@ function render() {
   $('create').lastElementChild.textContent=createLabel;
   $('create').setAttribute('aria-label',createLabel);
   $('create').title=createLabel;
-  $('person').querySelector('[value="none"]').hidden=!month;
   $('jump').value=day;
   $('period').innerHTML=periodLabel(days,day,month);
   const total=(n,one,many)=>n===1?`<span><b>1</b> <span>${one}</span></span>`:`<span><b>${n}</b> <span>${many}</span></span>`;
   const summary=month?total(visible.length,'Termin','Termine'):
     total(staff.length,'Person','Mitarbeitende')+total(visible.length-count,'Einsatz','Einsätze');
-  $('summary').innerHTML=summary+(count?`<button data-vacant><b>${count}</b> <span>Ohne Zuteilung</span>${icon('next')}</button>`:'');
+  $('summary').innerHTML=summary+(vacantOnly?`<button data-vacant>Alle Termine ${icon('x')}</button>`:
+    count?`<button data-vacant><b>${count}</b> <span>Ohne Zuteilung</span>${icon('next')}</button>`:'');
   const load=month?null:weekLoad(staff,state.events,days,calendar);
   const capacity=$('capacity');
   capacity.hidden=month||!staff.length;
@@ -98,7 +112,7 @@ function render() {
   const grid=$('calendar').querySelector('.week-grid');
   const scroll=grid?.scrollLeft||0,top=grid?.scrollTop||0;
   $('calendar').innerHTML=state.own&&!state.myStaffId?
-    '<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>':month?monthView(view):!state.staff.some(p=>p.active)&&!staff.length?noTeam(writable):weekView(view);
+    '<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>':month?monthView(view):!state.staff.length?noTeam(writable):weekView(view);
   if (!month) $('calendar').querySelector('.week-grid')?.scrollTo(scroll,top);
   $('legend').innerHTML=legend(month);
 }
@@ -128,9 +142,13 @@ async function save(collection,previous,value,extra={}) {
   sequence++;
   try {
     const data=await api(base+'/'+collection+(edit?'/'+previous.id:''),{
-      method:collection==='import'?'POST':!value?'DELETE':edit?'PUT':'POST',
-      body:{value,revision:previous?.revision||0,...extra},timeoutMs:20000
+      method:collection==='view'?'PUT':collection==='import'?'POST':!value?'DELETE':edit?'PUT':'POST',
+      body:collection==='view'?value:{value,revision:previous?.revision||0,...extra},timeoutMs:20000
     });
+    if (collection==='view') {
+      $('query').value='';
+      $('calendar').querySelector('.week-grid')?.scrollTo(0,0);
+    }
     if (collection==='events' && value) {
       if (!fieldKinds.includes(value.kind)) month=false;
       if (!value.staffIds.length) month=true;
@@ -139,7 +157,7 @@ async function save(collection,previous,value,extra={}) {
       if(first>dates.at(-1)||value.end<dates[0]||(!edit&&value.weekdays)||
          (!value.weekdays&&(small.matches||month&&first.slice(0,7)!==day.slice(0,7))))day=first;
       if (orderId && value.orderId!==orderId) clearOrder();
-      if (!value.staffIds.includes($('person').value)) $('person').value='';
+      vacantOnly=false;
       if (!edit) $('query').value='';
     }
     const {savedId,...snapshot}=data;
@@ -152,9 +170,12 @@ function clearOrder() {
   $('orderFilter').hidden=true;
   history.replaceState(null,'',location.pathname);
 }
-function switchPlan(deliveries) {
+function switchPlan(deliveries,unassigned=false) {
+  searches[month?'month':'week']=$('query').value;
   month=deliveries;
-  if (!month && $('person').value==='none') $('person').value='';
+  vacantOnly=unassigned;
+  $('query').value=unassigned?'':searches[month?'month':'week'];
+  $('calendar').scrollTop=0;
   render();
 }
 function move(n) {
@@ -164,8 +185,9 @@ function move(n) {
 }
 function edit({event,date=day,staffId}={}) {
   if (!state || (!event&&!writable)) return;
-  const person=staffId||$('person').value;
-  const staffIds=state.staff.some(p=>p.active&&p.id===person)?[person]:[];
+  const chosen=chosenStaff();
+  const person=staffId||(chosen?.length===1?chosen[0]:'');
+  const staffIds=state.staff.some(p=>availableOn(p,date)&&p.id===person)?[person]:[];
   openBooking({state,save,event,writable,defaults:{kind:month?'delivery':'work',start:date,end:date,staffIds,orderId}});
 }
 for (const el of document.querySelectorAll('[data-icon]')) el.outerHTML=icon(el.dataset.icon);
@@ -227,17 +249,17 @@ const drag=enableDrag($('calendar'),{
     }
   }
 });
-$('mine').onclick=()=>{
-  $('person').value=$('person').value===state.myStaffId?'':state.myStaffId;
-  $('query').value='';
-  render();
+const persistStaff=staffIds=>save('view',null,{staffIds});
+$('mine').onclick=async()=>{
+  try { await persistStaff($('mine').getAttribute('aria-pressed')==='true'?null:[state.myStaffId]); }
+  catch(error) { $('planStatus').textContent=error.message; }
 };
 $('dense').onclick=()=>{
   compact=$('dense').getAttribute('aria-pressed')!=='true';
   try { localStorage.setItem(compactKey,JSON.stringify(compact)); } catch {}
   render();
 };
-$('person').onchange=render;
+$('person').onclick=()=>openStaffFilter(state.staff,chosenStaff(),persistStaff);
 $('query').oninput=render;
 $('refresh').onclick=()=>load();
 $('create').onclick=()=>edit();
@@ -248,8 +270,7 @@ $('orderFilter').onclick=e=>{if(e.target.closest('#resetOrder')) {clearOrder();r
 $('summary').onclick=e=>{
   if (!e.target.closest('[data-vacant]')) return;
   if (firstVacant && !month) day=firstVacant;
-  $('person').value=$('person').value==='none'?'':'none';
-  switchPlan(true);
+  switchPlan(true,!vacantOnly);
 };
 $('calendar').onclick=e=>{
   const button=e.target.closest('button');

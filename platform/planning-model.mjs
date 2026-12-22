@@ -1,6 +1,8 @@
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
 export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', compensation:'Kompensation', school:'Berufsschule', military:'Militär', sick:'Krankheit', accident:'Unfall', training:'Weiterbildung', away:'Abwesenheit'};
 export const fieldKinds = ['delivery','assembly','conversion'];
+export const activities = {build:'Aufbau',wiring:'Verdrahtung',test:'Prüfen',delivery:'Lieferung',deliveryAssembly:'Lieferung & Montage'};
+export const activityKind = key=>key==='delivery'||key==='deliveryAssembly'?'delivery':'work';
 export const colours = [
   '#2563eb','#008473','#8b50ce','#c65712','#be3674','#057cae','#56841c','#ae4343','#506384','#714738',
   '#3447a7','#118245','#d144b4','#ba8000','#d02748','#089bb5','#82a528','#7644ed','#55646b','#dd783d'
@@ -64,12 +66,21 @@ export function calendarDays(day,month=false) {
   return Array.from({length:weeks*7},(_,i)=>addDays(from,i));
 }
 
+// A dated departure is inclusive. Older inactive records have no known end date.
+export const availableOn = (p,day)=>p.lastDay ? day<=p.lastDay : p.active!==false;
+export function afterDeparture(event,lastDay) {
+  if (!lastDay||event.end<=lastDay) return false;
+  return !!firstOccurrence(event,undefined,{start:addDays(lastDay,1),end:event.end});
+}
 export function validateStaff(value) {
   const name = field(value.name,160);
   if (!name) invalid('Bitte einen Namen eingeben.');
   if (!validColour(value.colour)) invalid('Bitte eine Farbe auswählen.');
   if (typeof value.active!=='boolean') invalid('Ungültiger Mitarbeiterstatus.');
-  return {name, role:field(value.role,80), colour:value.colour.toLowerCase(), active:value.active, userId:field(value.userId,160)};
+  const lastDay=field(value.lastDay,10);
+  if (lastDay && (!validDay(lastDay)||lastDay<'1000-01-01'||lastDay>'9998-12-31')) invalid('Letzten Arbeitstag prüfen.');
+  return {name, role:field(value.role,80), colour:value.colour.toLowerCase(), active:value.active, userId:field(value.userId,160),
+    ...(!value.active&&lastDay?{lastDay}:{})};
 }
 function invalid(message) { throw Object.assign(Error(message),{status:400}); }
 function field(value='',limit=150) {
@@ -80,17 +91,20 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
   const {kind,start,end,from='',to='',staffIds,linked=false} = value;
   const orderId = field(value.orderId,200);
   const title = field(value.title)|| (isAway(kind)?kinds[kind]:'');
-  if (!Object.hasOwn(kinds,kind) || typeof linked!=='boolean') invalid('Ungültige Einsatzart.');
+  if (typeof kind!=='string'||!Object.hasOwn(kinds,kind) || typeof linked!=='boolean') invalid('Ungültige Einsatzart.');
+  const activity=field(value.activity,32);
+  if (activity && (!Object.hasOwn(activities,activity)||activityKind(activity)!==kind)) invalid('Tätigkeit und Einsatzart prüfen.');
   if (linked && (!orderId || kind!=='delivery' || start!==end)) invalid('Lieferdatum des Auftrags prüfen.');
-  if (!title && !orderId) invalid('Auftrag auswählen oder Bezeichnung eingeben.');
+  if (!title && !orderId && !activity) invalid('Auftrag auswählen oder Bezeichnung eingeben.');
   if (!validDay(start) || !validDay(end) || end<start || start<'1000-01-01' || end>'9998-12-31') invalid('Zeitraum prüfen.');
   const time = t => typeof t==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   if ((from!=='' || to!=='') && (!time(from) || !time(to) || from>=to)) invalid('Die Endzeit muss nach der Startzeit liegen.');
   if (!Array.isArray(staffIds) || staffIds.length!==new Set(staffIds).size ||
-      staffIds.some(id=>!staff.some(p=>p.id===id && (p.active || previous?.staffIds.includes(id))))) invalid('Mitarbeiterauswahl prüfen.');
+      staffIds.some(id=>!staff.some(p=>p.id===id && (p.active || p.lastDay || previous?.staffIds.includes(id))))) invalid('Mitarbeiterauswahl prüfen.');
   if (!staffIds.length && !fieldKinds.includes(kind)) invalid('Mindestens eine Person auswählen.');
   if (isAway(kind) && orderId) invalid('Abwesenheiten haben keinen Auftrag.');
   const result={kind,title,orderId,linked,start,end,from,to,staffIds,location:field(value.location,200),notes:field(value.notes,2000)};
+  if (activity) result.activity=activity;
   if (value.weekdays!==undefined) {
     const days=value.weekdays, except=value.except??[];
     if (linked || !Array.isArray(days)||!days.length||days.length>7||days.some(d=>!Number.isInteger(d)||d<0||d>6)||
@@ -99,6 +113,8 @@ export function validateBooking(value,staff,previous,holidays=new Map()) {
     Object.assign(result,{weekdays:[...days].sort(),except:[...new Set(except)].sort(),skipHolidays:value.skipHolidays!==false});
     if (!firstOccurrence(result,holidays)) invalid('Kein passender Tag im gewählten Zeitraum.');
   }
+  if (staff.some(p=>p.lastDay&&staffIds.includes(p.id)&&afterDeparture(result,p.lastDay)))
+    invalid('Der Einsatz liegt nach dem letzten Arbeitstag einer ausgewählten Person.');
   return result;
 }
 

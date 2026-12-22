@@ -22,6 +22,10 @@ export function openDatabase(path){
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   favourites TEXT, recent TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(company_id,user_id));
+ CREATE TABLE IF NOT EXISTS planning_views(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  staff_ids TEXT NOT NULL, PRIMARY KEY(company_id,user_id));
  CREATE TABLE IF NOT EXISTS project_views(
   company_id TEXT NOT NULL REFERENCES companies(id), user_id TEXT NOT NULL REFERENCES users(id), area TEXT NOT NULL,
   scope TEXT NOT NULL, cost_center TEXT NOT NULL, PRIMARY KEY(company_id,user_id,area));

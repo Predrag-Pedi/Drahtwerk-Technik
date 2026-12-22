@@ -46,7 +46,11 @@ body:has(>.account-readonly) .plan-readonly {
   width:100%;min-width:0;padding:7px 11px;color:var(--sb-ink);margin:0;
 }
 .planner .plan-filters #query {padding-left:36px;max-width:242px}
-.planner .plan-filters #person {max-width:185px}
+.planner .plan-filters #person {max-width:185px;gap:6px;justify-content:flex-start;padding-inline:9px}
+.planner #person span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.planner #person svg {flex:none;width:16px}
+.planner #person svg:last-child {margin-left:auto}
+.planner .plan-filters #person.filtered {border-color:var(--sb-blue);background:var(--selected);color:var(--sb-blue)}
 .planner #orderFilter {padding:8px 12px;background:var(--selected);border-radius:10px;margin-bottom:12px;overflow-wrap:anywhere}
 .planner #orderFilter button {min-height:30px}
 .planner #planStatus {color:var(--danger)}
@@ -97,6 +101,10 @@ body:has(>.account-readonly) .plan-readonly {
 .avatar {display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--person);color:var(--ink,white);box-shadow:inset 0 0 0 1px #8794a04a;font:700 12px/1 var(--dw-font)}
 .person-label {display:grid;gap:3px;overflow-wrap:anywhere;min-width:0;color:var(--sb-ink);font-size:13px;line-height:1.35}
 .person-label small {color:var(--sb-muted);font-weight:400;font-size:12px}
+.person-head .person-role {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.planner .week-row .day-slot.departed {
+  background:repeating-linear-gradient(135deg,transparent,transparent 5px,#8393aa20 5px,#8393aa20 7px);
+}
 .planner button.booking {
   --accent:var(--person);--tint:11%;background:color-mix(in srgb,var(--person) var(--tint),var(--sb-paper));
   border:none;border-left:3px solid var(--accent);border-radius:6px;display:flex;flex-direction:column;
@@ -229,7 +237,7 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner .modal-foot button {font-size:12px;padding:8px}
   .planner .fields {gap:11px 8px}
   dialog.planner :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:16px;padding:7px 5px;min-height:42px}
-  #orderField,.fields>label:first-child {grid-column:1/-1}
+  #kindField,#orderField,.fields>label:first-child {grid-column:1/-1}
 }
 
 .planner .day-slot.occupied {background-image:repeating-linear-gradient(135deg,transparent,transparent 7px,#8393aa22 7px,#8393aa22 10px)}
@@ -242,6 +250,23 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 .planner .account-list {max-height:40dvh;overflow:auto;border:var(--stroke);border-radius:9px;margin-top:8px}
 .planner .account-list .inline {padding:10px;font-weight:500;overflow-wrap:anywhere}
 .planner .account-list .inline:has(:checked) {background:var(--selected)}
+#staffFilter .assignment-title {display:flex;flex-wrap:wrap;margin-top:12px;gap:6px}
+#staffFilter #clearStaff {padding:2px 0;min-height:28px;background:none;border:none;color:var(--sb-blue)}
+#staffFilter .account-list {max-height:43dvh;overscroll-behavior:contain}
+#staffFilter .account-list label {padding:8px 12px;border-bottom:var(--stroke);cursor:pointer}
+#staffFilter .account-list .avatar {width:28px;height:28px}
+#staffFilter .account-list summary {padding:10px 12px;cursor:pointer;color:var(--sb-muted);font-size:13px;font-weight:600}
+#staffFilter #noStaffMatch {text-align:center;padding:12px}
+#staffFilter .modal-foot {position:sticky;bottom:0}
+#staffFilter #showEveryone {margin-right:auto}
+#staffFilter #staffCount {padding:1px 6px;background:#ffffff2e;border-radius:5px}
+.planner button[type=submit]:disabled {opacity:.55;cursor:default}
+#personForm .departure {border-top:var(--stroke);margin-top:14px}
+#departureConflicts {padding:8px;background:var(--theme-warning-soft,#fff3dd);border-radius:9px}
+#departureConflicts p {color:var(--warn)}
+#departureConflicts button {width:100%;margin-top:4px;text-align:left;justify-content:flex-start;overflow-wrap:anywhere}
+#departureConflicts button svg {flex:none}
+.planner #assignHint.over-limit {color:var(--danger)}
 #importForm #findAccount {margin:12px 0}
 #personForm input[readonly] {background:var(--soft);color:var(--sb-muted)}
 #personForm .custom-colour,.planner .day-stepper {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -496,6 +521,10 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 }
 
 /* The usable width changes when the suite navigation is tucked away. */
+@container plan (min-width:1081px) and (max-width:1230px) {
+  .plan-tools:has([data-vacant]) #summary {gap:8px}
+  .plan-tools:has([data-vacant]) .plan-filters #query {max-width:160px}
+}
 @container plan (min-width: 1180px) {
   .plan-focus #capacity summary {padding-block:4px;column-gap:16px}
   .plan-focus .capacity-stat {display:flex;align-items:baseline;gap:6px}
@@ -507,6 +536,7 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .planner .plan-head button {padding-inline:9px}
 }
 @container plan (max-width: 1080px) {
+  .planner #person svg:first-child {display:none}
   .planner #managePlan {display:inline-flex}
   .planner #managePlan[aria-expanded=false]+#planOptions {display:none}
   .planner #planOptions {
@@ -556,7 +586,11 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
   .plan-focus #capacity summary {row-gap:3px;padding-block:4px}
   .planner button.week-day {flex-direction:row;padding:5px 0}
 }
+@media(max-width:500px) {
+  #activityField,#jobField {grid-column:1/-1}
+}
 @media(max-width:380px) {
+  .planner .plan-filters #person {font-size:12px;padding-inline:5px;gap:3px}
   .planner .plan-head h1 {font-size:18px}
   .planner .plan-tabs .sb-ic,.planner .plan-picker .sb-ic {display:none}
   .planner .plan-date button {min-width:28px;padding:3px}

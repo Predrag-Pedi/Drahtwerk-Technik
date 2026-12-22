@@ -1,5 +1,5 @@
 import {icon} from './tool-icons.mjs';
-import {kinds,fieldKinds,overlaps,weekNumber,darkInk,isAway} from './planning-model.mjs';
+import {kinds,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway} from './planning-model.mjs';
 import {hours} from './planning-hours.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 
@@ -10,7 +10,7 @@ export function fmt(day,options={day:'numeric',month:'short'}) {
   if (!formats.has(key)) formats.set(key,new Intl.DateTimeFormat(lang,{timeZone:'UTC',...options}));
   return formats.get(key).format(new Date(day));
 }
-export const title = e => e.title||e.project||e.number||kinds[e.kind];
+export const title = e => e.title||e.project||e.number||uiText(activities[e.activity]||kinds[e.kind]);
 export const onDay = (e,day) => e.start<=day && e.end>=day;
 export const orderName = o => [o.number,o.project].filter(Boolean).join(' · ');
 export const times = e => e.part==='pm'?uiText('Nachmittag'):e.part==='am'?uiText('Vormittag'):e.from ? e.from+'–'+e.to : '';
@@ -18,12 +18,15 @@ const labels={...kinds,publicDay:'Feiertag'};
 const symbols = {publicDay:'holiday',work:'orders',delivery:'truck',assembly:'rail',conversion:'dims',away:'calendar',holiday:'holiday'};
 const initials = p=>p.name.split(/\s+/).slice(0,2).map(x=>/^\d+$/.test(x)?x.slice(-1):x[0]).join('').toUpperCase();
 export const avatar = p=>`<span class="avatar" style="--person:${p.colour};--ink:${darkInk(p.colour)?'#000':'#fff'}" translate="no">${esc(initials(p))}</span>`;
-export const personLabel = p=>avatar(p)+`<span class="person-label"><strong translate="no">${esc(p.name)}</strong>${p.role?`<small translate="no">${esc(p.role)}</small>`:''}${!p.active?'<small>Inaktiv</small>':''}</span>`;
+export function personLabel(p,hoursLabel) {
+  const status=p.lastDay?`<small><span>Bis</span> ${fmt(p.lastDay,{day:'numeric',month:'numeric',year:'numeric'})}</small>`:!p.active?'<small>Inaktiv</small>':'';
+  return avatar(p)+`<span class="person-label"><strong translate="no">${esc(p.name)}</strong>${p.role?`<small class="person-role" translate="no">${esc(p.role)}</small>`:''}${hoursLabel??status}</span>`;
+}
 const dateClass = (day,today,i,calendar)=> (day===today?' is-today':'')+(!calendar.week[i%7]?' weekend':'');
 const abbreviated = day=>fmt(day,{weekday:'short'}).replace(/\.$/,'');
 const dateLabel = day=>fmt(day,{weekday:'long',day:'numeric',month:'long'});
 const rangeLabel = e=>fmt(e.start)+(e.start===e.end?'':' – '+fmt(e.end));
-const longTitle = (e,people)=>[uiText(labels[e.kind]),rangeLabel(e),times(e),e.title!==kinds[e.kind]?e.title:'',orderName(e),e.location,people.map(p=>p.name).join(', ')].filter(Boolean).join(' · ');
+const longTitle = (e,people)=>[uiText(activities[e.activity]||labels[e.kind]),rangeLabel(e),times(e),e.title!==kinds[e.kind]?e.title:'',orderName(e),e.location,people.map(p=>p.name).join(', ')].filter(Boolean).join(' · ');
 const alert = '<span class="clash" title="Doppelbelegung" aria-label="Doppelbelegung">!</span>';
 const collision = (e,others,first,last)=>others.some(o=>o.id!==e.id && !(isAway(e.kind)&&isAway(o.kind)&&(e.kind==='publicDay'||o.kind==='publicDay')) && o.end>=first && o.start<=last && overlaps(e,o));
 
@@ -35,11 +38,13 @@ export function periodLabel(days,day,month) {
 }
 
 function card(e,people,clash,{style='',compact=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
-  const name = title(e), label = labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
+  const name = title(e), label = activities[e.activity]||labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
   const time=compact?e.from:times(e);
   const showDates=!compact&&!time&&(isAway(e.kind)&&name===label||mobile&&e.start!==e.end&&e.kind==='work');
   const sub=compact ? people.map(p=>p.name).join(', ') : (e.number!==name?e.number:'');
   const heading=showDates?rangeLabel(e):time;
+  const showActivity=e.activity&&!compact&&(stackSize>1||heading)&&name!==uiText(label)&&name!==label;
+  const caption=showActivity?uiText(label)+' · '+name:name;
   const info=stackSize===2&&!heading&&sub
     ? `<span class="booking-number" translate="no"><bdi dir="ltr">${esc(sub)}</bdi></span>`
     : `<span>${heading?esc(heading)+' ':''}${!compact && heading?'':`<span>${label}</span>`}</span>`;
@@ -52,7 +57,7 @@ function card(e,people,clash,{style='',compact=false,adjustable=false,mobile=fal
     ${stackSize>1?`aria-label="${description}${clash?' · '+esc(uiText('Doppelbelegung')):''}"`:''}>
     <span class="booking-top">${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
     ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
-    <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(name)}</strong>${grips}
+    <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(caption)}</strong>${grips}
     ${sub?`<small translate="no">${esc(sub)}</small>`:compact&&!people.length?'<small>Ohne Zuteilung</small>':''}
   </button>`;
 }
@@ -98,7 +103,7 @@ export function weekView({days,day,today,staff,events,writable,mobile,all,canMov
     });
     const loadRow=load.people.get(p.id);
     const cost=loadRow?`<small class="person-hours${loadRow.remaining<0?' over-limit':''}">${hours(loadRow.planned)} / ${hours(loadRow.available)}</small>`:'';
-    const label=avatar(p)+`<span class="person-label"><strong translate="no">${esc(p.name)}</strong>${cost}${!p.active?'<small>Inaktiv</small>':''}</span>`;
+    const label=personLabel(p,cost);
     const identity=`<div class="person-head" title="${esc([p.name,p.role].filter(Boolean).join(' · '))}">${writable?`<button data-staff="${p.id}">${label}</button>`:label}</div>`;
     const cells=dates.map((d,i)=>{
       const style=`grid-column:${i+2}`;
@@ -106,7 +111,8 @@ export function weekView({days,day,today,staff,events,writable,mobile,all,canMov
       const booked=loadRow?.dates.get(d);
       const cls='day-slot'+(d===today?' is-today':'')+(!calendar.week[days.indexOf(d)]?' weekend':'')+
         (hidden?' occupied':'')+(booked?.remaining<0?' over-day':'')+(unfiltered.some(e=>onDay(e,d))?' has-booking':'');
-      return writable&&p.active?`<button style="${style}" class="${cls}" data-add="${d}" data-for="${p.id}"
+      if (p.lastDay&&d>p.lastDay) return `<div style="${style}" class="day-slot departed" title="Nach dem Austritt"></div>`;
+      return writable&&availableOn(p,d)?`<button style="${style}" class="${cls}" data-add="${d}" data-for="${p.id}"
         aria-label="${esc(p.name)} · ${dateLabels[i]} · ${uiText('Einsatz planen')}">${mobile&&!bars.length?(hidden?'<span>Belegt</span>':'<span>Frei</span>'):''}${icon('plus')}</button>`:
         `<div style="${style}" class="${cls}"></div>`;
     }).join('');

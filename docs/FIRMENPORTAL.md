@@ -185,7 +185,17 @@ Unter **Büro → Einsatzplanung** teilen sich Mitarbeiterplan und Lieferplan di
 
 Unter **Team verwalten → Firmenbenutzer übernehmen** die gewünschten aktiven Konten auswählen. **Alle sichtbaren auswählen** bezieht sich auf die aktuelle Suche. Die Übernahme erstellt weder Logins noch neue Rechte. Bereits erfasste Personen direkt beim Namen öffnen und das passende **Benutzerkonto** auswählen. Damit werden auch bisherige Buchungen dieser Person im persönlichen Plan sichtbar. Ein Konto kann jeweils nur einer Person im Betrieb zugeordnet sein. Vor einer neuen Verknüpfung unbedingt prüfen, ob die bisherigen Einsätze zu diesem Konto gehören.
 
-Aushilfen lassen sich über **Ohne Benutzerkonto** mit Namen und Farbe erfassen. Die Funktion oder Abteilung ist optional. Solche Einträge belegen keinen Benutzerplatz. Für jedes aktive Login gilt die im Betrieb eingestellte Anzahl Benutzerplätze, auch bei reinem Leserecht. Eine Deaktivierung im Plan lässt vorhandene Buchungen sichtbar und sperrt nur die Auswahl für neue Einsätze. Den Zugang der Person separat in der Firmenverwaltung verwalten.
+Aushilfen lassen sich über **Ohne Benutzerkonto** mit Namen und Farbe erfassen. Die optionale Funktion oder Abteilung erscheint im Mitarbeiterplan direkt unter dem Namen. Solche Einträge belegen keinen Benutzerplatz. Für jedes aktive Login gilt die im Betrieb eingestellte Anzahl Benutzerplätze, auch bei reinem Leserecht.
+
+Mit **Alle Mitarbeitenden** in der Wochenansicht die gewünschten Personen auswählen. Über **Auswahl leeren** und die Suche nach Name oder Abteilung lässt sich beispielsweise das ganze Montageteam markieren. **Auswahl speichern** merkt sich die Liste für das eigene Benutzerkonto und den Betrieb, auch auf anderen Geräten. **Alle Mitarbeitenden** im Dialog setzt die Auswahl zurück und schliesst künftige Teammitglieder ein. Die Wochenkapazität bezieht sich auf die angezeigten Personen. Die Auswahl hat keinen Einfluss auf die verfügbaren Personen im Buchungsformular oder auf den Lieferplan. Persönliche Leserechte bleiben in beiden Ansichten auf die eigenen Einsätze beschränkt.
+
+### Austritt und Wiedereinsatz
+
+Unter **Team verwalten** die Person öffnen, **Austritt festlegen** markieren und den **letzten Arbeitstag** eintragen. Er zählt zur Arbeitszeit. Spätere Tage sind gesperrt und zählen bei der Wochenkapazität nicht mehr mit. Ab der Folgewoche verschwindet die Person aus dem Mitarbeiterplan. Frühere Wochen und Buchungen bleiben erhalten.
+
+Spätere Einsätze lassen sich direkt im Hinweis öffnen und umteilen oder verkürzen. Bei Gruppen und Serien gilt die Änderung im Einsatzformular für die ganze Buchung. Erst nach der Korrektur den Austritt speichern. Verschiebt sich ein Liefertermin im Auftrag nachträglich auf einen Tag nach dem Austritt, wird die Person an diesem Tag nicht mehr zugeteilt. Bleibt niemand übrig, erscheint der Termin unter **Ohne Zuteilung**.
+
+Um die Person wieder einzuplanen, in der Teamverwaltung den Haken bei **Austritt festlegen** entfernen und speichern. Den Zugang eines Firmenbenutzers separat in der Firmenverwaltung verwalten.
 
 Bei der Übernahme werden zunächst 20 Farben verteilt, danach zusätzliche Farbtöne. Über **Eigene Farbe** lassen sich weitere Farben mit dem Farbwähler oder einem Code wie `#246CA8` festlegen. Die Farben des Teams stehen wieder zur Auswahl. Die Suche berücksichtigt auch Namen und Abteilungen. Im Einsatzformular bei grösseren Teams zeigt **Ausgewählt** die Anzahl der eingeteilten Personen. Antippen zeigt nur diese Personen, auch wenn sie über verschiedene Suchbegriffe hinzugefügt wurden. Ab zwölf aktiven Personen startet die Wochenansicht am grossen Bildschirm automatisch **Kompakt**. Eine abweichende Auswahl bleibt pro Benutzer und Browser gespeichert.
 
@@ -206,6 +216,8 @@ Die Angaben dienen der Einsatzplanung. Zwei Personen mit je 42 Stunden ergeben 8
 Die Daten stammen von der [OpenHolidays API](https://www.openholidaysapi.org/). Der Server fragt schweizweite Daten und Regionen über HTTPS bei `openholidaysapi.org` ab und hält die Antworten bis zu 24 Stunden im Speicher. Die Auswahl des Standorts erfolgt lokal. Es werden keine Firmenadressen, Personen oder Aufträge übermittelt. Bei fehlender Verbindung können Feiertage manuell gepflegt werden. Bestätigte Listen bleiben erhalten.
 
 ### Serien und mehrere Einsätze pro Tag
+
+Unter **Tätigkeit** stehen **Aufbau**, **Verdrahtung**, **Prüfen**, **Lieferung** und **Lieferung & Montage** zur Verfügung. Das Feld **Bezeichnung** bleibt für eigene Angaben frei. Beide Lieferarten erscheinen im Lieferplan. Beim Wechsel zwischen ihnen bleibt ein verknüpfter Liefertermin mit dem Auftrag verbunden.
 
 Für **Berufsschule** das Startdatum und die Lernenden wählen, **Wöchentlich an bestimmten Tagen** aktivieren, die gewünschten Wochentage markieren und **Bis Jahresende** oder ein eigenes Enddatum wählen. Schulferien und einzelne freie Tage über **Ausnahme hinzufügen** ausschliessen. Das Formular zeigt die Anzahl Termine und das erste Datum. **Ganze Feiertage auslassen** berücksichtigt auch nachträglich bestätigte ganze Feiertage. Halbe Feiertage bitte individuell prüfen.
 
