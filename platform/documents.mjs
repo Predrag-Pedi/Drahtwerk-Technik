@@ -5,7 +5,7 @@ import {inventoryLines} from './inventory-view.mjs';
 import {rememberDocument,api,can,companyProfile,serverMode} from './client.mjs';
 import {orderStatuses,summaryCSV,positionsCSV} from './document-model.mjs';
 import {offerHTML} from '../offerten/offer-document.mjs?v=20261223';
-import {documentAction,mayMail} from '../offerten/document-mail.mjs?v=20261223';
+import {documentAction,mayMail} from '../offerten/document-mail.mjs?v=20261223-2';
 import {totals,money} from '../offerten/core.mjs';
 
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -77,7 +77,12 @@ function openDocument(d,button){
  try{$('documentPreview').innerHTML=offerHTML(d,d.outputMode||'plant',false,d.companyProfile);}catch(error){$('documentPreview').textContent='Vorschau nicht verfügbar: '+error.message;}
  if(!dialog.open)dialog.showModal();
 }
-function close(){if(busy){$('documentError').textContent='Bitte warten, bis die laufende Aktion abgeschlossen ist.';return;}if(dirty&&!confirm('Ungespeicherte Auftragsangaben verwerfen?'))return;dialog.close();selected=null;dirty=false;opener?.focus();if(location.search)history.replaceState(null,'',location.pathname);}
+function feedback(text,failed=false){
+ const status=$('documentError');
+ status.toggleAttribute('data-info',!failed);
+ status.textContent=text;
+}
+function close(){if(busy){feedback('Bitte warten, bis die laufende Aktion abgeschlossen ist.');return;}if(dirty&&!confirm('Ungespeicherte Auftragsangaben verwerfen?'))return;dialog.close();selected=null;dirty=false;opener?.focus();if(location.search)history.replaceState(null,'',location.pathname);}
 $('closeDocument').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 $('orderForm').oninput=()=>{dirty=true;};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
@@ -86,21 +91,20 @@ async function saveOrder(){
  const result=await api('/company/orders/'+encodeURIComponent(selected.id),{method:'PATCH',body:{revision:selected._revision,value:{status:$('orderState').value,deliveryDate:$('deliveryDate').value,reference:$('customerReference').value,internalNotes:$('orderNotes').value,received:Object.fromEntries([...$('receivedMaterials').querySelectorAll('[data-received]')].map(input=>[selected.customerMaterials[Number(input.dataset.received)].id,Number(input.value)]))}}});
  const next={...result.value,_revision:result.revision};state.orders=state.orders.map(d=>d.id===next.id?next:d);openDocument(next,opener);render();return true;
 }
-async function run(action){if(busy)return;busy=true;for(const b of dialog.querySelectorAll('button'))b.disabled=true;try{await action();}catch(error){$('documentError').textContent=error.message;}finally{busy=false;for(const b of dialog.querySelectorAll('button'))b.disabled=false;}}
-$('orderForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveOrder();$('documentError').textContent='Auftragsangaben gespeichert.';});};
-$('sendDocument').hidden=!mayMail('orders');
-function outputDocument(mail){
+async function run(action){if(busy)return;busy=true;for(const b of dialog.querySelectorAll('button'))b.disabled=true;try{await action();}catch(error){feedback(error.message,true);}finally{busy=false;for(const b of dialog.querySelectorAll('button'))b.disabled=false;}}
+$('orderForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveOrder();feedback('Auftragsangaben gespeichert.');});};
+$('draftActions').hidden=!mayMail('orders');
+function outputDocument(action){
  return run(async()=>{
   if(dirty&&!await saveOrder())return;
   const d=structuredClone(selected);
-  const notify=text=>{$('documentError').textContent=text;};
-  notify('PDF wird erstellt …');
-  await documentAction(d,d.outputMode||'plant',mail,notify);
-  notify('');
+  feedback('PDF wird erstellt …');
+  feedback(await documentAction(d,d.outputMode||'plant',action));
  });
 }
-$('exportPdf').onclick=()=>outputDocument(false);
-$('sendDocument').onclick=()=>outputDocument(true);
+$('exportPdf').onclick=()=>outputDocument('pdf');
+$('draftDocument').onclick=()=>outputDocument('draft');
+$('editDraft').onclick=()=>outputDocument('edit');
 $('exportDocument').onclick=()=>run(async()=>{if(dirty&&!await saveOrder())return;download((selected.number||'Dokument')+'.json',JSON.stringify({format:'schaltbase-dokument',version:1,company:state.company,document:selected},null,2),'application/json');});
 function exportSelection(type){try{if(!loaded)throw Error('Dokumente zuerst laden.');if(type==='json'){const data=shown.map(({_revision,...d})=>d);download('SchaltBase-orders.json',JSON.stringify({format:'schaltbase-abrechnungsunterlagen',version:1,exportedAt:new Date().toISOString(),company:state.company,kind:'orders',documents:data},null,2),'application/json');}else download('SchaltBase-orders-'+type+'.csv',type==='positionen'?positionsCSV(shown):summaryCSV(shown),'text/csv;charset=utf-8');message('Export erstellt: '+shown.length+' Dokumente aus der aktuellen Auswahl.');}catch(error){message('Export fehlgeschlagen: '+error.message);}}
 $('exportSummary').onclick=()=>exportSelection('uebersicht');$('exportDetails').onclick=()=>exportSelection('positionen');$('exportJSON').onclick=()=>exportSelection('json');

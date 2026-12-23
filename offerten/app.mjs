@@ -1,4 +1,4 @@
-import {documentAction,mayMail} from './document-mail.mjs?v=20261223';
+import {documentAction,mayMail} from './document-mail.mjs?v=20261223-2';
 import {projectView} from '../platform/project-view.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
@@ -55,11 +55,11 @@ function renderTree(){const root=$('tree');root.innerHTML=doc.plants.map((p,i)=>
  $('partList').innerHTML=currentPlant().parts.map((s,j)=>`<div class="entity-row"><button class="entity-open" data-part="${s.id}"><strong>${j+1}. ${esc(s.name)}</strong><small>${s.items.length} Positionen</small></button><span class="sum">${subtotal(s.items)}</span><span>›</span></div>`).join('');$('partList').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{selectedPart=b.dataset.part;drawSelection();panels.open('partDrawer',currentPlant().name+' / '+currentPart().name);});$('target').textContent=replacingPosition?'Produkt ersetzen: '+replacingPosition.qty+' × '+replacingPosition.name:panels.isOpen('partDrawer')?'Artikel hinzufügen zu: '+currentPlant().name+' → '+currentPart().name:'Artikelstamm verwalten · Zum Einfügen zuerst eine Offerte und einen Anlagenteil öffnen.';
 }
 let pdfBusy=false;
-$('sendDocument').hidden=!mayMail('offers');
+$('draftActions').hidden=!mayMail('offers');
 // Replacing the stock panel during a contact change shifts the export tab
 // between pointerdown and click. Recipient edits do not affect stock.
 function calculate(checkStock=true){if(checkStock)updateStockPreview(doc,linkedOrders.find(r=>r.value.sourceOfferId===doc.id)?.value);let text='';try{const t=totals(doc);$('totals').innerHTML=t.plants.map((p,i)=>`<p><span>${esc(doc.plants[i].name)}</span><strong>CHF ${money(p.total)}</strong></p>`).join('')+`<p><span>Rabatt ${doc.discount} %</span><span>−CHF ${money(t.discount)}</span></p><p class="grand"><span>Total exkl. MWST</span><span>CHF ${money(t.total)}</span></p><p><span>MWST ${money(t.vatRate)} %</span><span>CHF ${money(t.vat)}</span></p><p class="grand"><span>Total inkl. MWST</span><span>CHF ${money(t.gross)}</span></p>`;text=offerText(doc,$('textMode').value);$('offerPreview').innerHTML=offerHTML(doc,$('textMode').value);
- $('editOfferTexts').disabled=false;$('copyText').disabled=false;$('downloadText').disabled=false;$('sendDocument').disabled=$('downloadPdf').disabled=pdfBusy;}catch(e){$('offerPreview').textContent=e.message;$('totals').textContent=e.message;$('editOfferTexts').disabled=true;$('copyText').disabled=true;$('downloadText').disabled=true;$('sendDocument').disabled=$('downloadPdf').disabled=true;}$('output').value=text;}
+ $('editOfferTexts').disabled=false;$('copyText').disabled=false;$('downloadText').disabled=false;$('draftDocument').disabled=$('editDraft').disabled=$('downloadPdf').disabled=pdfBusy;}catch(e){$('offerPreview').textContent=e.message;$('totals').textContent=e.message;$('editOfferTexts').disabled=true;$('copyText').disabled=true;$('downloadText').disabled=true;$('draftDocument').disabled=$('editDraft').disabled=$('downloadPdf').disabled=true;}$('output').value=text;}
 function startReplacement(item){
  if(!catalogLoaded){notice('Bitte zuerst den Artikelstamm vollständig laden.');return;}
  panels.open('catalogDrawer',currentPlant().name+' / '+currentPart().name);
@@ -219,21 +219,21 @@ $('productQuantity').oninput=updateProductCalculation;
 $('editProductDetail').onclick=()=>editArticle(detailArticle);
 $('addProductDetail').onclick=()=>{const qty=number($('productQuantity').value);if(!detailArticle||!panels.isOpen('partDrawer')||qty===null||!Number.isFinite(qty)||qty<=0){$('detailError').textContent='Bitte eine Menge grösser als 0 eingeben.';return;}try{const snapshot=selectedSnapshot();line({...snapshot,qty},doc);if(replacingPosition){if(replacingPosition.part!==currentPart())throw Error('Bitte die ursprüngliche Anlage öffnen.');replaceItem(currentPart().items,replacingPosition.id,snapshot,doc);}else if(editingPosition)Object.assign(editingPosition,snapshot,{qty});else currentPart().items.push({...snapshot,id:uid(),qty});}catch(e){$('detailError').textContent=e.message;return;}const replaced=!!replacingPosition;replacingPosition=null;save();drawSelection();panels.close(replaced?'catalogDrawer':'productDrawer');notice(replaced?'Produkt ersetzt. Menge und Anlagenzuordnung wurden beibehalten.':editingPosition?'Konfiguration und Preis aktualisiert.':qty+' × '+detailArticle.name+' hinzugefügt zu '+currentPart().name+'.');};
 
-async function outputDocument(mail){
+async function outputDocument(action){
  if(pdfBusy)return;
  const snapshot=structuredClone(doc),mode=$('textMode').value;
- pdfBusy=true;$('sendDocument').disabled=$('downloadPdf').disabled=true;
+ pdfBusy=true;$('draftDocument').disabled=$('editDraft').disabled=$('downloadPdf').disabled=true;
  notice('PDF wird erstellt …');
  try{
-  if(offers.pending)await offers.whenSaved().catch(error=>{if(mail)throw error;});
+  if(offers.pending)await offers.whenSaved().catch(error=>{if(action!=='pdf')throw error;});
   if(doc.id!==snapshot.id||!$('offerDrawer').open)return;
-  await documentAction(snapshot,mode,mail,notice);
-  notice(mail?'':'Der PDF-Download wurde gestartet.');
+  notice(await documentAction(snapshot,mode,action));
  }catch(e){notice(e.message);}
  finally{pdfBusy=false;calculate(false);}
 }
-$('downloadPdf').onclick=()=>outputDocument(false);
-$('sendDocument').onclick=()=>outputDocument(true);
+$('downloadPdf').onclick=()=>outputDocument('pdf');
+$('draftDocument').onclick=()=>outputDocument('draft');
+$('editDraft').onclick=()=>outputDocument('edit');
 
 mountMaterialActions({getDoc:()=>doc,changed:async()=>{draw();return save();},addItem:async item=>{currentPart().items.push(item);drawSelection();return save();}});
 refreshStock().then(()=>{if(catalogLoaded)products();});

@@ -168,23 +168,17 @@ npm start
 
 Die Umgebungsvariablen in der Prozessverwaltung des Servers hinterlegen; eine `.env` wird nicht automatisch eingelesen. Der spätere eigene Proxy muss den öffentlichen `Host` unverändert weitergeben, mindestens 64 MB Request-Grösse erlauben und HTTPS terminieren. Node bleibt auf Loopback. `APP_ORIGIN` enthält nur Schema und Host, ohne abschliessenden Schrägstrich. Nur in einem anhand der GitHub-Umgebung erkannten Codespace wird zusätzlich dessen Loopback-Tunnel akzeptiert: interner Host mit passendem Port, exakt passender `X-Forwarded-Host` und `X-Forwarded-Proto: https`. Fremde Hosts, Proxyketten und entfernte Clients werden abgewiesen. Mit einer Prozessverwaltung starten; keine SQLite-Datei über mehrere Serverinstanzen oder ein Netzwerk-Dateisystem teilen. Bei späterem horizontalem Ausbau kann die Datenzugriffsschicht auf PostgreSQL umgestellt werden.
 
-### Offerten und Auftragsbestätigungen per E-Mail
+### Offerten und Auftragsbestätigungen als E-Mail-Entwurf
 
-Nach dem ersten Update mit dieser Funktion einmal im Projektordner `npm ci --omit=dev` ausführen und die Node-Anwendung bei Infomaniak neu starten. Das installiert den PDF-Renderer, Open Sans und Nodemailer. Die optionalen plattformspezifischen npm-Pakete müssen aktiviert bleiben. Die bestehende Datenbank benötigt keine Änderung.
+Wähle in der Offerte unter «Kalkulation & Export» oder beim Auftrag neben «PDF herunterladen» die Aktion **E-Mail-Entwurf mit PDF**. Der Browser erstellt eine `.eml`-Datei mit Adresse, Betreff, Nachricht und dem PDF in der gewählten Preisanzeige. Öffne die Datei aus den Downloads in Outlook, prüfe das Absenderkonto und klicke dort auf «Senden». SchaltBase verschickt keine E-Mails.
 
-**Bedienung** – Öffne in der Offerte «Kalkulation & Export» und wähle die gewünschte Preisanzeige. Beim Auftrag findest du «Per E-Mail versenden» direkt neben «PDF herunterladen». Die E-Mail übernimmt die beim Dokument gespeicherte Adresse. Bei der Auswahl im Kundenstamm hat die Kontaktperson Vorrang, danach folgt die Firmenadresse. Fehlt beides, gib die Adresse ein. Änderungen im Versandfenster betreffen nur diese Nachricht. Prüfe den Anhang über «PDF prüfen».
+Die Adresse stammt aus dem Dokument. Bei der Auswahl im Kundenstamm hat die Kontaktperson Vorrang, danach folgt die Firmenadresse. Fehlt die Adresse, öffnet sich das Eingabefenster. Über den Stift kannst du die Nachricht vor dem Download bearbeiten und das PDF prüfen. Änderungen im Fenster gelten nur für diesen Entwurf.
 
-**Entwurf** – Ohne Mailserver bleibt «Entwurf mit PDF» verfügbar. Die Datei `.eml` enthält die Nachricht und das PDF. Öffne sie in einem Mailprogramm mit Unterstützung für `X-Unsent` und sende sie dort. Der Download allein verschickt nichts.
+Das Mailprogramm muss `X-Unsent: 1` unterstützen, um die Datei als bearbeitbaren Entwurf zu öffnen. Das Verhalten hängt von Programm und Version ab. Falls du die Datei nur lesen kannst, öffne beim Stift «Falls sich die .eml-Datei nicht bearbeiten lässt». Lade das PDF herunter und wähle «Mailprogramm öffnen». Dieser Link übernimmt Empfänger, Betreff und Nachricht. Hänge das PDF in diesem Fall selbst an.
 
-**Direktversand** – Lege `SCHALTBASE_SMTP_ACCOUNTS` ausschliesslich in der geschützten Prozesskonfiguration der Node-Anwendung an. Der Wert ist ein JSON-Objekt mit der jeweiligen internen Betriebs-ID als Schlüssel. Verwende dafür den internen Wert `id` des Betriebs aus der Firmenverwaltung. So sieht ein Eintrag für ein freigegebenes Infomaniak-Postfach mit Platzhaltern aus.
+Für Entwürfe ist das Schreibrecht am jeweiligen Werkzeug erforderlich. Im Supportzugriff sind Entwürfe gesperrt. Der Server erzeugt nur das PDF (maximal 10 MB). Die Nachricht wird im Browser zusammengestellt. SchaltBase erfasst keinen Versandstatus für Entwürfe.
 
-```json
-{"BETRIEBS_ID":{"host":"mail.infomaniak.com","port":465,"user":"versand@example.org","pass":"POSTFACH_PASSWORT","from":"versand@example.org"}}
-```
-
-Lege pro Betrieb nur das autorisierte Postfach fest. `from` muss als Absender freigegeben sein. Port 465 verwendet direkt TLS, Port 587 verlangt STARTTLS. Ist eine gültige Adresse im Firmenprofil hinterlegt, geht eine Antwort an diese Adresse. Ein Eintrag mit dem Schlüssel `*` erlaubt ausdrücklich einen gemeinsamen Absender für alle übrigen Firmen. Ohne diesen Eintrag können Betriebe ohne zugeordnetes Postfach weiterhin Entwürfe erstellen. Niemals echte Zugangsdaten im Repository, Browser oder in einer öffentlichen Datei hinterlegen. Nach Änderungen die Anwendung neu starten. Prüfe die Einrichtung mit einem eigenen Testpostfach.
-
-Für das Versandfenster ist das Schreibrecht am jeweiligen Werkzeug erforderlich. Im Supportzugriff ist der Versand gesperrt. Erst «E-Mail senden» übergibt die Nachricht an den Mailserver. Die Bestätigung bedeutet, dass der Mailserver die Nachricht angenommen hat. Der Betrieb sieht den Vorgang im Änderungsprotokoll ohne Nachrichtentext und E-Mail-Adresse. Pro Benutzer sind bis zu 20 Sendungen, pro Betrieb bis zu 100 in 15 Minuten möglich. Die Servervorschau ist auf 10 MB begrenzt und bleibt bis zu zehn Minuten im Speicher des Node-Prozesses. Bei einer Änderung des Dokuments, einer neuen Versandvorschau oder einem Neustart die Vorschau neu öffnen. Bei mehreren Node-Prozessen sind sitzungsgebundene Anfragen an denselben Prozess erforderlich.
+Nach dem Update im Projektordner `npm ci --omit=dev --include=optional` ausführen und die Node-Anwendung bei Infomaniak neu starten. Damit werden der PDF-Renderer, die plattformspezifischen Pakete und Open Sans installiert. Die Datenbank bleibt unverändert. Es sind keine Mailzugangsdaten erforderlich. Falls für die frühere Versandfunktion `SCHALTBASE_SMTP_ACCOUNTS` hinterlegt wurde, kann die Variable aus der Prozesskonfiguration entfernt werden.
 
 ### Sicherungen und Datenübergabe
 

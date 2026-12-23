@@ -2,15 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {resolve} from 'node:path';
-import {createTransport} from 'nodemailer';
 import {offer} from '../offerten/core.mjs';
 import {attachmentName} from '../offerten/document-data.mjs';
-import {emlDraft,mailFields,singleAddress} from '../offerten/mail-data.mjs';
+import {emlDraft,mailFields,mailtoDraft,singleAddress,validFields} from '../offerten/mail-data.mjs';
 import {customerSnapshot} from '../platform/customers-model.mjs';
 import {createApp} from '../server/app.mjs';
-import {openDatabase,saveObject} from '../server/db.mjs';
+import {audit,openDatabase,saveObject} from '../server/db.mjs';
 import {digest,token} from '../server/security.mjs';
-import {smtpAccount} from '../server/document-delivery.mjs';
 
 const profile={name:'SchaltBase Demo',email:'antwort@example.org'};
 const contact={name:'Projektleitung',email:'projekt@example.org'};
@@ -39,19 +37,23 @@ test('customer and contact defaults, editable draft with PDF, no additional reci
  assert.throws(()=>emlDraft({...fields,subject:'Hallo\nAn: anders'},'test.pdf','AA=='));
 });
 
-test('SMTP settings are company specific and disabled by default',()=>{
- const entry={host:'mail.example.org',from:'mail@example.org',user:'mail',pass:'fake'};
- const settings=entries=>({SCHALTBASE_SMTP_ACCOUNTS:JSON.stringify(entries)});
- assert.equal(smtpAccount('a',{}),null);
- assert.equal(smtpAccount('b',settings({a:entry})),null);
- assert.equal(smtpAccount('a',settings({a:{...entry,port:25}})),null);
- assert.equal(smtpAccount('a',settings({a:null,'*':entry})),null);
- assert.equal(smtpAccount('a',settings({a:{...entry,port:587}})).from,entry.from);
+test('opening a mail application directly keeps recipient, subject and body separate',()=>{
+ const fields={to:'team+projekt@example.org',subject:'Bestätigung & Abgänge #12',message:'Grüezi\n\nBudget? &bcc=nur-text@example.org'};
+ const url=new URL(mailtoDraft(fields));
+ assert.equal(url.protocol,'mailto:');
+ assert.equal(decodeURIComponent(url.pathname),fields.to);
+ assert.equal(url.searchParams.get('subject'),fields.subject);
+ assert.equal(url.searchParams.get('body'),fields.message.replaceAll('\n','\r\n'));
+ assert.deepEqual([...url.searchParams.keys()],['subject','body']);
+ for(const invalid of [{to:''},{to:'info@example.org?bcc=other@example.org'},{subject:'\r\nBcc: other@example.org'},{message:' '}]){
+  assert.ok(!validFields({...fields,...invalid}));
+  assert.throws(()=>mailtoDraft({...fields,...invalid}));
+  assert.throws(()=>emlDraft({...fields,...invalid},'test.pdf','AA=='));
+ }
 });
 
-test('company document preview and delivery use the same PDF, session and stored revision',async t=>{
- const db=openDatabase(':memory:'),origin='http://localhost',auth={},outbox=[];
- let now=Date.now(),configured=true,rejectMail=false;
+test('the server renders only the PDF for the saved document and the browser prepares the draft',async t=>{
+ const db=openDatabase(':memory:'),origin='http://localhost',auth={},now=Date.now();
  const quote=fixture(),order={...quote,id:'o',number:'AU-0100-100000',documentType:'order',companyProfile:profile};
  for(const id of ['a','b'])saveObject(db,'companies',{id,name:id,planId:'komplett',startsOn:'2000-01-01',endsOn:'2099-12-31',enabled:true,seats:10,profile});
  for(const [id,company,perms] of [['writer','a',{offers:'write',orders:'none'}],['reader','a',{offers:'read',orders:'none'}],['orders','a',{orders:'write'}],['other','b',{offers:'write'}]]){
@@ -64,12 +66,7 @@ test('company document preview and delivery use the same PDF, session and stored
  const save=db.prepare("INSERT OR REPLACE INTO records VALUES ('a',?,?,?,1,'writer',?)");
  save.run('offers','offers',JSON.stringify([quote]),new Date().toISOString());
  save.run('orders','o',JSON.stringify(order),new Date().toISOString());
- const local=createTransport({streamTransport:true,buffer:true});
- const mailAccount=id=>configured&&id==='a'?{from:'versand@example.org',async deliver(mail){
-  if(rejectMail)throw Error('private smtp detail');
-  outbox.push({mail,raw:(await local.sendMail(mail)).message.toString()});
- }}:null;
- const app=createApp({db,root:resolve(import.meta.dirname,'..'),origin,mailAccount,clock:()=>now});
+ const app=createApp({db,root:resolve(import.meta.dirname,'..'),origin});
  await new Promise(done=>app.listen(0,'127.0.0.1',done));
  t.after(async()=>{await new Promise(done=>app.close(done));db.close();});
  function post(action,body,actor='writer',headers={}){
@@ -92,52 +89,36 @@ test('company document preview and delivery use the same PDF, session and stored
   assert.equal((await post('pdf',{...preview,source:{...quote,project:'geändert'}})).status,409);
   const download=await post('pdf',{...preview,mail:false},'reader');
   assert.equal(download.status,200);assert.ok(!download.draft);
-  configured=false;
-  const draft=await post('pdf',preview);
-  assert.equal(draft.status,200);assert.ok(!draft.draft);assert.ok(draft.pdf);
-  configured=true;
+  assert.deepEqual(Object.keys(download).sort(),['filename','pdf','status']);
  });
- await t.test('an explicit send uses the inspected attachment once and only once',async()=>{
+ await t.test('draft attaches the preview unchanged, the old send endpoint is unavailable',async()=>{
   const p=await post('pdf',preview);
-  assert.equal(p.status,200);assert.ok(p.draft);assert.equal(outbox.length,0);
-  const send={...fields,draft:p.draft,from:'ignored@example.org',pdf:'ignored'};
-  assert.equal((await post('send',send,'other')).status,409);
-  assert.equal((await post('send',send,'reader')).status,409);
-  assert.equal((await post('send',{...send,subject:'A\r\nBcc: test@example.org'})).status,400);
-  assert.equal((await post('send',{...send,to:'a@example.org,b@example.org'})).status,400);
-  const responses=await Promise.all([post('send',send),post('send',send)]);
-  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
-  assert.equal(outbox.length,1);
-  const {mail,raw}=outbox[0];
-  assert.match(raw,/Content-Type: application\/pdf/);
-  assert.equal(mail.to,fields.to);assert.equal(mail.from,'versand@example.org');assert.equal(mail.replyTo,profile.email);
-  assert.equal(mail.attachments.length,1);assert.equal(mail.attachments[0].content.toString('base64'),p.pdf);
-  assert.equal(mail.attachments[0].content.subarray(0,5).toString(),'%PDF-');
+  assert.equal(p.status,200);
+  assert.deepEqual(Object.keys(p).sort(),['filename','pdf','status']);
+  const raw=await emlDraft(fields,p.filename,p.pdf).text();
+  assert.doesNotMatch(raw,/^(?:From|Cc|Bcc|Reply-To):/im);
+  const [headers,body,file]=raw.split(/^--sb-[\da-f-]+(?:--)?\r\n/gm);
+  assert.ok(headers.includes('To: '+fields.to+'\r\n'));
+  const decode=part=>Buffer.from(part.split('\r\n\r\n')[1],'base64');
+  assert.equal(decode(body).toString(),fields.message.replaceAll('\n','\r\n'));
+  assert.equal(decode(file).toString('base64'),p.pdf);
+  assert.equal(decode(file).subarray(0,5).toString(),'%PDF-');
+  assert.equal((await post('send',{...fields,draft:'obsolete'})).status,404);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action IN ('document.mailed','document.mailError')").get().n,0);
  });
- await t.test('changes and expiration invalidate an open send window',async()=>{
-  const p=await post('pdf',preview);
-  save.run('offers','offers',JSON.stringify([{...quote,discount:2}]),new Date().toISOString());
-  assert.equal((await post('send',{...fields,draft:p.draft})).status,409);
-  save.run('offers','offers',JSON.stringify([quote]),new Date().toISOString());
-  const again=await post('pdf',preview);
-  now+=601000;
-  assert.equal((await post('send',{...fields,draft:again.draft})).status,409);
-  assert.equal(outbox.length,1);
- });
- await t.test('order-only users can send confirmations and mail errors are safe to display',async()=>{
+ await t.test('only an authorised order user can prepare the current confirmation',async()=>{
   const payload={area:'orders',mode:'plant',id:'o',revision:1,mail:true};
   assert.equal((await post('pdf',payload)).status,403);
   assert.equal((await post('pdf',{...payload,revision:2},'orders')).status,409);
   const p=await post('pdf',payload,'orders');
+  assert.equal(p.status,200);
   assert.match(p.filename,/^Auftragsbestätigung AU-/);
-  assert.equal((await post('send',{...mailFields(order,profile),draft:p.draft},'orders')).status,200);
-  rejectMail=true;
-  const again=await post('pdf',payload,'orders');
-  const bad=await post('send',{...fields,draft:again.draft},'orders');
-  assert.equal(bad.status,502);assert.doesNotMatch(bad.error,/private smtp detail/);
-  assert.equal(outbox.length,2);
+  assert.deepEqual(Object.keys(p).sort(),['filename','pdf','status']);
  });
- await t.test('history is limited to the allowed tool and excludes the recipient and text',async()=>{
+ await t.test('historical delivery events remain limited to the allowed tool',async()=>{
+  audit(db,'writer','a','document.mailed','offers:'+quote.number);
+  audit(db,'orders','a','document.mailed','orders:'+order.number);
+  audit(db,'orders','a','document.mailError','orders:'+order.number);
   const rows=await new Promise((resolve,reject)=>{
    http.get({hostname:'127.0.0.1',port:app.address().port,path:'/api/company/users/history',
     headers:{Host:'localhost',...auth.orders}},res=>{
