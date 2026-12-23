@@ -1,7 +1,6 @@
 import {documentTitle} from './document-data.mjs';
 
-// Exactly one mailbox. Display names, lists and control characters do not
-// belong in this form. This check also runs on the server.
+// Accept a single mailbox only. Never interpret a name or a list as headers.
 export function singleAddress(value){
  if(typeof value!=='string'||value.length>254||/[\r\n]/.test(value))return false;
  const [local,domain,...rest]=value.split('@');
@@ -10,7 +9,7 @@ export function singleAddress(value){
 }
 export function mailFields(doc,profile){
  const order=doc.documentType==='order',title=documentTitle(doc);
- const subject=[title,doc.project].filter(Boolean).join(' – ').replace(/\s+/g,' ').trim().slice(0,200);
+ const subject=[title,doc.project].filter(Boolean).join(' – ').replace(/\s+/g,' ').trim().slice(0,200).toWellFormed();
  const greeting=doc.contact?'Guten Tag '+doc.contact:'Guten Tag';
  const intro=order?'Vielen Dank für Ihren Auftrag. Im Anhang erhalten Sie unsere Auftragsbestätigung.':'Vielen Dank für Ihre Anfrage. Im Anhang erhalten Sie unsere Offerte.';
  const message=[greeting,intro,'Bei Fragen stehen wir Ihnen gerne zur Verfügung.','Freundliche Grüsse'+(profile.name?'\n'+profile.name:'')].join('\n\n');
@@ -34,18 +33,39 @@ function encodedSubject(subject){
 }
 const fold=s=>s.match(/.{1,76}/g).join('\r\n');
 
-// An RFC 822 draft is useful with Outlook and Thunderbird even if a company
-// has no SMTP account. mailto: itself cannot carry attachments.
-export function emlDraft({to,subject,message},filename,attachment){
- if(!singleAddress(to)||!subject.trim()||/[\r\n]/.test(subject)||!message.trim())throw Error('Bitte Empfänger, Betreff und Nachricht prüfen.');
+export function validFields({to,subject,message}){
+ return singleAddress(to)&&!!subject.trim()&&subject.length<=200&&!/[\r\n]/.test(subject)&&
+  !!message.trim()&&message.length<=10000;
+}
+const check=fields=>{
+ if(!validFields(fields))throw Error('Bitte Empfänger, Betreff und Nachricht prüfen.');
+};
+const crlf=value=>value.replace(/\r\n?|\n/g,'\r\n');
+
+// mailto opens a composer but has no portable attachment support. It is only
+// offered as an explicit fallback for clients that cannot edit .eml files.
+export function mailtoDraft(fields){
+ check(fields);
+ const [local,domain]=fields.to.split('@');
+ const address=encodeURIComponent(local)+'@'+domain;
+ return 'mailto:'+address+'?subject='+encodeURIComponent(fields.subject.toWellFormed())+
+  '&body='+encodeURIComponent(crlf(fields.message.toWellFormed()));
+}
+
+// X-Unsent asks Outlook to open the message for editing. Omitting From lets
+// the person composing the email choose their own account in the mail app.
+export function emlDraft(fields,filename,attachment){
+ check(fields);
+ const {to,subject,message}=fields;
  const boundary='sb-'+crypto.randomUUID();
- const safe=filename.replace(/[^\w. -]/g,'_');
+ const safe=filename.replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue')
+  .normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\w. -]/g,'_');
  return new Blob([[
   'X-Unsent: 1','To: '+to,'Subject: '+encodedSubject(subject),'MIME-Version: 1.0',
   `Content-Type: multipart/mixed; boundary="${boundary}"`,'','--'+boundary,
   'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',
-  fold(encode(message.replace(/\r?\n/g,'\r\n'))),'--'+boundary,
-  'Content-Type: application/pdf','Content-Transfer-Encoding: base64',
+  fold(encode(crlf(message))),'--'+boundary,
+  `Content-Type: application/pdf; name="${safe}"`,'Content-Transfer-Encoding: base64',
   `Content-Disposition: attachment; filename="${safe}";`,
   " filename*=UTF-8''"+encodeURIComponent(filename),'',fold(attachment),'--'+boundary+'--',''
  ].join('\r\n')],{type:'message/rfc822'});

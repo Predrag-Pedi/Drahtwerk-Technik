@@ -1,6 +1,6 @@
 import {api,account,can,companyProfile,serverMode} from '../platform/client.mjs';
 import {attachmentName,documentTitle} from './document-data.mjs';
-import {mailFields,singleAddress,emlDraft,base64} from './mail-data.mjs';
+import {mailFields,validFields,singleAddress,mailtoDraft,emlDraft,base64} from './mail-data.mjs?v=20261223-2';
 
 export const mayMail=area=>can(area,true)&&!account?.support;
 const download=(blob,name)=>{
@@ -11,100 +11,85 @@ async function prepare(doc,mode,profile,mail){
  const order=doc.documentType==='order',area=order?'orders':'offers';
  if(serverMode){
   try{
-   const result=await api('/company/document-mail/pdf',{method:'POST',body:{area,id:doc.id,mode,mail,
+   const {filename,pdf}=await api('/company/document-mail/pdf',{method:'POST',body:{area,id:doc.id,mode,mail,
     ...(order?{revision:doc._revision}:{source:doc})}});
-   const bytes=Uint8Array.from(atob(result.pdf),char=>char.charCodeAt(0));
-   return {...result,blob:new Blob([bytes],{type:'application/pdf'})};
+   const bytes=Uint8Array.from(atob(pdf),char=>char.charCodeAt(0));
+   return {filename,pdf,blob:new Blob([bytes],{type:'application/pdf'})};
   }catch(e){
-   // A downloaded local copy must remain possible even during a save conflict.
-   // Never use a local attachment for direct delivery.
+   // Keep manual PDF downloads available during a save conflict, but never
+   // create a draft from a stale document or after an access error.
    if(mail&&e.status!==503)throw e;
   }
  }
  const {exportOfferPdf}=await import('./offer-pdf.mjs?v=20261223');
  const blob=await exportOfferPdf(doc,mode,{profile});
- return {filename:attachmentName(doc),blob,pdf:mail?base64(new Uint8Array(await blob.arrayBuffer())):null,local:true};
+ return {filename:attachmentName(doc),blob,pdf:mail?base64(new Uint8Array(await blob.arrayBuffer())):null};
 }
 
-export async function documentAction(doc,mode,mail=false,notify=()=>{}){
- const profile=doc.documentType==='order'&&doc.companyProfile||companyProfile();
- const attachment=await prepare(doc,mode,profile,mail);
- if(!mail){download(attachment.blob,attachment.filename);return;}
- compose(doc,profile,attachment,notify);
+function saveDraft(fields,{filename,pdf}){
+ download(emlDraft(fields,filename,pdf),filename.replace(/\.pdf$/i,'.eml'));
+ return 'Die .eml-Datei in Outlook öffnen und dort auf «Senden» klicken. Das PDF ist bereits angehängt.';
 }
-function compose(doc,profile,attachment,notify){
+
+export async function documentAction(doc,mode,action){
+ const profile=doc.documentType==='order'&&doc.companyProfile||companyProfile();
+ const attachment=await prepare(doc,mode,profile,action!=='pdf');
+ if(action==='pdf'){
+  download(attachment.blob,attachment.filename);
+  return 'Der PDF-Download wurde gestartet.';
+ }
  const defaults=mailFields(doc,profile);
+ if(action==='draft'&&validFields(defaults))return saveDraft(defaults,attachment);
+ compose(doc,defaults,attachment);
+ return '';
+}
+
+function compose(doc,defaults,attachment){
  const dialog=document.createElement('dialog');
  dialog.className='sb-document-mail';dialog.dataset.uiText='';dialog.setAttribute('aria-labelledby','sbMailTitle');
  dialog.innerHTML=`<form>
- <header><div><span class="mail-doc" translate="no"></span><h2 id="sbMailTitle">Per E-Mail versenden</h2></div>
+ <header><div><span class="mail-doc" translate="no"></span><h2 id="sbMailTitle">E-Mail-Entwurf bearbeiten</h2></div>
  <button type="button" class="mail-close" aria-label="Schliessen">×</button></header>
  <div class="mail-content">
- <div class="mail-addresses"><span>Von</span><strong translate="no"></strong></div>
- <div class="mail-addresses"><span>Antwort an</span><strong translate="no"></strong></div>
  <label>Empfänger<input name="to" autocomplete="off" placeholder="name@beispiel.ch" type="email" required maxlength="254"></label>
  <label>Betreff<input name="subject" required maxlength="200"></label>
- <label>Nachricht<textarea name="message" required maxlength="10000" rows="7"></textarea></label>
+ <label>Nachricht<textarea name="message" required maxlength="10000" rows="8"></textarea></label>
  <div class="mail-file"><b>PDF</b><div><strong translate="no"></strong><small></small></div><a target="_blank" rel="noopener">PDF prüfen</a></div>
- <p class="mail-note" role="status"></p><p class="mail-error" role="alert"></p>
+ <p class="mail-note" role="status">Die .eml-Datei enthält das PDF. Du sendest die Nachricht in Outlook oder deinem Mailprogramm.</p>
+ <details class="mail-alternative"><summary>Falls sich die .eml-Datei nicht bearbeiten lässt</summary>
+ <p>Öffne dein Mailprogramm direkt. Bei dieser Variante musst du das PDF selbst anhängen.</p>
+ <div><a class="mail-pdf">PDF herunterladen</a><button type="button" class="mail-app">Mailprogramm öffnen</button></div></details>
+ <p class="mail-error" role="alert"></p>
  </div>
  <footer><button class="mail-cancel" type="button">Abbrechen</button>
- <button class="mail-eml" type="button">Entwurf mit PDF</button>
- <button class="mail-send" type="button">E-Mail senden</button></footer></form>`;
+ <button class="mail-eml mail-primary" type="submit">Entwurf mit PDF herunterladen</button></footer></form>`;
  const q=selector=>dialog.querySelector(selector),form=q('form'),controls=form.elements;
- const send=q('.mail-send'),draft=q('.mail-eml'),error=q('.mail-error');
- const [from,reply]=dialog.querySelectorAll('.mail-addresses');
+ const error=q('.mail-error');
  q('.mail-doc').textContent=documentTitle(doc);
  for(const [k,value] of Object.entries(defaults))controls.namedItem(k).value=value;
- const direct=Boolean(attachment.draft);
- from.hidden=!direct;reply.hidden=!direct||!attachment.replyTo||attachment.replyTo===attachment.from;
- from.lastElementChild.textContent=attachment.from||'';reply.lastElementChild.textContent=attachment.replyTo||'';
  const url=URL.createObjectURL(attachment.blob);
- q('.mail-file a').href=url;
+ q('.mail-file a').href=q('.mail-pdf').href=url;
+ q('.mail-pdf').download=attachment.filename;
  q('.mail-file strong').textContent=attachment.filename;
  q('.mail-file small').textContent=Math.ceil(attachment.blob.size/1024)+' KB';
- send.hidden=!direct;
- if(!direct){
-  draft.classList.add('mail-primary');
-  q('.mail-note').textContent=attachment.local?'Direktversand ist hier nicht verfügbar. Den Entwurf mit PDF im E-Mail-Programm öffnen und dort senden.':'Für diesen Betrieb ist kein Mailserver eingerichtet. Den Entwurf mit PDF im E-Mail-Programm öffnen und dort senden.';
- }else{
-  q('.mail-note').textContent='Bitte Empfänger und PDF vor dem Senden prüfen.';
- }
- let busy=false;
- function close(){if(!busy)dialog.close();}
- q('.mail-cancel').onclick=q('.mail-close').onclick=close;
- dialog.oncancel=e=>{if(busy)e.preventDefault();};
+ q('.mail-cancel').onclick=q('.mail-close').onclick=()=>dialog.close();
  dialog.onclose=()=>{URL.revokeObjectURL(url);dialog.remove();};
  function values(){
   error.textContent='';
   if(!form.reportValidity())return;
   const v=Object.fromEntries([...new FormData(form)].map(([k,value])=>[k,value.trim()]));
-  if(!singleAddress(v.to)||!v.subject||!v.message){error.textContent='Bitte Empfänger, Betreff und Nachricht prüfen.';return;}
+  if(!validFields(v)){error.textContent='Bitte Empfänger, Betreff und Nachricht prüfen.';return;}
   return v;
  }
- draft.onclick=()=>{
-  const v=values();if(!v||busy)return;
-  download(emlDraft(v,attachment.filename,attachment.pdf),attachment.filename.replace(/\.pdf$/i,'.eml'));
-  q('.mail-note').textContent='Entwurf heruntergeladen. Im E-Mail-Programm öffnen und dort senden.';
- };
- // Enter in the address or subject must never send a message by accident.
- form.onsubmit=event=>event.preventDefault();
- send.onclick=async()=>{
-  if(!direct||busy||send.disabled)return;
+ form.onsubmit=event=>{
+  event.preventDefault();
   const v=values();if(!v)return;
-  busy=true;send.textContent='Wird gesendet …';
-  for(const input of controls)input.disabled=true;
-  try{
-   const result=await api('/company/document-mail/send',{method:'POST',body:{...v,draft:attachment.draft}});
-   if(!result.sent)throw Error();
-   dialog.close();notify('Der Mailserver hat die E-Mail angenommen.');
-  }catch(e){
-   error.textContent=e.status?e.message:'Versand unklar. Bitte vor einem erneuten Versuch den Versand prüfen.';
-   for(const input of controls)input.disabled=false;
-   send.disabled=e.status!==400;
-   send.textContent='E-Mail senden';
-  }finally{busy=false;}
+  q('.mail-note').textContent=saveDraft(v,attachment);
+ };
+ q('.mail-app').onclick=()=>{
+  const v=values();
+  if(v)location.href=mailtoDraft(v);
  };
  document.body.append(dialog);dialog.showModal();
- (defaults.to?controls.namedItem('message'):controls.namedItem('to')).focus();
+ controls.namedItem(singleAddress(defaults.to)?'message':'to').focus();
 }

@@ -17,7 +17,6 @@
   },
   "dependencies": {
     "@expo-google-fonts/open-sans": "0.4.2",
-    "@napi-rs/canvas": "1.2.1",
-    "nodemailer": "11.1.0"
+    "@napi-rs/canvas": "1.2.1"
   }
 }
