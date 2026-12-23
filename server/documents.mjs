@@ -1,3 +1,4 @@
+import {saveTrackedRecord} from './changes.mjs';
 import {checkOrderTrips} from './planning-orders.mjs';
 import {receiveMaterials} from '../platform/material-model.mjs';
 import {randomUUID} from 'node:crypto';
@@ -20,7 +21,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   const old=record(s.company.id,area,id),data=JSON.stringify(value);
   if(companyStorageBytes(db,s.company.id)-(old?Buffer.byteLength(old.data):0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');
   const revision=(old?.revision||0)+1;
-  db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date(clock()).toISOString());
+  saveTrackedRecord(db,s,clock,area,id,old,value,data,revision);
   return {value,revision};
  }
  function atomic(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
@@ -34,7 +35,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
  const numbering=numberingService({db,clock,settings,write,atomic,body,json,requireArea,freshSession,manager});
  // Allocate new customer/report numbers and write the document in one transaction.
  function saveRecord(current,area,id,b,old,save){
-  if(!b.allocation)return save();
+  if(!b.allocation)return atomic(save);
   if(old||!['customers','reports'].includes(area)||!b.value||typeof b.value!=='object'||b.value.number)fail(400,'Ungültige Nummernanforderung.');
   return atomic(()=>{
    const kind=area==='reports'?'report':'customer';

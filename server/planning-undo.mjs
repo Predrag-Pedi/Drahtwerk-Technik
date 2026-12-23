@@ -1,3 +1,4 @@
+import {recordChanges} from './changes.mjs';
 import {randomUUID} from 'node:crypto';
 import {digest,fail} from './security.mjs';
 import {audit} from './db.mjs';
@@ -41,6 +42,7 @@ export function bookingUndo({db,clock,save,setDeliveryDate,requireArea}) {
       fail(409,'Rückgängig nicht mehr möglich. Die Planung wurde geändert oder die Zeit ist abgelaufen.');
     const {before,created,order}=JSON.parse(row.changes);
     for(const id of created) {
+      recordChanges(db,s,clock,'planningEvents',id,event.get(company,id)?.data,undefined);
       remove.run(company,id);
       audit(db,s.user.id,company,'planning.undo',id);
     }

@@ -1,3 +1,4 @@
+import {changeNotice} from '../platform/change-notice.mjs';
 import {documentAction,mayMail} from './document-mail.mjs?v=20261223-2';
 import {projectView} from '../platform/project-view.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
@@ -24,6 +25,7 @@ const offers=offerCollection({read:()=>read('offers'),write:value=>write('offers
 let catalogLoaded=false, catalogLoading=false;
 let replacingPosition=null;
 let linkedOrders=[],orderBusy=false;
+$('catalogDrawer').addEventListener('toggle',()=>{if($('catalogDrawer').open)changeNotice($('createArticle').parentElement,'catalog');});
 const panels=workspace({onClose:()=>{if(!$('catalogDrawer').open||!$('partDrawer').open)replacingPosition=null;renderOffers();}});
 const notice=t=>panels.notify(t);
 const currentPlant=()=>doc.plants.find(p=>p.id===selectedPlant),currentPart=()=>currentPlant().parts.find(p=>p.id===selectedPart);
@@ -35,7 +37,7 @@ async function save(){
 }
 function download(name,content,type='application/json'){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 const filename=()=>[doc.number||'Offerte',doc.project||doc.customer||'Angebot'].join(' - ').replace(/[^\p{L}\p{N} ._-]/gu,'_');
-function choose(d){doc=d;projects.edit(d.id);selectedPlant=d.plants[0].id;selectedPart=d.plants[0].parts[0].id;draw();}
+function choose(d){doc=d;changeNotice($('createOrder').parentElement,'offers',d.id);projects.edit(d.id);selectedPlant=d.plants[0].id;selectedPart=d.plants[0].parts[0].id;draw();}
 function options(){const select=$('offers');select.innerHTML=offers.documents.map(d=>`<option value="${esc(d.id)}">${esc([d.number,d.project||d.customer||'Neue Offerte'].filter(Boolean).join(' · '))}</option>`).join('');select.value=doc.id;}
 function form(root,obj,fields,onchange){root.replaceChildren();for(const [key,title,type='text',wide=false] of fields){const l=document.createElement('label');l.textContent=title;if(wide)l.className='wide';const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=obj[key]??'';input.dataset.field=key;input.setAttribute('aria-label',title);if(type==='number'){input.min='0';input.step='any';if(['discount','vatRate'].includes(key))input.max='100';}input.onchange=()=>{if(type==='number'){const n=number(input.value);if(n===null||n<0||(['discount','vatRate'].includes(key)&&n>100)){input.value=obj[key]??'';notice('Bitte eine gültige positive Zahl eingeben (Rabatt und MWST höchstens 100 %).');return;}obj[key]=n;}else{
  // A manually changed recipient must not inherit the previous contact's mailbox.

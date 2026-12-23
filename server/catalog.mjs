@@ -1,3 +1,4 @@
+import {logChange} from './changes.mjs';
 import {randomUUID} from 'node:crypto';
 import {fail} from './security.mjs';
 import {audit} from './db.mjs';
@@ -47,7 +48,9 @@ export function catalogHandler({db,body,json,freshSession,requireArea,clock}){
     if(sum.count!==u.count||(sum.chunks&&(sum.first!==0||sum.last!==sum.chunks-1)))fail(400,'Import ist unvollständig. Der bisherige Katalog bleibt erhalten.');
     const previous=head(company),old=legacy(company);if(companyStorageBytes(db,company)-(previous?.bytes||0)-(old?.bytes||0)+sum.bytes>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht (500 MB).');
     const next=u.revision+1;db.prepare('INSERT INTO catalog_heads VALUES (?,?,?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET upload_id=excluded.upload_id,revision=excluded.revision,count=excluded.count,chunks=excluded.chunks,bytes=excluded.bytes').run(company,u.id,next,sum.count,sum.chunks,sum.bytes);
-    db.prepare("DELETE FROM records WHERE company_id=? AND area='offers' AND id='catalog'").run(company);if(previous)remove(previous.upload_id);audit(db,s.user.id,company,'catalog.imported',String(sum.count));db.exec('COMMIT');json(res,{ok:true,revision:next,count:sum.count});return true;
+    db.prepare("DELETE FROM records WHERE company_id=? AND area='offers' AND id='catalog'").run(company);if(previous)remove(previous.upload_id);
+    logChange(db,s,clock,'catalog','catalog','Artikelstamm',[{field:'Katalogimport',action:'changed',from:String(previous?.count??0),to:String(sum.count)}]);
+    audit(db,s.user.id,company,'catalog.imported',String(sum.count));db.exec('COMMIT');json(res,{ok:true,revision:next,count:sum.count});return true;
    }catch(e){db.exec('ROLLBACK');throw e;}
   }
   fail(405,'Katalogaktion nicht erlaubt.');

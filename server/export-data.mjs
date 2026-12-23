@@ -37,6 +37,9 @@ export function exportCompany(source,id,parent){
   }
   rows('catalog',`SELECT c.seq,c.data FROM catalog_heads h JOIN catalog_chunks c ON h.upload_id=c.upload_id
    WHERE h.company_id=? ORDER BY c.seq`,r=>({seq:r.seq,items:JSON.parse(r.data)}));
+  if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tool_changes'").get()){
+   rows('tool_changes','SELECT * FROM tool_changes WHERE company_id=? ORDER BY id',r=>({...r,details:JSON.parse(r.details)}));
+  }
   rows('activity',`SELECT at,actor,action,target FROM audit WHERE company_id=? AND action NOT LIKE 'support.%' ORDER BY id`);
   rows('workshop_files','SELECT * FROM workshop_files WHERE company_id=?',({bytes,...row})=>{
    const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[row.mime]||'bin';

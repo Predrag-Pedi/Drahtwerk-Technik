@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {projectView} from './project-view.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {materialStatus,materialLabel} from './material-model.mjs';
@@ -62,6 +63,7 @@ async function showLinks(d){
 }
 function openDocument(d,button){
  rememberDocument('orders',d.id);
+ changeNotice($('projectOwner'),'orders',d.id);
  selected=d;dirty=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
  projects.edit(d.id);
  showLinks(d);

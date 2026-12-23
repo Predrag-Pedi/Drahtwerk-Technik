@@ -1,3 +1,4 @@
+import {changeNotice} from '../platform/change-notice.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {ready,calculationBusy,captureCalculation,restoreCalculation,resetCalculation} from './app.mjs?v=20261119-9';
 import {projectRepository,projectSummary} from './projects.mjs?v=20261119-9';
@@ -18,13 +19,13 @@ function render(){
 }
 async function refresh(){records=await projectRepository.list();render();}
 function lock(value){working=value;document.querySelector('.heat-editor-content').inert=value;controls();}
-function show(){editor.showModal();document.body.classList.add('heat-editor-open');document.querySelector('.heat-editor-content').scrollTop=0;}
+function show(){changeNotice(editor.querySelector('.heat-editor-content'),'heat',current?.id||null);editor.showModal();document.body.classList.add('heat-editor-open');document.querySelector('.heat-editor-content').scrollTop=0;}
 async function create(){if(working||calculationBusy())return;applying=true;try{resetCalculation();current=null;changed=true;$('heatEditorTitle').textContent='Neue Wärmeberechnung';saveState('Noch nicht gespeichert');show();}finally{applying=false;controls();}}
 async function open(id){if(working||calculationBusy())return;lock(true);applying=true;try{const record=await projectRepository.load(id);if(!record)throw Error('Diese Berechnung ist nicht mehr verfügbar.');await restoreCalculation(record.snapshot);current=record;changed=false;$('heatEditorTitle').textContent=record.title;saveState('Gespeichert am '+date(record.updatedAt));show();}catch(e){$('heatListStatus').textContent='Öffnen nicht möglich: '+e.message;}finally{applying=false;lock(false);}}
 async function save(){
  if(working||calculationBusy())return;
  lock(true);saveState('Wird gespeichert …');
- try{const snapshot=captureCalculation();const now=new Date().toISOString();const record={id:current?.id||crypto.randomUUID(),createdAt:current?.createdAt||now,updatedAt:now,...projectSummary(snapshot),snapshot};await projectRepository.save(record);current=record;changed=false;$('heatEditorTitle').textContent=record.title;saveState('Gespeichert am '+date(now));try{await refresh();}catch{saveState('Gespeichert. Übersicht bitte nach dem Schliessen neu laden.');}}
+ try{const snapshot=captureCalculation();const now=new Date().toISOString();const record={id:current?.id||crypto.randomUUID(),createdAt:current?.createdAt||now,updatedAt:now,...projectSummary(snapshot),snapshot};await projectRepository.save(record);if(!current)changeNotice(editor.querySelector('.heat-editor-content'),'heat',record.id);current=record;changed=false;$('heatEditorTitle').textContent=record.title;saveState('Gespeichert am '+date(now));try{await refresh();}catch{saveState('Gespeichert. Übersicht bitte nach dem Schliessen neu laden.');}}
  catch(e){saveState('Speichern fehlgeschlagen: '+e.message+' Bitte erneut versuchen; der Entwurf bleibt geöffnet.');}
  finally{lock(false);}
 }

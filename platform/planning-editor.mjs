@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {availability} from './planning-availability.mjs';
 import {initTrip,tripFields} from './planning-trip.mjs';
 import {vehicleConflict,transfer} from './planning-resources.mjs';
@@ -196,6 +197,7 @@ export function openTeam({state,save,id,onAdded}) {
         <div class="modal-foot"><button type="button" data-close>Schliessen</button><button type="submit" class="primary">Speichern</button></div>
       </form>
     </div>`;
+  if(id)changeNotice(dialog.querySelector('.modal-head').nextElementSibling,'planning','planningStaff:'+id);
   show(dialog);
   if ($('importTeam')) $('importTeam').onclick=()=>importTeam({state,save,available});
   const list=dialog.querySelector('.team-list');
@@ -547,6 +549,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
     });
   };
   updateSource();
+  if(event?.id)changeNotice(dialog.querySelector('form'),'planning','planningEvents:'+event.id);
   show(dialog);
 }
 

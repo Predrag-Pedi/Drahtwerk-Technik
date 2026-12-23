@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {pickLeader} from './project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {can,account,listRecords,writeRecord} from './client.mjs';
@@ -106,6 +107,7 @@ async function save(value){
 
 function openCustomer(record,trigger){
  if(busy)return;returnFocus=trigger;current=structuredClone(record);dirty=false;notice('');renderEditor();
+ changeNotice($('customerReadOnly'),'customers',current.id);
  $('customerEditor').showModal();$('customerEditor').scrollTop=0;
  if(!rows.some(r=>r.id===current.id))$('customerForm').elements.namedItem('company_name').focus();
 }

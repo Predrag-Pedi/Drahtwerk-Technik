@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {findStaff} from './planning-finder.mjs';
 import {openReservation} from './planning-vehicle.mjs';
 import {openResources} from './planning-team.mjs';
@@ -53,6 +54,7 @@ function chosenStaff() {
 function receive(data) {
   sortStaff(data);
   state=data;
+  changeNotice($('orderFilter'),'planning');
   if(state.own&&fleet)fleet=month=false;
   if(!data.accounts&&lastUndo)showUndo(null);
   const order=state.orders.find(o=>o.id===orderId);

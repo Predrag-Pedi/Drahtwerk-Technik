@@ -1,3 +1,4 @@
+import {logChange} from './changes.mjs';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {leadersFor} from './project-leaders.mjs';
@@ -62,6 +63,8 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
   db.prepare(`INSERT INTO project_owners VALUES(?,?,?,?,?) ON CONFLICT(company_id,kind,document_id)
     DO UPDATE SET leader_id=excluded.leader_id,revision=excluded.revision`).run(company,kind,b.id,b.leaderId,revision);
   const old=leaders.find(l=>l.id===b.previous)?.name||(b.previous?'Inaktiv':'Ohne Zuordnung');
+  if(b.previous!==b.leaderId)logChange(db,current,clock,area,b.id,doc.number,
+    [{field:'Projektleitung',action:'changed',from:old,to:leader?.name||'Ohne Zuordnung'}]);
   audit(db,current.user.id,company,area+'.leader',[doc.number,old+' → '+(leader?.name||'Ohne Zuordnung')].join(' · '));
   return {id:b.id,leaderId:b.leaderId,revision};
  }

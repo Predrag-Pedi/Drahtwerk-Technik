@@ -7,7 +7,12 @@ export const publicPage=()=>typeof location!=='undefined'&&(['/','/home.html','/
 export async function api(path,{method='GET',body,timeoutMs=0,signal,keepalive=false}={}){
  const company=managementRequest(path)?managedCompany(account):account?.company;
  const {response,result}=await requestJSON('/api'+path,{method,keepalive,credentials:'same-origin',cache:'no-store',headers:{...(body!==undefined?{'Content-Type':'application/json'}:{}),...(account?{'X-CSRF-Token':account.csrf,'X-Company-Id':company?.id||'','X-User-Id':account.user.id,'X-Support-Id':account.support?.id||''}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})},{timeoutMs,signal});
- if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){expired(result?.reason);}throw e;}return result;
+ if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){expired(result?.reason);}throw e;}
+ if(method!=='GET'&&typeof document!=='undefined'&&(
+  path.startsWith('/records/')||/^\/company\/(orders|workshop|catalog|inventory|planning)(\/|$)/.test(path)&&
+  !/\/(view|preview|availability|chunks|files)(\/|$)/.test(path)||method==='PATCH'&&path.startsWith('/company/project-view/')))
+  document.dispatchEvent?.(new Event('sb-data-written'));
+ return result;
 }
 let leaving=false,handledDraft=false;
 function expired(reason){
