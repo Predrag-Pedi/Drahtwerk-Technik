@@ -1,4 +1,4 @@
-import {offerHTML} from './offer-document.mjs?v=20261119-9';
+import {offerHTML} from './offer-document.mjs?v=20261223';
 import {description} from './core.mjs?v=20261111-16';
 import {offerItemName} from './sbr.mjs?v=20261111-8';
 export function textTargets(doc){
@@ -23,7 +23,7 @@ export function editOfferTexts(doc,mode,onSave){
  const title=document.createElement('h2');title.textContent='Angebotstexte bearbeiten';head.append(title);
  const body=document.createElement('div');body.className='drawer-body';
  const hint=document.createElement('p');hint.textContent='Blaue Textbereiche anklicken, ändern oder mit zusätzlichen Absätzen ergänzen. Preise und Mengen bleiben berechnet. Manuell angepasste Beschreibungen werden als eigener Angebotstext gespeichert.';body.append(hint);
- const preview=document.createElement('div');preview.innerHTML=offerHTML(doc,mode,true);body.append(preview);
+ const preview=document.createElement('div');preview.translate=false;preview.innerHTML=offerHTML(doc,mode,true);body.append(preview);
  const foot=document.createElement('div');foot.className='drawer-foot bar';
  const save=document.createElement('button');save.className='primary';save.textContent='Texte übernehmen';
  const cancel=document.createElement('button');cancel.textContent='Abbrechen';

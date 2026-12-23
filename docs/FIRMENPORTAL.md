@@ -4,14 +4,15 @@ Diese Erweiterung ergänzt die vorhandenen Werkzeuge um eine echte Anmeldung und
 
 ## Erster Test
 
-Node.js 24 wird benötigt; es gibt keine zusätzlich zu installierenden npm-Pakete. Im Projektordner:
+Node.js 24 und npm werden benötigt. Führe im Projektordner folgende Befehle aus.
 
 ```sh
+npm ci --omit=dev
 npm run admin:init
 npm start
 ```
 
-Das erste Kommando legt interaktiv dein persönliches Entwicklerkonto an. Es gibt kein voreingestelltes Passwort. Öffne danach `http://127.0.0.1:4173`. Die öffentliche SchaltBase-Startseite zeigt automatisch laufende, stumme Produktbeispiele für Schema mit Makros, eigenständige Dispo, Schema → Dispo und Offerten. Weitere Beispiele zeigen Schienenrechner, EW-Unterlagen, Aufbauabstände, Drahtfarben, technische Tabellen und Wärmeberechnung. Es sind animierte Beispieloberflächen mit Zeichnungen aus dem CAD-Werkzeug, keine Bildschirmaufnahmen. Die CAD-Bilder lassen sich mit `node tools/build-home-demos.mjs` aus öffentlichen Beispieldaten neu erzeugen. Die Demos verwenden keine Kundendaten oder Schreibzugriffe. Sie pausieren ausserhalb des sichtbaren Bereichs und in ausgeblendeten Tabs; bei reduzierter Bewegung ist Autoplay ausgeschaltet. Globale und einzelne Pausentasten sowie eine Schritt-/Zeitleistensteuerung bleiben verfügbar. Die vier Hauptanwendungen werden automatisch nacheinander gezeigt, bis eine manuell gewählt wird. App-Name und Icon sind unabhängig von den Firmenangaben auf Dokumenten. Oben über «Anmelden» anmelden; danach öffnet sich das bekannte Werkzeug-Dashboard. Das Entwicklerkonto hat einen eigenen, getrennten Arbeitsbereich mit Vollzugriff. Unter «Lizenzen & Berechtigungen» einen Betrieb samt Firmenkürzel, Paket, Laufzeit und Benutzerplätzen anlegen, dann «Betrieb öffnen → Benutzer anlegen» verwenden. Beim Anlegen und Zurücksetzen eines Benutzers wählt der Plattformbetreiber zwischen «Selbst festlegen» (Startpasswort mit 8–256 Zeichen) und «Zufällig erzeugen» (43 Zeichen). Das Startpasswort wird einmal angezeigt und kann kopiert werden. Beim ersten Login muss der Benutzer es durch ein eigenes Passwort mit 12–256 Zeichen ersetzen; bis dahin bleiben Dashboard, Werkzeuge und Firmen-APIs gesperrt. Nach der Änderung meldet er sich mit dem neuen Passwort erneut an. Nur der Plattformbetreiber legt Benutzer an oder setzt Startpasswörter zurück.
+`npm run admin:init` legt interaktiv dein persönliches Entwicklerkonto an. Es gibt kein voreingestelltes Passwort. Öffne danach `http://127.0.0.1:4173`. Die öffentliche SchaltBase-Startseite zeigt automatisch laufende, stumme Produktbeispiele für Schema mit Makros, eigenständige Dispo, Schema → Dispo und Offerten. Weitere Beispiele zeigen Schienenrechner, EW-Unterlagen, Aufbauabstände, Drahtfarben, technische Tabellen und Wärmeberechnung. Es sind animierte Beispieloberflächen mit Zeichnungen aus dem CAD-Werkzeug, keine Bildschirmaufnahmen. Die CAD-Bilder lassen sich mit `node tools/build-home-demos.mjs` aus öffentlichen Beispieldaten neu erzeugen. Die Demos verwenden keine Kundendaten oder Schreibzugriffe. Sie pausieren ausserhalb des sichtbaren Bereichs und in ausgeblendeten Tabs; bei reduzierter Bewegung ist Autoplay ausgeschaltet. Globale und einzelne Pausentasten sowie eine Schritt-/Zeitleistensteuerung bleiben verfügbar. Die vier Hauptanwendungen werden automatisch nacheinander gezeigt, bis eine manuell gewählt wird. App-Name und Icon sind unabhängig von den Firmenangaben auf Dokumenten. Oben über «Anmelden» anmelden; danach öffnet sich das bekannte Werkzeug-Dashboard. Das Entwicklerkonto hat einen eigenen, getrennten Arbeitsbereich mit Vollzugriff. Unter «Lizenzen & Berechtigungen» einen Betrieb samt Firmenkürzel, Paket, Laufzeit und Benutzerplätzen anlegen, dann «Betrieb öffnen → Benutzer anlegen» verwenden. Beim Anlegen und Zurücksetzen eines Benutzers wählt der Plattformbetreiber zwischen «Selbst festlegen» (Startpasswort mit 8–256 Zeichen) und «Zufällig erzeugen» (43 Zeichen). Das Startpasswort wird einmal angezeigt und kann kopiert werden. Beim ersten Login muss der Benutzer es durch ein eigenes Passwort mit 12–256 Zeichen ersetzen; bis dahin bleiben Dashboard, Werkzeuge und Firmen-APIs gesperrt. Nach der Änderung meldet er sich mit dem neuen Passwort erneut an. Nur der Plattformbetreiber legt Benutzer an oder setzt Startpasswörter zurück.
 
 Alternativ in GitHub unter **Code → Codespaces → Create codespace** öffnen. Die beiliegende Devcontainer-Konfiguration stellt Node 24 und Port 4173 bereit. Der Server startet dort automatisch. Nur einmal `npm run admin:init` ausführen und dann den weitergeleiteten Port öffnen. Die gemeinsame Nutzung mit Mitarbeitern ist in [GITHUB-TESTPHASE.md](GITHUB-TESTPHASE.md) beschrieben. Die öffentliche HTTPS-Adresse wird aus den Codespaces-Umgebungsvariablen ermittelt. Den Port für den eigenen Test **privat** lassen. Ein Codespace ist eine Testumgebung, kein dauerhafter Kundenserver. Vor dem Löschen eine Datenbanksicherung herunterladen.
 
@@ -161,10 +162,29 @@ export HOST=127.0.0.1
 export PORT=4173
 export APP_ORIGIN=https://portal.example.ch
 export DATABASE_PATH=/srv/firmenportal-data/platform.sqlite
+npm ci --omit=dev
 npm start
 ```
 
 Die Umgebungsvariablen in der Prozessverwaltung des Servers hinterlegen; eine `.env` wird nicht automatisch eingelesen. Der spätere eigene Proxy muss den öffentlichen `Host` unverändert weitergeben, mindestens 64 MB Request-Grösse erlauben und HTTPS terminieren. Node bleibt auf Loopback. `APP_ORIGIN` enthält nur Schema und Host, ohne abschliessenden Schrägstrich. Nur in einem anhand der GitHub-Umgebung erkannten Codespace wird zusätzlich dessen Loopback-Tunnel akzeptiert: interner Host mit passendem Port, exakt passender `X-Forwarded-Host` und `X-Forwarded-Proto: https`. Fremde Hosts, Proxyketten und entfernte Clients werden abgewiesen. Mit einer Prozessverwaltung starten; keine SQLite-Datei über mehrere Serverinstanzen oder ein Netzwerk-Dateisystem teilen. Bei späterem horizontalem Ausbau kann die Datenzugriffsschicht auf PostgreSQL umgestellt werden.
+
+### Offerten und Auftragsbestätigungen per E-Mail
+
+Nach dem ersten Update mit dieser Funktion einmal im Projektordner `npm ci --omit=dev` ausführen und die Node-Anwendung bei Infomaniak neu starten. Das installiert den PDF-Renderer, Open Sans und Nodemailer. Die optionalen plattformspezifischen npm-Pakete müssen aktiviert bleiben. Die bestehende Datenbank benötigt keine Änderung.
+
+**Bedienung** – Öffne in der Offerte «Kalkulation & Export» und wähle die gewünschte Preisanzeige. Beim Auftrag findest du «Per E-Mail versenden» direkt neben «PDF herunterladen». Die E-Mail übernimmt die beim Dokument gespeicherte Adresse. Bei der Auswahl im Kundenstamm hat die Kontaktperson Vorrang, danach folgt die Firmenadresse. Fehlt beides, gib die Adresse ein. Änderungen im Versandfenster betreffen nur diese Nachricht. Prüfe den Anhang über «PDF prüfen».
+
+**Entwurf** – Ohne Mailserver bleibt «Entwurf mit PDF» verfügbar. Die Datei `.eml` enthält die Nachricht und das PDF. Öffne sie in einem Mailprogramm mit Unterstützung für `X-Unsent` und sende sie dort. Der Download allein verschickt nichts.
+
+**Direktversand** – Lege `SCHALTBASE_SMTP_ACCOUNTS` ausschliesslich in der geschützten Prozesskonfiguration der Node-Anwendung an. Der Wert ist ein JSON-Objekt mit der jeweiligen internen Betriebs-ID als Schlüssel. Verwende dafür den internen Wert `id` des Betriebs aus der Firmenverwaltung. So sieht ein Eintrag für ein freigegebenes Infomaniak-Postfach mit Platzhaltern aus.
+
+```json
+{"BETRIEBS_ID":{"host":"mail.infomaniak.com","port":465,"user":"versand@example.org","pass":"POSTFACH_PASSWORT","from":"versand@example.org"}}
+```
+
+Lege pro Betrieb nur das autorisierte Postfach fest. `from` muss als Absender freigegeben sein. Port 465 verwendet direkt TLS, Port 587 verlangt STARTTLS. Ist eine gültige Adresse im Firmenprofil hinterlegt, geht eine Antwort an diese Adresse. Ein Eintrag mit dem Schlüssel `*` erlaubt ausdrücklich einen gemeinsamen Absender für alle übrigen Firmen. Ohne diesen Eintrag können Betriebe ohne zugeordnetes Postfach weiterhin Entwürfe erstellen. Niemals echte Zugangsdaten im Repository, Browser oder in einer öffentlichen Datei hinterlegen. Nach Änderungen die Anwendung neu starten. Prüfe die Einrichtung mit einem eigenen Testpostfach.
+
+Für das Versandfenster ist das Schreibrecht am jeweiligen Werkzeug erforderlich. Im Supportzugriff ist der Versand gesperrt. Erst «E-Mail senden» übergibt die Nachricht an den Mailserver. Die Bestätigung bedeutet, dass der Mailserver die Nachricht angenommen hat. Der Betrieb sieht den Vorgang im Änderungsprotokoll ohne Nachrichtentext und E-Mail-Adresse. Pro Benutzer sind bis zu 20 Sendungen, pro Betrieb bis zu 100 in 15 Minuten möglich. Die Servervorschau ist auf 10 MB begrenzt und bleibt bis zu zehn Minuten im Speicher des Node-Prozesses. Bei einer Änderung des Dokuments, einer neuen Versandvorschau oder einem Neustart die Vorschau neu öffnen. Bei mehreren Node-Prozessen sind sitzungsgebundene Anfragen an denselben Prozess erforderlich.
 
 ### Sicherungen und Datenübergabe
 

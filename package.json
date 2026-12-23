@@ -14,5 +14,10 @@
     "db:check": "node server/restore-test.mjs",
     "company:export": "node server/company-export.mjs",
     "db:backup": "node server/backup.mjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/open-sans": "0.4.2",
+    "@napi-rs/canvas": "1.2.1",
+    "nodemailer": "11.1.0"
   }
 }

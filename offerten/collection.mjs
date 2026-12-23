@@ -8,6 +8,7 @@ export function offerCollection({read, write}) {
   return {
     get documents() { return documents; },
     get ready() { return ready; },
+    whenSaved() { return queue; },
     get pending() { return pending; },
     async load() {
       if (ready) return documents;
