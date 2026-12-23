@@ -1,3 +1,4 @@
+import {documentAction,mayMail} from './document-mail.mjs?v=20261223';
 import {projectView} from '../platform/project-view.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
@@ -5,17 +6,17 @@ import {mountMaterialActions,updateStockPreview,addCutEditor,refreshStock,stockB
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
 import {rememberDocument,savedLabel,serverMode,api,can} from '../platform/client.mjs';
 import {replaceItem} from './replace-item.mjs?v=20261111-9';
-import {editOfferTexts} from './offer-edit.mjs?v=20261111-16';
+import {editOfferTexts} from './offer-edit.mjs?v=20261223';
 import {SBR,AUFBAU,isSbr,sbrSnapshot} from './sbr.mjs?v=20261111-8';
 import {profileEditor,configuration} from './sbr-ui.mjs?v=20261111-7';
 import {filterCatalog} from './catalog-filters.mjs?v=20261110-11';
-import {offerHTML} from './offer-document.mjs?v=20261119-9';
+import {offerHTML} from './offer-document.mjs?v=20261223';
 import {isVSAS} from './vsas.mjs?v=20261110-9';
 import {workspace} from './workspace.mjs?v=20261110-1';
 import {ownArticle,articleSnapshot,validateArticle,articleMinutes} from './articles.mjs?v=20261111-6';
 import {OFFER_STATUSES,offerStatus,uid,offer,plant,part,money,number,line,totals,description,offerText,parseCSV,catalogRows,validateOffer} from './core.mjs?v=20261111-16';
 import {read,write} from './storage.mjs?v=20261125-1';
-import {offerCollection} from './collection.mjs';
+import {offerCollection} from './collection.mjs?v=20261223';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let doc,catalog=[],importedCatalog=[],ownCatalog=[],editingArticle=null,detailArticle=null,selectedPlant,selectedPart,limit=30,csvRows=null;
 const projects=projectView('offers',renderOffers);
@@ -36,7 +37,14 @@ function download(name,content,type='application/json'){const url=URL.createObje
 const filename=()=>[doc.number||'Offerte',doc.project||doc.customer||'Angebot'].join(' - ').replace(/[^\p{L}\p{N} ._-]/gu,'_');
 function choose(d){doc=d;projects.edit(d.id);selectedPlant=d.plants[0].id;selectedPart=d.plants[0].parts[0].id;draw();}
 function options(){const select=$('offers');select.innerHTML=offers.documents.map(d=>`<option value="${esc(d.id)}">${esc([d.number,d.project||d.customer||'Neue Offerte'].filter(Boolean).join(' · '))}</option>`).join('');select.value=doc.id;}
-function form(root,obj,fields,onchange){root.replaceChildren();for(const [key,title,type='text',wide=false] of fields){const l=document.createElement('label');l.textContent=title;if(wide)l.className='wide';const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=obj[key]??'';input.dataset.field=key;input.setAttribute('aria-label',title);if(type==='number'){input.min='0';input.step='any';if(['discount','vatRate'].includes(key))input.max='100';}input.onchange=()=>{if(type==='number'){const n=number(input.value);if(n===null||n<0||(['discount','vatRate'].includes(key)&&n>100)){input.value=obj[key]??'';notice('Bitte eine gültige positive Zahl eingeben (Rabatt und MWST höchstens 100 %).');return;}obj[key]=n;}else obj[key]=input.value;notice('');onchange?.();save();};l.append(input);root.append(l);}}
+function form(root,obj,fields,onchange){root.replaceChildren();for(const [key,title,type='text',wide=false] of fields){const l=document.createElement('label');l.textContent=title;if(wide)l.className='wide';const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=obj[key]??'';input.dataset.field=key;input.setAttribute('aria-label',title);if(type==='number'){input.min='0';input.step='any';if(['discount','vatRate'].includes(key))input.max='100';}input.onchange=()=>{if(type==='number'){const n=number(input.value);if(n===null||n<0||(['discount','vatRate'].includes(key)&&n>100)){input.value=obj[key]??'';notice('Bitte eine gültige positive Zahl eingeben (Rabatt und MWST höchstens 100 %).');return;}obj[key]=n;}else{
+ // A manually changed recipient must not inherit the previous contact's mailbox.
+ // Picking a contact fills the new mailbox after both name fields.
+ if(root===$('meta')&&['customer','contact'].includes(key)&&obj[key]!==input.value){
+  obj.customerEmail='';root.querySelector('[data-field=customerEmail]').value='';
+ }
+ obj[key]=input.value;
+ }notice('');onchange?.();save();};l.append(input);root.append(l);}}
 function subtotal(items){try{return 'CHF '+money(items.reduce((n,i)=>n+line(i,doc).total,0));}catch{return 'Preis offen';}}
 function renderOffers(){if(!offers.ready||!$('offerList'))return;const q=$('offerSearch').value.toLowerCase();const shown=offers.documents.filter(d=>projects.matches(d.id)&&[d.number,d.customer,d.project,projects.label(d.id),OFFER_STATUSES[offerStatus(d.status)]].join(' ').toLowerCase().includes(q));$('offerCount').textContent=offers.documents.length;$('plantCount').textContent=offers.documents.reduce((n,d)=>n+d.plants.length,0);$('articleCount').textContent=catalogLoaded?catalog.length:'…';$('resultCount').textContent=shown.length;
  $('offerList').innerHTML=shown.length?'<div class="scroll"><table class="offer-table"><thead><tr><th>OFFERTEN / OBJEKT</th><th>ERSTELLT</th><th>KUNDE</th><th class="amount-cell">TOTAL EXKL. MWST</th><th class="amount-cell gross-cell">TOTAL INKL. MWST</th></tr></thead><tbody>'+shown.map(d=>{let total,gross;try{const t=totals(d);total='CHF '+money(t.total);gross='CHF '+money(t.gross);}catch{total=gross='Preis offen';}return `<tr class="offer-status-row status-${offerStatus(d.status)}"><td><button class="offer-open" data-offer="${d.id}"><span class="offer-document" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="offer-identity"><span class="offer-number">${esc(d.number||'Ohne Nummer')}</span><span class="offer-sub">${esc(d.project||'Neues Objekt')}</span>${projects.label(d.id)?'<small class="project-line" translate="no">'+esc(projects.label(d.id))+'</small>':''}</span><span class="offer-status status-${offerStatus(d.status)}">${OFFER_STATUSES[offerStatus(d.status)]}</span></button></td><td class="date-cell">${esc(/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date.split('-').reverse().join('.'):d.date)}</td><td>${esc(d.customer||'–')}</td><td class="amount-cell"><span class="table-amount">${total}</span></td><td class="amount-cell gross-cell"><span class="table-amount">${gross}</span><span class="row-arrow" aria-hidden="true">↗</span></td></tr>`;}).join('')+'</tbody></table></div>':'<div class="empty offer-empty"><div class="empty-art" aria-hidden="true"><div class="empty-sheet"><span></span><i></i><i></i><i></i><b>+</b></div></div><p class="eyebrow">'+(offers.documents.length?'SUCHE ANPASSEN':'BEREIT FÜR DEIN NÄCHSTES PROJEKT')+'</p><h3>'+(offers.documents.length?'Keine passende Offerte':'Hier beginnt deine nächste Offerte.')+'</h3><p>'+(offers.documents.length?'Versuche eine andere Nummer, einen Kunden oder ein Objekt.':'Erstelle dein Angebot, gliedere deine Anlagen und füge Artikel hinzu.')+'</p><button class="primary" id="emptyAction">'+(offers.documents.length?'Alle Offerten anzeigen':'Erste Offerte erstellen <span aria-hidden="true">→</span>')+'</button></div>';
@@ -47,8 +55,11 @@ function renderTree(){const root=$('tree');root.innerHTML=doc.plants.map((p,i)=>
  $('partList').innerHTML=currentPlant().parts.map((s,j)=>`<div class="entity-row"><button class="entity-open" data-part="${s.id}"><strong>${j+1}. ${esc(s.name)}</strong><small>${s.items.length} Positionen</small></button><span class="sum">${subtotal(s.items)}</span><span>›</span></div>`).join('');$('partList').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{selectedPart=b.dataset.part;drawSelection();panels.open('partDrawer',currentPlant().name+' / '+currentPart().name);});$('target').textContent=replacingPosition?'Produkt ersetzen: '+replacingPosition.qty+' × '+replacingPosition.name:panels.isOpen('partDrawer')?'Artikel hinzufügen zu: '+currentPlant().name+' → '+currentPart().name:'Artikelstamm verwalten · Zum Einfügen zuerst eine Offerte und einen Anlagenteil öffnen.';
 }
 let pdfBusy=false;
-function calculate(){updateStockPreview(doc,linkedOrders.find(r=>r.value.sourceOfferId===doc.id)?.value);let text='';try{const t=totals(doc);$('totals').innerHTML=t.plants.map((p,i)=>`<p><span>${esc(doc.plants[i].name)}</span><strong>CHF ${money(p.total)}</strong></p>`).join('')+`<p><span>Rabatt ${doc.discount} %</span><span>−CHF ${money(t.discount)}</span></p><p class="grand"><span>Total exkl. MWST</span><span>CHF ${money(t.total)}</span></p><p><span>MWST ${money(t.vatRate)} %</span><span>CHF ${money(t.vat)}</span></p><p class="grand"><span>Total inkl. MWST</span><span>CHF ${money(t.gross)}</span></p>`;text=offerText(doc,$('textMode').value);$('offerPreview').innerHTML=offerHTML(doc,$('textMode').value);
- $('editOfferTexts').disabled=false;$('copyText').disabled=false;$('downloadText').disabled=false;$('downloadPdf').disabled=pdfBusy;}catch(e){$('offerPreview').textContent=e.message;$('totals').textContent=e.message;$('editOfferTexts').disabled=true;$('copyText').disabled=true;$('downloadText').disabled=true;$('downloadPdf').disabled=true;}$('output').value=text;}
+$('sendDocument').hidden=!mayMail('offers');
+// Replacing the stock panel during a contact change shifts the export tab
+// between pointerdown and click. Recipient edits do not affect stock.
+function calculate(checkStock=true){if(checkStock)updateStockPreview(doc,linkedOrders.find(r=>r.value.sourceOfferId===doc.id)?.value);let text='';try{const t=totals(doc);$('totals').innerHTML=t.plants.map((p,i)=>`<p><span>${esc(doc.plants[i].name)}</span><strong>CHF ${money(p.total)}</strong></p>`).join('')+`<p><span>Rabatt ${doc.discount} %</span><span>−CHF ${money(t.discount)}</span></p><p class="grand"><span>Total exkl. MWST</span><span>CHF ${money(t.total)}</span></p><p><span>MWST ${money(t.vatRate)} %</span><span>CHF ${money(t.vat)}</span></p><p class="grand"><span>Total inkl. MWST</span><span>CHF ${money(t.gross)}</span></p>`;text=offerText(doc,$('textMode').value);$('offerPreview').innerHTML=offerHTML(doc,$('textMode').value);
+ $('editOfferTexts').disabled=false;$('copyText').disabled=false;$('downloadText').disabled=false;$('sendDocument').disabled=$('downloadPdf').disabled=pdfBusy;}catch(e){$('offerPreview').textContent=e.message;$('totals').textContent=e.message;$('editOfferTexts').disabled=true;$('copyText').disabled=true;$('downloadText').disabled=true;$('sendDocument').disabled=$('downloadPdf').disabled=true;}$('output').value=text;}
 function startReplacement(item){
  if(!catalogLoaded){notice('Bitte zuerst den Artikelstamm vollständig laden.');return;}
  panels.open('catalogDrawer',currentPlant().name+' / '+currentPart().name);
@@ -92,7 +103,7 @@ function drawDiscountVisibility(){
  const hint=document.createElement('p');hint.className='hint wide';hint.textContent='Der Rabatt bleibt intern sichtbar. Im Angebot werden reduzierte Preise ohne separate Rabattzeile ausgegeben.';
  $('pricing').append(label,hint);
 }
-function draw(){drawOrderAction();doc.vatRate??=8.1;$('textMode').value=doc.outputMode||'plant';options();form($('meta'),doc,[['number','Offertennummer'],['customer','Kunde'],['project','Objekt / Projekt'],['date','Datum','date'],['address','Objektadresse'],['recipientAddress','Empfängeradresse','textarea',true],['validUntil','Gültig bis','date'],['contact','Kontaktperson beim Kunden'],['customerNumber','Kundennummer'],['customerEmail','E-Mail Kunde'],['customerPhone','Telefon Kunde'],['intro','Einleitung','textarea',true],['closing','Schlusstext / Bedingungen','textarea',true]],()=>{options();calculate();});attachCustomerPicker({customer:$('meta').querySelector('[data-field=customer]'),contact:$('meta').querySelector('[data-field=contact]'),apply:s=>fillCustomerFields($('meta'),{customer:'[data-field=customer]',number:'[data-field=customerNumber]',contact:'[data-field=contact]',address:'[data-field=recipientAddress]',email:'[data-field=customerEmail]',phone:'[data-field=customerPhone]'},s)});drawStatus();if(serverMode&&doc.number)$('meta').querySelector('[data-field=number]').readOnly=true;form($('pricing'),doc,[['markup','Materialzuschlag (%)','number'],['rate','Standard-Stundensatz ohne Artikelwert (CHF)','number'],['discount','Angebotsrabatt (%)','number'],['vatRate','MWST (%)','number']],()=>{drawItems();calculate();});drawDiscountVisibility();drawSelection();}
+function draw(){drawOrderAction();doc.vatRate??=8.1;$('textMode').value=doc.outputMode||'plant';options();form($('meta'),doc,[['number','Offertennummer'],['customer','Kunde'],['project','Objekt / Projekt'],['date','Datum','date'],['address','Objektadresse'],['recipientAddress','Empfängeradresse','textarea',true],['validUntil','Gültig bis','date'],['contact','Kontaktperson beim Kunden'],['customerNumber','Kundennummer'],['customerEmail','E-Mail Kunde'],['customerPhone','Telefon Kunde'],['intro','Einleitung','textarea',true],['closing','Schlusstext / Bedingungen','textarea',true]],()=>{options();calculate(false);});attachCustomerPicker({customer:$('meta').querySelector('[data-field=customer]'),contact:$('meta').querySelector('[data-field=contact]'),apply:s=>fillCustomerFields($('meta'),{customer:'[data-field=customer]',number:'[data-field=customerNumber]',contact:'[data-field=contact]',address:'[data-field=recipientAddress]',email:'[data-field=customerEmail]',phone:'[data-field=customerPhone]'},s)});drawStatus();if(serverMode&&doc.number)$('meta').querySelector('[data-field=number]').readOnly=true;form($('pricing'),doc,[['markup','Materialzuschlag (%)','number'],['rate','Standard-Stundensatz ohne Artikelwert (CHF)','number'],['discount','Angebotsrabatt (%)','number'],['vatRate','MWST (%)','number']],()=>{drawItems();calculate();});drawDiscountVisibility();drawSelection();}
 const searchTexts=new WeakMap();
 function searchText(p){if(!searchTexts.has(p))searchTexts.set(p,[p.article,p.supplierArticle,p.orderNumber,p.name,p.brand,p.type,p.category].join(' ').toLocaleLowerCase());return searchTexts.get(p);}
 function products(){
@@ -208,7 +219,21 @@ $('productQuantity').oninput=updateProductCalculation;
 $('editProductDetail').onclick=()=>editArticle(detailArticle);
 $('addProductDetail').onclick=()=>{const qty=number($('productQuantity').value);if(!detailArticle||!panels.isOpen('partDrawer')||qty===null||!Number.isFinite(qty)||qty<=0){$('detailError').textContent='Bitte eine Menge grösser als 0 eingeben.';return;}try{const snapshot=selectedSnapshot();line({...snapshot,qty},doc);if(replacingPosition){if(replacingPosition.part!==currentPart())throw Error('Bitte die ursprüngliche Anlage öffnen.');replaceItem(currentPart().items,replacingPosition.id,snapshot,doc);}else if(editingPosition)Object.assign(editingPosition,snapshot,{qty});else currentPart().items.push({...snapshot,id:uid(),qty});}catch(e){$('detailError').textContent=e.message;return;}const replaced=!!replacingPosition;replacingPosition=null;save();drawSelection();panels.close(replaced?'catalogDrawer':'productDrawer');notice(replaced?'Produkt ersetzt. Menge und Anlagenzuordnung wurden beibehalten.':editingPosition?'Konfiguration und Preis aktualisiert.':qty+' × '+detailArticle.name+' hinzugefügt zu '+currentPart().name+'.');};
 
-$('downloadPdf').onclick=async()=>{if(pdfBusy)return;pdfBusy=true;const button=$('downloadPdf'),snapshot=structuredClone(doc),mode=$('textMode').value,name=filename();button.disabled=true;button.textContent='PDF wird erstellt …';try{const {exportOfferPdf}=await import('./offer-pdf.mjs?v=20261119-9');const blob=await exportOfferPdf(snapshot,mode);download(name+'.pdf',blob,'application/pdf');notice('Offerte als PDF erstellt. Der Download wurde gestartet.');}catch(e){notice('PDF konnte nicht erstellt werden: '+e.message);}finally{pdfBusy=false;button.textContent='Offerte als PDF herunterladen';calculate();}};
+async function outputDocument(mail){
+ if(pdfBusy)return;
+ const snapshot=structuredClone(doc),mode=$('textMode').value;
+ pdfBusy=true;$('sendDocument').disabled=$('downloadPdf').disabled=true;
+ notice('PDF wird erstellt …');
+ try{
+  if(offers.pending)await offers.whenSaved().catch(error=>{if(mail)throw error;});
+  if(doc.id!==snapshot.id||!$('offerDrawer').open)return;
+  await documentAction(snapshot,mode,mail,notice);
+  notice(mail?'':'Der PDF-Download wurde gestartet.');
+ }catch(e){notice(e.message);}
+ finally{pdfBusy=false;calculate(false);}
+}
+$('downloadPdf').onclick=()=>outputDocument(false);
+$('sendDocument').onclick=()=>outputDocument(true);
 
 mountMaterialActions({getDoc:()=>doc,changed:async()=>{draw();return save();},addItem:async item=>{currentPart().items.push(item);drawSelection();return save();}});
 refreshStock().then(()=>{if(catalogLoaded)products();});

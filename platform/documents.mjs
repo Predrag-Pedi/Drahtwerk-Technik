@@ -4,8 +4,8 @@ import {materialStatus,materialLabel} from './material-model.mjs';
 import {inventoryLines} from './inventory-view.mjs';
 import {rememberDocument,api,can,companyProfile,serverMode} from './client.mjs';
 import {orderStatuses,summaryCSV,positionsCSV} from './document-model.mjs';
-import {offerHTML} from '../offerten/offer-document.mjs';
-import {exportOfferPdf} from '../offerten/offer-pdf.mjs';
+import {offerHTML} from '../offerten/offer-document.mjs?v=20261223';
+import {documentAction,mayMail} from '../offerten/document-mail.mjs?v=20261223';
 import {totals,money} from '../offerten/core.mjs';
 
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -88,7 +88,19 @@ async function saveOrder(){
 }
 async function run(action){if(busy)return;busy=true;for(const b of dialog.querySelectorAll('button'))b.disabled=true;try{await action();}catch(error){$('documentError').textContent=error.message;}finally{busy=false;for(const b of dialog.querySelectorAll('button'))b.disabled=false;}}
 $('orderForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveOrder();$('documentError').textContent='Auftragsangaben gespeichert.';});};
-$('exportPdf').onclick=()=>run(async()=>{if(dirty&&!await saveOrder())return;const d=structuredClone(selected),blob=await exportOfferPdf(d,d.outputMode||'plant',{profile:d.companyProfile||state.company});download('Auftragsbestätigung '+d.number+'.pdf',blob,'application/pdf');});
+$('sendDocument').hidden=!mayMail('orders');
+function outputDocument(mail){
+ return run(async()=>{
+  if(dirty&&!await saveOrder())return;
+  const d=structuredClone(selected);
+  const notify=text=>{$('documentError').textContent=text;};
+  notify('PDF wird erstellt …');
+  await documentAction(d,d.outputMode||'plant',mail,notify);
+  notify('');
+ });
+}
+$('exportPdf').onclick=()=>outputDocument(false);
+$('sendDocument').onclick=()=>outputDocument(true);
 $('exportDocument').onclick=()=>run(async()=>{if(dirty&&!await saveOrder())return;download((selected.number||'Dokument')+'.json',JSON.stringify({format:'schaltbase-dokument',version:1,company:state.company,document:selected},null,2),'application/json');});
 function exportSelection(type){try{if(!loaded)throw Error('Dokumente zuerst laden.');if(type==='json'){const data=shown.map(({_revision,...d})=>d);download('SchaltBase-orders.json',JSON.stringify({format:'schaltbase-abrechnungsunterlagen',version:1,exportedAt:new Date().toISOString(),company:state.company,kind:'orders',documents:data},null,2),'application/json');}else download('SchaltBase-orders-'+type+'.csv',type==='positionen'?positionsCSV(shown):summaryCSV(shown),'text/csv;charset=utf-8');message('Export erstellt: '+shown.length+' Dokumente aus der aktuellen Auswahl.');}catch(error){message('Export fehlgeschlagen: '+error.message);}}
 $('exportSummary').onclick=()=>exportSelection('uebersicht');$('exportDetails').onclick=()=>exportSelection('positionen');$('exportJSON').onclick=()=>exportSelection('json');

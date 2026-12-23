@@ -101,10 +101,12 @@ export function projectService({db,body,json,freshSession,requireArea,requireRol
     for(const r of rows){
      const [type]=r.action.split('.');
      const [area,id]=String(r.target||'').split(':');
-     const key=['record','workshop'].includes(type)?area:({catalog:'offers',offers:'offers',order:'orders',orders:'orders',inventory:'inventory',planning:'planning'})[type];
+     const mail=['document.mailed','document.mailError'].includes(r.action);
+     const key=(mail||['record','workshop'].includes(type))?area:({catalog:'offers',offers:'offers',order:'orders',orders:'orders',inventory:'inventory',planning:'planning'})[type];
      if(key&&!['read','write'].includes(current.permissions[key]))continue;
      if(type==='user'&&r.action!=='user.deputy')r.target=member.get(company,r.target)?.name||'–';
      if(type==='company')r.target=current.company.name;
+     if(mail)r.target=(area==='orders'?'Auftragsbestätigung':'Offerte')+' · '+r.target.slice(area.length+1);
      if(type==='record'&&id){
       const title=({offers:'Offerten',customers:'Kunden',reports:'Regierapporte',cad:'Schema & Dispo'})[area]||area;
       const label=record.get(company,area,id)?.label;

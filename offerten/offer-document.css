@@ -1,12 +1,92 @@
-.offer-preview{margin-top:24px;padding:28px;background:#fff;border:1px solid #dce4ee;border-radius:12px;overflow-x:auto;}
-.offer-preview .quote-document{max-width:960px;margin:auto;overflow-wrap:anywhere;}
-.suite-offerten .offer-home .offer-number{overflow-wrap:anywhere;}
-.offer-preview .quote-document h1,.offer-preview .quote-document h2{letter-spacing:normal;}
-.offer-preview .quote-document table{min-width:480px;table-layout:auto;}
-.offer-preview .quote-document th{font-size:12px;text-transform:none;letter-spacing:normal;}
-.offer-preview .quote-document tbody tr:hover{background:transparent;}
-.offer-preview .quote-document td:nth-child(2){overflow-wrap:anywhere;}
-.offer-preview .document-total{background:#f1f5fa;}
-.offer-preview .document-summary{max-width:620px;margin-left:auto;}
-#plainText{margin-top:18px;}#plainText textarea{min-height:340px;font-family:ui-monospace,monospace;font-size:12px;white-space:pre;}
-@media(max-width:650px){.offer-preview{padding:14px;}.offer-preview .quote-document table{min-width:420px;}}
+.suite-offerten .offer-home .offer-number{overflow-wrap:anywhere}
+:is(#offerPreview,#documentPreview) .quote-document,.drawer .quote-document{
+  box-sizing:border-box;width:100%;max-width:880px;margin:auto;overflow-wrap:anywhere;
+  padding:clamp(20px,3.5vw,56px);box-shadow:0 3px 20px #12294412;border:1px solid #dae3ed
+}
+html :is(#offerPreview.offer-preview,#documentPreview.document-preview){
+  display:block;margin-top:20px;padding:22px 16px;background:var(--theme-inset,#eef2f7);
+  border:1px solid var(--theme-line,#dce4ee);border-radius:12px;overflow:auto
+}
+.suite-page .quote-document :is(h1,h2,p,li,footer){font-family:Arial,sans-serif;letter-spacing:normal;text-transform:none;line-height:1.46}
+.suite-page .quote-document :is(table,td,th,tr,thead,tbody){font-family:Arial,sans-serif;min-width:0;max-width:none;letter-spacing:normal;text-transform:none;white-space:normal;border:0;position:static}
+.suite-page .quote-document table{margin:0;table-layout:auto}
+.suite-page .quote-document .letterhead td{padding:0}
+.suite-page .quote-document :is(th,td){font-size:inherit;color:inherit;text-align:left}
+.suite-page .quote-document tr:not([style*="background"]):hover{background:transparent}
+.suite-page .quote-document :is(header,footer){display:block;position:static;padding:0;margin:0;color:inherit;background:transparent;border:0}
+.suite-page .quote-document .quote-lines td:first-child:not([colspan]){width:8%;white-space:nowrap;color:#485f76}
+.suite-page .quote-document .quote-lines td:nth-child(2):not(:last-child){width:auto}
+.suite-page .quote-document :is(thead th:not(:nth-child(2)),td:nth-child(n+3)){width:1%}
+.suite-page .quote-document :is(.quote-balance,.document-summary){max-width:none;margin-left:0}
+.suite-page .quote-document [data-offer-text]{color:#142f4a}
+#offerExport .document-output{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:20px 0 10px}
+#offerExport .document-output label{min-width:0;flex:1 1 270px}
+#offerExport .document-extras{display:flex;flex-wrap:wrap;gap:6px}
+#offerExport .document-extras button{background:transparent;color:var(--theme-link,#2453a5);padding:5px 7px;border:0;font-size:13px;box-shadow:none}
+#plainText{margin-top:18px}
+#plainText textarea{min-height:340px;font-family:ui-monospace,monospace;font-size:12px;white-space:pre}
+.suite-page #sendDocument,.suite-page .sb-document-mail button.mail-send,.suite-page .sb-document-mail button.mail-primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;color:white;background:var(--theme-primary,#2855c7);
+  border:1px solid transparent;min-height:40px;border-radius:8px;font-size:14px;padding:9px 15px;font-weight:600
+}
+.suite-page #sendDocument:hover,.suite-page .sb-document-mail :is(.mail-send,.mail-primary):hover{filter:brightness(1.1)}
+.suite-page #sendDocument[hidden],.suite-page .sb-document-mail [hidden]{display:none!important}
+.suite-page dialog.sb-document-mail{
+  width:min(600px,calc(100% - 24px));max-width:none;max-height:92dvh;padding:0;margin:auto;border:0;
+  border-radius:16px;background:var(--theme-panel,white);color:var(--theme-text,#152944);
+  box-shadow:0 20px 80px #00173c38;overflow:hidden;font:14px/1.45 Inter,system-ui,sans-serif
+}
+.sb-document-mail::backdrop{background:#06182e75}
+.suite-page .sb-document-mail form{display:flex;flex-direction:column;max-height:92dvh;padding:0;gap:0;margin:0}
+.suite-page .sb-document-mail :is(header,footer){background:transparent;display:flex;flex:none;align-items:center;gap:10px;padding:18px 24px;margin:0;position:static;border:0}
+.suite-page .sb-document-mail header{justify-content:space-between;border-bottom:1px solid var(--theme-line,#dfe6ef)}
+.suite-page .sb-document-mail .mail-doc{color:var(--theme-link,#2758be);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.suite-page .sb-document-mail h2{font-size:22px;color:inherit;margin:3px 0 0;letter-spacing:-.03em}
+.suite-page .sb-document-mail .mail-content{display:grid;gap:14px;overflow:auto;padding:18px 24px;grid-template-columns:minmax(0,1fr)}
+.suite-page .sb-document-mail label{display:grid;gap:6px;font-weight:600;color:inherit;font-size:14px;min-width:0;margin:0}
+.suite-page .sb-document-mail :is(input,textarea){box-sizing:border-box;display:block;margin:0;width:100%;border:1px solid var(--theme-border,#c7d5e6);background:var(--theme-field,#fff);border-radius:8px;font:400 14px/1.47 Inter,system-ui,sans-serif;color:inherit;min-width:0;padding:9px 12px}
+.suite-page .sb-document-mail textarea{min-height:140px;resize:vertical}
+.suite-page .sb-document-mail .mail-addresses{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--theme-muted,#576880);overflow-wrap:anywhere}
+.suite-page .sb-document-mail .mail-addresses+.mail-addresses{margin-top:-10px}
+.suite-page .sb-document-mail .mail-addresses span{min-width:85px}
+.suite-page .sb-document-mail .mail-file{display:flex;align-items:center;gap:12px;background:var(--theme-raised,#f1f5fb);border-radius:9px;padding:13px;font-size:13px}
+.sb-document-mail .mail-file b{padding:6px;background:var(--theme-panel,#fff);color:var(--theme-link,#2855c7);border:1px solid var(--theme-line,#dce4ee);border-radius:6px;font-size:11px}
+.sb-document-mail .mail-file strong{overflow-wrap:anywhere}
+.sb-document-mail .mail-file small{display:block;font-size:12px;color:var(--theme-muted,#576880)}
+.sb-document-mail .mail-file a{margin-left:auto;color:var(--theme-link,#2855c7);font-weight:600;white-space:nowrap}
+.suite-page .sb-document-mail :is(.mail-note,.mail-error){margin:0;font-size:13px;color:var(--theme-muted,#576880)}
+.suite-page .sb-document-mail .mail-error{color:var(--theme-danger,#ad2d30)}
+.sb-document-mail .mail-error:empty{display:none}
+.suite-page .sb-document-mail footer{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--theme-line,#dfe6ef)}
+.suite-page .sb-document-mail button{min-height:38px;padding:8px 12px;color:inherit;background:transparent;border:1px solid var(--theme-line,#d2ddeb);border-radius:8px;font:600 14px/1.35 Inter,system-ui,sans-serif;cursor:pointer}
+.suite-page .sb-document-mail .mail-close{min-width:36px;padding:0;border:0;font-size:24px;font-weight:400}
+.suite-page .sb-document-mail .mail-cancel{margin-right:auto;border:0;padding-inline:0}
+.suite-page .sb-document-mail button:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){
+ html :is(#offerPreview.offer-preview,#documentPreview.document-preview){padding:0}
+ :is(#offerPreview,#documentPreview) .quote-document,.drawer .quote-document{padding:18px 14px}
+ .suite-page .quote-document .quote-lines,.suite-page .quote-document .quote-balance{display:block;max-width:100%;overflow-x:auto}
+ .suite-page .quote-document .quote-lines tbody{min-width:450px}
+ .suite-page .quote-document .quote-lines td:nth-child(2):not(:last-child){min-width:165px}
+ .suite-page .quote-document .letterhead{table-layout:fixed}
+ .suite-page .quote-document .letterhead .letterhead{table-layout:auto}
+ .suite-page .quote-document .quote-balance>tbody>tr>td{display:block;width:100%!important}
+ .suite-page .quote-document .quote-balance>tbody>tr>td:first-child{padding:0 0 10px!important}
+ .suite-page .quote-document .quote-balance>tbody>tr>td:first-child br{display:none}
+ .suite-page .quote-document .quote-balance strong{margin-right:5px}
+}
+@media(max-width:540px){
+ #offerExport .document-output>*{width:100%}
+ .suite-page .sb-document-mail :is(header,footer,.mail-content){padding:14px 16px}
+ .suite-page .sb-document-mail :is(input,textarea){font-size:16px}
+ .suite-page .sb-document-mail .mail-file{gap:8px}
+ .suite-page .sb-document-mail .mail-file b{display:none}
+ .suite-page .sb-document-mail .mail-cancel{display:none}
+ .suite-page .sb-document-mail footer button{flex:1}
+ .suite-page .quote-document header>.letterhead>tbody>tr>td{display:block;width:100%!important;text-align:left!important;padding:0 0 8px!important}
+}
+@media print{
+ html :is(#offerPreview.offer-preview,#documentPreview.document-preview),:is(#offerPreview,#documentPreview) .quote-document{padding:0;overflow:visible;box-shadow:none;border:none;background:white}
+ .quote-document :is(tr,.document-summary,footer){break-inside:avoid}
+ .quote-document :is(h2,h3,thead){break-after:avoid}
+}

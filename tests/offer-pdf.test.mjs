@@ -18,3 +18,16 @@ test('Totals-only PDF omits device rows and retains fields and preserves the pla
 });
 
 test('PDF includes VAT after discount in every display mode',async()=>{const d=fixture();d.discount=10;for(const mode of ['detail','plant','summary','totals']){const pages=await renderOfferPages(d,mode,environment());const text=pages.flatMap(p=>p.text.map(t=>t.s));for(const value of ['Angebotstotal exkl. MWST','36.00','Zzgl. MWST 8.10 %','2.92','Angebotstotal inkl. MWST','38.92'])assert.ok(text.includes(value),value);}});
+
+test('short closing and signature stay with the grand total at page boundaries',async()=>{
+ for(let n=9;n<40;n++){
+  const doc=fixture(n);
+  doc.closing='Lieferung nach Vereinbarung.\n\nFreundliche Grüsse\nSchaltBase Demo';
+  if(n%2)doc.customerMaterials=[{qty:1,unit:'Stk.',name:'Messgerät'}];
+  doc.plants.push(structuredClone(doc.plants[0]));
+  const pages=await renderOfferPages(doc,'detail',environment());
+  const last=pages.at(-1).text.map(t=>t.s);
+  if(n%2)assert.ok(last.includes('Angeliefertes Material'));
+  for(const s of ['Angebotstotal inkl. MWST','Freundliche Grüsse','SchaltBase Demo'])assert.ok(last.includes(s),n+' rows: '+s);
+ }
+});
