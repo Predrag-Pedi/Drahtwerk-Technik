@@ -1,5 +1,6 @@
+import {alignToBus,pageBus} from './busbars.mjs';
 import frames from './macro-frames.mjs?v=20261119-7';
-import {MM,BUS,DRAW,bounds} from './geometry.mjs?v=20261119-7';
+import {MM,DRAW,bounds} from './geometry.mjs?v=20261119-7';
 export function frame(e){const t=e.template,f=frames[t?.id];return f&&t.category==='Schema'&&Math.abs(f.viewWidth-t.viewWidth)<.01&&Math.abs(f.viewHeight-t.viewHeight)<.01?f:null;}
 export function macroScale(e){const f=frame(e);return f?{x:MM*e.width/e.template.width,y:MM*e.height/e.template.height}:null;}
 export function sourcePoint(e,x,y){const f=frame(e),s=macroScale(e);return {x:e.x+(f.x/f.unit+x)*s.x,y:e.y+(f.y/f.unit-y)*s.y};}
@@ -24,9 +25,14 @@ export function alignMacro(e,page,tolerance=45){
  }
  if(!best)return false;e.x=best.x;e.y=best.y;return true;
 }
-export function alignPage(page){
+export function alignBusOutlets(page){
  let count=0;
- for(const e of page.elements){const f=frame(e);if(!f||e.rotation!==0||!e.autoConnect||!page.bus||page.type!=='schema')continue;const port=e.template.ports?.[0];if(!port)continue;const s=macroScale(e),next={...e,y:BUS[port.phase]-port.y/f.unit*s.y};if(fits(next)&&Math.abs(e.y-next.y)>.001){e.y=next.y;count++;}}
+ const bus=pageBus(page);
+ for(const e of page.elements){const y=e.y;if(e.autoConnect&&alignToBus(e,page,bus)&&Math.abs(y-e.y)>.001)count++;}
+ return count;
+}
+export function alignPage(page){
+ let count=alignBusOutlets(page);
  for(const e of page.elements){const before=[e.x,e.y];if(alignMacro(e,page,150)&&(Math.abs(e.x-before[0])>.001||Math.abs(e.y-before[1])>.001))count++;}
  return count;
 }

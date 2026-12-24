@@ -9,7 +9,7 @@ import {templatePreview} from './template.mjs?v=20261119-7';
 import {templateName,libraryName,libraryFacets,searchText} from './library.mjs?v=20261119-9';
 
 // All choices are drafts until inserted. Each placement receives a fresh copy.
-export function macroSidebar(root,{manual,place,changed,currentPage,enlarge,interfaceLanguage=()=>'de',drawingLanguage=()=>'de',choose,getPercent,setPercent}){
+export function macroSidebar(root,{manual,place,changed,currentPage,autoConnect=()=>true,enlarge,interfaceLanguage=()=>'de',drawingLanguage=()=>'de',choose,getPercent,setPercent}){
  let template=null,draft=null,busy=false,fields=[],bindings=[];const drafts=new Map();
  const $=selector=>root.querySelector(selector),title=$('[data-macro-title]'),preview=$('[data-macro-preview]'),form=$('[data-macro-fields]'),extra=$('[data-macro-extra]'),status=$('[data-macro-status]'),notice=$('[data-macro-notice]'),names=$('[data-macro-names]'),fieldSearch=$('[data-macro-field-search]');
  const value=key=>draft.values[key]??fields.find(f=>f.key===key)?.value??'';
@@ -44,7 +44,7 @@ export function macroSidebar(root,{manual,place,changed,currentPage,enlarge,inte
   $('[data-macro-paths]').hidden=!isSchemaMacro(template);
   let articleError='';if(template)try{validateMacroArticles(template,draft);}catch(e){articleError=e.message;}
   const fit=template&&page?templateFit(template,page,percent):null,wrongPage=template?.category==='Dispo'&&page?.type!=='dispo';
-  for(const b of root.querySelectorAll('[data-macro-path]')){let error='';if(schema&&template&&valid)try{macroAtPath(page,template,Number(b.dataset.macroPath),{percent});}catch(e){error=e.message;}b.disabled=!schema||busy||!valid||Boolean(error)||Boolean(articleError);b.title=error||`Auf Strompfad ${b.dataset.macroPath} einsetzen`;}
+  for(const b of root.querySelectorAll('[data-macro-path]')){let error='';if(schema&&template&&valid)try{macroAtPath(page,template,Number(b.dataset.macroPath),{percent,autoConnect:autoConnect()});}catch(e){error=e.message;}b.disabled=!schema||busy||!valid||Boolean(error)||Boolean(articleError);b.title=error||`Auf Strompfad ${b.dataset.macroPath} einsetzen`;}
   $('[data-macro-manual]').disabled=busy||!template||!valid||Boolean(articleError)||wrongPage||Boolean(fit&&!fit.schematic&&!fit.fits);
   notice.textContent=articleError|| (wrongPage?'Eine Dispositionsseite öffnen.':!valid?'Symbolgrösse oben in der Zeichenleiste korrigieren.':fit&&!fit.fits?(fit.schematic?'Vorlage zu gross: Mit der Maus platzieren wählen, dann oben «Einpassen».':`Vorlage passt nicht bei 1:${page.scale}. Blattmassstab in den Seiteneinstellungen ändern.`):'');notice.hidden=!notice.textContent;
   if(template&&!schema&&isSchemaMacro(template))showStatus('Für die Pfadwahl eine Schemaseite öffnen.');

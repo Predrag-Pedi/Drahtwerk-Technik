@@ -1,0 +1,31 @@
+.suite-cad dialog.plan-dialog.outgoing-dialog{width:min(1080px,96vw)}
+.outgoing-dialog .plan-body{display:grid;grid-template-columns:minmax(310px,37%) minmax(0,1fr);padding:0}
+.outgoing-input,.outgoing-output{min-width:0;padding:18px 20px;overflow-wrap:anywhere}
+.outgoing-output{border-left:1px solid var(--rule);background:var(--theme-inset,#eff3f8)}
+.outgoing-dialog .plan-field{margin-bottom:10px}
+.outgoing-dialog .plan-field textarea{min-height:140px;line-height:1.65;resize:vertical;padding:10px;font-family:inherit}
+.outgoing-dialog .outgoing-bar,.outgoing-dialog .outgoing-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;gap:8px}
+.outgoing-dialog .outgoing-bar{margin-bottom:12px}
+.outgoing-dialog .outgoing-bar .plan-hint{margin:0}
+.outgoing-dialog .outgoing-link{color:var(--active);font-size:12px;background:none;border:none;padding:4px 0}
+.outgoing-dialog .outgoing-nav button{padding:2px 9px;font-size:19px}
+.outgoing-help{font-size:13px;line-height:1.6;margin-bottom:12px}
+.outgoing-help summary{color:var(--active);font-weight:600;cursor:pointer}
+.outgoing-help code{display:block;font-size:12px;margin:6px 0}
+.outgoing-paper{background:#fff;box-shadow:0 2px 12px #0a245322;margin:0 auto 12px;border-radius:4px;overflow:hidden;max-width:min(100%,66vh)}
+.outgoing-paper svg{width:100%;height:auto;display:block;color-scheme:light}
+.outgoing-row{display:grid;grid-template-columns:54px 1fr;align-items:baseline;padding:6px 2px;font-size:13px;border-bottom:1px solid var(--rule)}
+.outgoing-row:last-child{border:0}
+.outgoing-row small,.outgoing-templates small{display:block}
+.outgoing-dialog .plan-empty{padding:42px 10px}
+.outgoing-templates{display:grid;gap:6px;max-height:28vh;overflow:auto;margin:8px 0 16px}
+.outgoing-dialog .outgoing-templates button{text-align:left;white-space:normal;overflow-wrap:anywhere;display:block;padding:9px 12px}
+.outgoing-dialog .outgoing-templates button[aria-pressed=true]{border-color:var(--active);background:var(--theme-blue-soft,#eaf3ff);color:var(--active)}
+#editor #companyTemplates{width:100%;margin-bottom:8px;text-align:left;color:var(--theme-link,#124eac)}
+@media(max-width:760px){
+ .outgoing-dialog .plan-body{display:block}
+ .outgoing-input,.outgoing-output{padding:14px}
+ .outgoing-output{border-left:0;border-top:1px solid var(--rule)}
+ .outgoing-dialog .plan-field textarea{min-height:110px;height:130px}
+ .outgoing-dialog .plan-error:not(:empty){flex-basis:100%}
+}

@@ -1,3 +1,4 @@
+import {validateCompanyTemplate} from '../cad/company-templates.mjs';
 import {changeHistory,noticeDays,recordChanges,saveTrackedRecord} from './changes.mjs';
 import {documentPreview} from './document-preview.mjs';
 import {currentPrices,licence,publish} from './pricing.mjs';
@@ -26,7 +27,7 @@ import {modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,pe
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
-const areas={cad:'cad',offers:'offers',heat:'heat',heatTemplate:'heat',reports:'reports',customers:'customers'};
+const areas={cad:'cad',cadTemplates:'cad',offers:'offers',heat:'heat',heatTemplate:'heat',reports:'reports',customers:'customers'};
 const json=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
 const sessionPayload=s=>({user:s.user,company:s.company,plan:s.plan,permissions:s.permissions,...(s.user.role==='developer'?{managementCompany:s.managementCompany,support:s.supportInfo}:{}),csrf:s.csrf,expiresAt:new Date(s.expires).toISOString()});
 // Escape HTML delimiters even inside a non-executable JSON script element.
@@ -221,6 +222,9 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
        return json(res,{ok:true,revision:0});}
       return json(res,saveRecord(writer,area,id,b,old,()=>{
       if(b.value===undefined)fail(400,'Datensatz fehlt.');if(area==='customers')b.value=validateCustomer(b.value);
+      if(area==='cadTemplates'){
+       try{b.value=validateCompanyTemplate(b.value);}catch{fail(400,'Ungültige Schema-Firmenvorlage.');}
+      }
       if(area==='reports'){
        b.value=validateReport(b.value,{
         previous:old?JSON.parse(old.data):null,author:writer.user.name,company:writer.company.profile||{},now:new Date(clock()).toISOString(),
