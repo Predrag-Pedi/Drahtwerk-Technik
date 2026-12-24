@@ -9,6 +9,9 @@ import {differences} from '../server/change-details.mjs';
 import {offer} from '../offerten/core.mjs';
 import {standardBusbars} from '../platform/busbars.mjs';
 import {project,createElement} from '../cad/model.mjs';
+import {macroAtPath} from '../cad/macro-workflow.mjs';
+import {validateTemplate} from '../cad/template.mjs';
+import {readFileSync} from 'node:fs';
 import {unpackProject,switchDistribution,addDistribution} from '../cad/distributions.mjs';
 
 test('drawings distinguish real edits from autosaves and distribution switches',()=>{
@@ -36,6 +39,41 @@ test('drawings distinguish real edits from autosaves and distribution switches',
  hydrated.pages[1].elements[0].template={id:'source',details:{texts:[{text:'Gerät'}]}};
  after.pages[1].elements[0].template={id:'source'};
  assert.deepEqual(differences('cad',after,hydrated),[]);
+});
+
+test('unchanged automatic layout settings do not obscure a schema edit',()=>{
+ const before=project('Werkhalle');
+ before.pages[2].dispoConfig={buildSystem:'standard',fieldWidths:[600,600]};
+ const item=createElement(before.pages[1],'fils',120,200);
+ before.pages[1].elements.push({...item,tag:'10F1',value:'13 A'});
+ const after=structuredClone(before);
+ assert.deepEqual(differences('cad',before,after),[]);
+ after.pages[1].elements[0].value='16 A';
+ const details=differences('cad',before,after);
+ assert.equal(details.length,1);
+ assert.match(details[0].field,/10F1/);
+ assert.equal(details[0].to,'16 A');
+ after.pages[2].dispoConfig.fieldWidths[0]=800;
+ assert.equal(differences('cad',before,after).length,2);
+});
+
+test('schema macro history uses the designation shown on the sheet',()=>{
+ const before=project('Werkhalle'),sheet=before.pages[1];
+ const template=validateTemplate(JSON.parse(readFileSync(new URL('../cad/templates/tl-0032.json',import.meta.url),'utf8')));
+ const item=macroAtPath(sheet,template,1);
+ sheet.elements.push(item);
+ assert.equal(item.tag,'');
+ item.textEdits={t4:'13 A'};
+ const after=structuredClone(before);
+ after.pages[1].elements[0].textEdits.t4='16 A';
+ const [detail]=differences('cad',before,after);
+ assert.match(detail.field,/Blatt 10 · 10F1 · Beschriftung/);
+ assert.equal(detail.from,'13 A');
+ assert.equal(detail.to,'16 A');
+ item.functions={'4F1':{bmk:'F101'}};
+ const removed=structuredClone(before);
+ removed.pages[1].elements=[];
+ assert.match(differences('cad',before,removed)[0].field,/F101/);
 });
 
 test('diff excludes free-form notes, contact addresses, signatures and binary data',()=>{

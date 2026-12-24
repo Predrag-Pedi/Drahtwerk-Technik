@@ -3,6 +3,7 @@
 import {isDeepStrictEqual as equal} from 'node:util';
 import {activities,vehicleUses} from '../platform/planning-model.mjs';
 import {copperDimensions} from '../platform/busbars.mjs';
+import {templateLabels} from '../cad/template.mjs';
 
 const labels={
  name:'Name',title:'Bezeichnung',number:'Nummer',date:'Datum',order:'Auftragsnummer',project:'Projekt',
@@ -82,7 +83,7 @@ function drawing(record){
  return {...main,boards};
 }
 
-function itemTitle(key,x,i,tool){
+function itemTitle(key,x,i,tool,page){
  const base=label(key),fallback=base+' '+(i+1);
  if(key==='week'&&i<7)return ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i];
  if(!plain(x))return fallback;
@@ -91,7 +92,18 @@ function itemTitle(key,x,i,tool){
  if(key==='rows'&&tool==='smissline')return x.slots+' PE';
  if(key==='pages')return (x.type==='dispo'?'Disposition':x.type==='schema'?'Schema':'Plan')+' · Blatt '+(x.number??i+1);
  if(key==='profiles'&&x.depth)return 'Tiefe '+x.depth+' mm';
- if(key==='elements')return short(x.tag)||short(x.template?.name)||short(x.text)||fallback;
+ if(key==='elements'){
+  // Schema macros normally have no explicit tag. Use the same automatic
+  // designation as the drawing, including the path and any manual override.
+  if(tool==='cad'&&page?.type==='schema'&&Array.isArray(x.template?.labels)){
+   const labels=x.template.labels,main=labels.find(l=>l.letter!=='X')||labels[0];
+   if(main){
+    const bmk=short(x.functions?.[main.key]?.bmk)||short(templateLabels(x,page)[main.key]);
+    if(bmk)return bmk;
+   }
+  }
+  return short(x.tag)||short(x.template?.name)||short(x.text)||fallback;
+ }
  if(key==='contacts'||key==='work'||tool==='planning'&&!['groups','vehicles','statuses'].includes(key))return fallback;
  return short(x.name)||short(x.label)||short(x.article)||short(x.plate)||fallback;
 }
@@ -107,7 +119,7 @@ export function differences(tool,previous,current){
   const identity=JSON.stringify(detail);
   if(!seen.has(identity)){seen.add(identity);details.push(detail);}
  }
- function walk(a,b,path,key,depth){
+ function walk(a,b,path,key,depth,oldParent,newParent){
   if(Object.is(a,b))return;
   // Template geometry is hydrated asynchronously in the CAD editor. A
   // refreshed detail cache must not turn a read into an apparent user edit.
@@ -127,13 +139,15 @@ export function differences(tool,previous,current){
    const before=index(a),after=index(b),parent=path.slice(0,-1);
    let i=0;
    for(const [id,x] of after){
-    const prev=before.get(id),sub=[...parent,itemTitle(key,x,i++,tool)];
+    const prev=before.get(id),index=i++;
+    if(key==='elements'&&x?.template&&equal(prev,x))continue;
+    const sub=[...parent,itemTitle(key,x,index,tool,details.length<40?newParent:null)];
     if(!before.has(id))add(sub,'added');
     else walk(prev,x,sub,'',depth+1);
    }
    i=0;
    for(const [id,x] of before){
-    if(!after.has(id))add([...parent,itemTitle(key,x,i,tool)],'removed');
+    if(!after.has(id))add([...parent,itemTitle(key,x,i,tool,details.length<40?oldParent:null)],'removed');
     i++;
    }
    if(keyed&&key!=='boards'&&a.length===b.length&&b.every(x=>before.has(x.id))&&b.some((x,i)=>a[i].id!==x.id))add(path,'reordered');
@@ -150,8 +164,10 @@ export function differences(tool,previous,current){
     if(k==='textEdits'&&(plain(old)||plain(next)))walk(old||{},next||{},sub,k,depth+1);
     else if((old==null&&Array.isArray(next))||(next==null&&Array.isArray(old)))walk(old??[],next??[],sub,k,depth+1);
     else if(key==='textEdits')walk(old,next,sub,'text',depth+1);
-    else if(title==='Weitere Angaben'&&!plain(old)&&!plain(next))add(sub);
-    else walk(old,next,sub,k,depth+1);
+    else if(title==='Weitere Angaben'&&!plain(old)&&!plain(next)){
+     if(!equal(old,next))add(sub);
+    }
+    else walk(old,next,sub,k,depth+1,a,b);
    }
    return;
   }
