@@ -16,12 +16,25 @@ export const profileFields={name:'Firmenname auf Dokumenten',street:'Strasse / N
 export const emptyProfile=()=>Object.fromEntries([...Object.keys(profileFields),'logo'].map(k=>[k,'']));
 export const swissDay=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(date);
 export function licenseActive(company,day=swissDay()){return Boolean(company?.enabled&&company.startsOn<=day&&company.endsOn>=day);}
+export const adminWriteTools=['orders','inventory','planning'];
+// Stored tool rights, including older accounts with a single workshop setting.
+// Copying these settings must never include the administrator's implicit rights.
+export function configuredPermissions(permissions,plan){
+ const result=Object.fromEntries(permissionKeys.map(k=>{
+  if(!planAllows(plan,k))return [k,'none'];
+  const fallback=k==='orders'?permissions?.offers:licenseModule(k)==='workshop'?permissions?.workshop:undefined;
+  return [k,permissions?.[k]??fallback??'none'];
+ }));
+ if(planAllows(plan,'customers')&&permissions?.customers===undefined){
+  const levels=['cad','offers','heat','reports'].map(k=>result[k]);
+  result.customers=levels.includes('write')?'write':levels.includes('read')?'read':'none';
+ }
+ return result;
+}
 export function permissionsFor(user,company,plan){
- const result=Object.fromEntries(permissionKeys.map(k=>{const parent=licenseModule(k);return [k,user.role==='developer'?'write':licenseActive(company)&&planAllows(plan,k)?user.permissions?.[k]??(k==='orders'?user.permissions?.offers:undefined)??(parent==='workshop'?user.permissions?.workshop:'none')??'none':'none'];}));
- if(user.role!=='developer'&&licenseActive(company)&&planAllows(plan,'customers')&&user.permissions?.customers===undefined){const levels=['cad','offers','heat','reports'].map(k=>result[k]);result.customers=levels.includes('write')?'write':levels.includes('read')?'read':'none';}
- if(user.role==='admin'&&licenseActive(company)&&planAllows(plan,'orders'))result.orders='write';
- if(user.role==='admin'&&licenseActive(company)&&planAllows(plan,'inventory'))result.inventory='write';
- if(user.role==='admin'&&licenseActive(company)&&planAllows(plan,'planning'))result.planning='write';
+ const activePlan=licenseActive(company)?plan:null;
+ const result=user.role==='developer'?Object.fromEntries(permissionKeys.map(k=>[k,'write'])):configuredPermissions(user.permissions,activePlan);
+ if(user.role==='admin')for(const key of adminWriteTools)if(planAllows(activePlan,key))result[key]='write';
  result.workshop=Object.keys(workshopTools).some(k=>result[k]==='write')?'write':Object.keys(workshopTools).some(k=>result[k]==='read')?'read':'none';return result;
 }
 export function pageTool(path,hash=''){

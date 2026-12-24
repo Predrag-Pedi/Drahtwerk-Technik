@@ -48,6 +48,8 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS changes_by_tool ON tool_changes(company_id,tool,id DESC);
  CREATE INDEX IF NOT EXISTS changes_by_record ON tool_changes(company_id,tool,record_key,id DESC);
  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,at TEXT NOT NULL,actor TEXT,company_id TEXT,action TEXT NOT NULL,target TEXT);
+ CREATE INDEX IF NOT EXISTS audit_by_company ON audit(company_id,id DESC);
+ CREATE INDEX IF NOT EXISTS audit_by_actor ON audit(actor,id DESC);
  CREATE TABLE IF NOT EXISTS login_attempts(key TEXT PRIMARY KEY,count INTEGER NOT NULL,until INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS workshop_templates(company_id TEXT NOT NULL REFERENCES companies(id),tool TEXT NOT NULL,data TEXT,revision INTEGER NOT NULL,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,tool));
  CREATE TABLE IF NOT EXISTS workshop_files(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),tool TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL,uploaded_by TEXT NOT NULL REFERENCES users(id),uploaded_at TEXT NOT NULL);
