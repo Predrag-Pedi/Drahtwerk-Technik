@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {api, account, serverMode} from './client.mjs';
 import {busbarTable, isBusbarTable, standardBusbars} from './busbars.mjs';
 import {railProfiles, parseWireColors, standardDocuments, templateTools} from './workshop-model.mjs';
@@ -8,6 +9,8 @@ export function templateNotice(tool, result, error = '', notice = document.getEl
     notice.style.cssText = 'margin:12px 0;padding:12px 16px;border:1px solid var(--theme-border,#c9dcec);border-radius:10px;background:var(--theme-raised,#f1f7fc);color:var(--theme-label,#173c62);font-size:14px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap';
     (document.querySelector('main') || document.body).prepend(notice);
   }
+  const anchor=tool==='rails'?notice.closest('.rail-settings')||notice:notice;
+  changeNotice(anchor,tool,error?null:'');
   notice.replaceChildren();
   notice.removeAttribute('role');
   const text = document.createElement('span');

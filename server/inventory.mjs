@@ -1,3 +1,4 @@
+import {saveTrackedRecord} from './changes.mjs';
 import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
@@ -7,7 +8,7 @@ export function inventoryService({db,body,json,freshSession,requireArea,clock}){
  const read=(c,area,id)=>db.prepare('SELECT data,revision FROM records WHERE company_id=? AND area=? AND id=?').get(c,area,id);
  const list=(c,area)=>db.prepare('SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area=? ORDER BY updated_at DESC').all(c,area).map(r=>({...JSON.parse(r.data),id:r.id,revision:r.revision}));
  const items=c=>list(c,'inventoryItems');
- function write(s,area,id,value){const old=read(s.company.id,area,id),data=JSON.stringify(value),revision=(old?.revision||0)+1;if(companyStorageBytes(db,s.company.id)-(old?Buffer.byteLength(old.data):0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date(clock()).toISOString());return {...value,id,revision};}
+ function write(s,area,id,value){const old=read(s.company.id,area,id),data=JSON.stringify(value),revision=(old?.revision||0)+1;if(companyStorageBytes(db,s.company.id)-(old?Buffer.byteLength(old.data):0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');saveTrackedRecord(db,s,clock,area,id,old,value,data,revision);return {...value,id,revision};}
  const atomic=fn=>{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}};
  function bookOrder(s,doc){
   if(read(s.company.id,'inventoryOrders',doc.id))fail(409,'Der Auftrag wurde bereits im Lager gebucht.');

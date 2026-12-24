@@ -1,3 +1,4 @@
+import {recordChanges,saveTrackedRecord} from './changes.mjs';
 import {bookingUndo} from './planning-undo.mjs';
 import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
@@ -124,14 +125,11 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
 
   function save(s,area,id,value,revision,quota) {
     const data=JSON.stringify(value),company=s.company.id;
-    const previous=revision&&db.prepare('SELECT length(CAST(data AS BLOB)) AS bytes FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
+    const previous=revision&&db.prepare('SELECT data,length(CAST(data AS BLOB)) AS bytes FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
     const size=quota??{bytes:companyStorageBytes(db,company)};
     size.bytes+=Buffer.byteLength(data)-(previous?.bytes||0);
     if (size.bytes>companyStorageLimit) fail(413,'Speichergrenze des Betriebs erreicht.');
-    db.prepare(`INSERT INTO records VALUES (?,?,?,?,?,?,?)
-      ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,
-      updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
-      .run(company,area,id,data,revision+1,s.user.id,new Date(clock()).toISOString());
+    saveTrackedRecord(db,s,clock,area,id,previous,value,data,revision+1);
   }
 
   function importAccounts(s,ids) {
@@ -228,6 +226,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     if ((previous?.revision||0)!==input.revision) stale();
     if (method==='DELETE') {
       db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(company,area,id);
+      recordChanges(db,s,clock,area,id,JSON.stringify(previous),undefined);
       audit(db,s.user.id,company,'planning.deleted',id);
       return;
     }

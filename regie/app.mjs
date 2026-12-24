@@ -1,3 +1,4 @@
+import {changeNotice} from '../platform/change-notice.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
@@ -92,7 +93,7 @@ function form(){
 }
 function signatureSvg(paths,aspectRatio=700/220){const height=700/aspectRatio;return `<svg class="signature-image" viewBox="0 0 700 ${height}" role="img" aria-label="Kundenunterschrift"><g fill="none" stroke="#122b40" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths.map(p=>`<path d="${p.map((q,i)=>(i?'L':'M')+(q[0]*700).toFixed(2)+' '+(q[1]*height).toFixed(2)).join(' ')}"/>`).join('')}</g></svg>`;}
 function leave(){return !dirty||confirm('Ungespeicherte Änderungen verwerfen?');}
-function showEditor(){if(!$('reportEditor').open)$('reportEditor').showModal();$('reportEditor').scrollTop=0;}
+function showEditor(){changeNotice($('reportReadOnly'),'reports',id);if(!$('reportEditor').open)$('reportEditor').showModal();$('reportEditor').scrollTop=0;}
 function closeEditor(){if(busy||!leave())return;const previous=id;current=null;id=null;dirty=false;$('reportEditor').close();message('');const opener=[...document.querySelectorAll('[data-open]')].find(b=>b.dataset.open===previous);(opener||$('newReport')).focus();}
 async function open(idToOpen){if(busy||!leave())return;try{await run(async()=>{const r=await readRecord('reports',idToOpen);if(!r)throw Error('Dieser Rapport wurde inzwischen entfernt.');current=r;id=idToOpen;dirty=false;form();rememberDocument('reports',id);message('');});showEditor();}catch{}}
 async function fresh(order,source){

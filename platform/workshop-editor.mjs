@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {isBusbarTable} from './busbars.mjs';
 import {busbarEditor, newBusbar, updatePosition, checkPositions, syncCopperVisibility} from './busbar-editor.mjs';
@@ -100,6 +101,7 @@ export function mountWorkshopEditor(root) {
       <p class="muted">${esc(account.company.name)} · Anpassungen gelten für alle berechtigten Mitarbeitenden dieses Betriebs. Ohne eigene Vorlage wird der aktuelle Standard verwendet.</p>
       <p class="ws-message" data-ws-message role="status"></p><form data-ws-form ${technical ? 'novalidate' : ''}>${fields}
       <div class="ws-footer">${editable()?'<button class="primary" type="submit">Firmenvorlage speichern</button>'+btn('Auf Standard zurücksetzen','reset'): '<span>Du hast für dieses Werkzeug nur Leserechte.</span>'}${btn('Gespeicherten Stand neu laden','reload','','data-ws-view')}</div></form>`;
+    changeNotice(root.querySelector('.ws-context'),tool);
     if (tool === 'copper') syncCopperVisibility(root, draft.rows);
     lock();
   }

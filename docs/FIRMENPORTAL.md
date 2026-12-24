@@ -61,6 +61,19 @@ Jeder Betrieb konfiguriert Offerten, Aufträge, Regierapporte und Kundennummern 
 - Der Startwert gilt für neue Nummernkreise. Bei drei Laufziffern endet ein Projektleiter-Nummernkreis nach `999`. Für weitere Nummern die Stellenzahl erhöhen. Bei eingeblendeter Jahreszahl ist der jährliche Neustart zum 1. Januar nach Schweizer Zeit wählbar.
 - **Laufnummer der Offerte übernehmen** ersetzt den eigenen Auftragszähler durch die Laufnummer der jeweiligen Offerte. Das Auftragsformat und der gewählte Projektleiter gelten weiterhin. Bei einer Kollision oder einer unklaren alten Laufnummer bricht die Umwandlung ab. Bereits gespeicherte Dokumente behalten ihre Nummer.
 
+### Änderungshinweise in den Werkzeugen
+
+Unter **Firmendaten → Änderungshinweise** stellt die Firmenadministration die Dauer ein und speichert die Firmendaten. Voreingestellt sind zwei Wochen. Zur Auswahl stehen eine Anzahl Tage, eine Anzahl Wochen oder «Immer». Beim nächsten Öffnen gilt diese Einstellung für alle berechtigten Mitarbeitenden des Betriebs. Der Zeitraum beginnt für jeden Eintrag mit dem Speichern und gilt unabhängig davon, wer den Hinweis bereits gesehen hat.
+
+Oben im geöffneten Dokument stehen Name, Datum und Uhrzeit in Schweizer Zeit. **Änderungen ansehen** zeigt den Verlauf für diesen Eintrag. Die jüngste Änderung erscheint zuerst. Pro Speichervorgang werden bis zu 40 Unterschiede mit einer Angabe zu weiteren Änderungen zusammengefasst. Bei grossen Katalogimporten wird die Artikelanzahl protokolliert. Bei vertraulichen Feldern wie Notizen, Kontaktdaten und Unterschriften erscheint nur die Bezeichnung. Der Verlauf dient der Nachvollziehbarkeit und ermöglicht keine Wiederherstellung.
+
+- Offerten werden einzeln verglichen. Eine unveränderte Offerte erhält keinen Hinweis, wenn jemand eine andere Offerte bearbeitet. Auch Wechsel in der Projektleitung sind sichtbar.
+- In Schema & Dispo werden Verteilung, Blatt und Bauteil genannt, soweit vorhanden. Der reine Wechsel der Verteilung und das Nachladen von Symboldetails erzeugen keinen Eintrag.
+- Bei der Werkstatt zählt die gespeicherte Firmenvorlage. Beispiele sind die Strombelastbarkeit einer Kupferschiene, die Abzüge einer Schienenregel und Dokumente im EW-Ordner. Eingaben im lokalen Rechner sind keine Änderungen an der Vorlage. Litzen und Hager Uniway haben derzeit feste Referenzwerte.
+- Im Lager und in der Planung gibt es zusätzlich eine Übersicht. Benutzer mit «Nur eigene Einsätze» sehen nur Hinweise zu aktuell zugewiesenen Buchungen. Persönliche Filter und Ansichten werden nicht protokolliert.
+
+Das Protokoll startet mit dem Update. Für ältere Speicherstände sind keine zuverlässigen Einzelvergleiche vorhanden. Abgelaufene Hinweise werden ausgeblendet und bleiben gespeichert. Eine längere Anzeigedauer kann sie wieder sichtbar machen. Die Daten sind in der Sicherung und im betriebsspezifischen Export enthalten. Der Server legt die Tabellen beim ersten Start automatisch an.
+
 ### Projektleitung im Alltag
 
 - In **Offerten** und **Aufträge** beginnt die Liste für Personen mit aktiver Projektleiternummer bei **Meine**. **Alle** zeigt auch unzugeordnete Einträge. Ein Direktlink öffnet ein berechtigtes Dokument unabhängig vom Filter. Die Auswahl einschliesslich Kostenstelle wird je Firma, Benutzer und Werkzeug auf dem Server gespeichert. Die Textsuche und Datumsfelder gelten für die aktuelle Ansicht.

@@ -1,3 +1,4 @@
+import {changeHistory,noticeDays,recordChanges,saveTrackedRecord} from './changes.mjs';
 import {documentPreview} from './document-preview.mjs';
 import {currentPrices,licence,publish} from './pricing.mjs';
 import {sessionControl,idleMs} from './sessions.mjs';
@@ -71,7 +72,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  const {handle:handleDocuments,saveRecord,setDeliveryDate}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
  const handlePlanning=planningHandler({db,body,json,freshSession,requireArea,clock,setDeliveryDate});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
- const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea});
+ const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea,clock});
  return http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex, nofollow');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'");if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
   try{
@@ -107,7 +108,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -122,7 +123,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
-      enabled:b.enabled===true,profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};
+      enabled:b.enabled===true,...(old?.changeNoticeDays!=null?{changeNoticeDays:old.changeNoticeDays}:{}),profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};
      if(!c.name||c.startsOn>c.endsOn)fail(400,'Name und Laufzeit prüfen.');
      return json(res,saveBusiness(db,s.user.id,c,b));
     }
@@ -170,7 +171,10 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      return json(res,{ok:true});
     }
     if(path==='/api/company'&&method==='GET'){if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,s.company);}
-    if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
+    if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};
+     if(Object.hasOwn(b,'changeNoticeDays'))c.changeNoticeDays=noticeDays(b.changeNoticeDays);
+     saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
+    if(path==='/api/company/changes')return json(res,changeHistory({db,s,method,url,requireArea,clock}));
     if(path==='/api/company/workspace'||path.startsWith('/api/company/workspace/'))return await workspace({req,res,s,method,path,url});
     if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team'||path==='/api/company/users/history')return await projects({req,res,s,path,method});
     if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,sessions.employees(s.company.id));}
@@ -206,7 +210,15 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');
      if(method==='GET'){if(!id)return json(res,db.prepare('SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area=?').all(s.company.id,area).map(r=>({id:r.id,value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at})));const r=db.prepare('SELECT data,revision,updated_at FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);return json(res,r?{value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at}:{value:null,revision:0});}
      if(id&&['PUT','DELETE'].includes(method)){const b=await body(req),writer=freshSession(req,s);requireArea(writer,area,true);if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');const old=db.prepare('SELECT revision,data,length(CAST(data AS BLOB)) bytes FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);if(!Number.isInteger(b.revision)||b.revision!==(old?.revision||0))fail(409,'Ein anderer Benutzer hat diese Daten geändert. Bitte sichern und neu laden.');
-      if(method==='DELETE'){if(area==='reports'&&old&&reportIsSigned(JSON.parse(old.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(s.company.id,area,id);audit(db,s.user.id,s.company.id,'record.deleted',area+':'+id);return json(res,{ok:true,revision:0});}
+      if(method==='DELETE'){if(area==='reports'&&old&&reportIsSigned(JSON.parse(old.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');
+       db.exec('BEGIN IMMEDIATE');
+       try{
+        db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(writer.company.id,area,id);
+        if(old)recordChanges(db,writer,clock,area,id,old.data,undefined);
+        audit(db,writer.user.id,writer.company.id,'record.deleted',area+':'+id);
+        db.exec('COMMIT');
+       }catch(error){db.exec('ROLLBACK');throw error;}
+       return json(res,{ok:true,revision:0});}
       return json(res,saveRecord(writer,area,id,b,old,()=>{
       if(b.value===undefined)fail(400,'Datensatz fehlt.');if(area==='customers')b.value=validateCustomer(b.value);
       if(area==='reports'){
@@ -222,7 +234,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
        });
       }
       checkAssignedNumbers(db,writer.company.id,area,id,b.value,old);
-      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(s.company.id,area,id,data,revision,s.user.id,new Date().toISOString());audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return {ok:true,revision};
+      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;saveTrackedRecord(db,writer,clock,area,id,old,b.value,data,revision);audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return {ok:true,revision};
       }));
      }
     }

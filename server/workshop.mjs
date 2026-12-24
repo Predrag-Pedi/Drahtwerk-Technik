@@ -1,3 +1,5 @@
+import {logChange} from './changes.mjs';
+import {differences} from './change-details.mjs';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -112,7 +114,7 @@ function uploadedFile(tool, value) {
   return {name, mime, bytes};
 }
 
-export function workshopHandler({db, root, body, json, freshSession, requireArea}) {
+export function workshopHandler({db, root, body, json, freshSession, requireArea, clock=Date.now}) {
   return async function handle({req, res, path, method, s}) {
     const media = path.match(/^\/api\/workshop-files\/([^/]+)\/([^/]+)\/([^/]+)\/([^/]+)$/);
     if (media) {
@@ -179,6 +181,11 @@ export function workshopHandler({db, root, body, json, freshSession, requireArea
         checkQuota(db, active.company.id, (data ? Buffer.byteLength(data) : 0) - (old?.data ? Buffer.byteLength(old.data) : 0));
         // Retain the revision on reset so stale tabs cannot overwrite a later reset.
         db.prepare('INSERT INTO workshop_templates VALUES (?,?,?,?,?,?) ON CONFLICT(company_id,tool) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(active.company.id, tool, data, (old?.revision || 0) + 1, active.user.id, new Date().toISOString());
+        const before = old?.data ? JSON.parse(old.data) : standard;
+        const after = data ? JSON.parse(data) : standard;
+        const details = differences(tool, tool === 'rails' ? railProfiles(before) : before, after);
+        if (method === 'DELETE' && old?.data) details.unshift({field:'Firmenvorlage',action:'reset'});
+        logChange(db,active,clock,tool,'template','Firmenvorlage',details);
         audit(db, active.user.id, active.company.id, method === 'DELETE' ? 'workshop.reset' : 'workshop.saved', tool);
       });
       json(res, effective(db, active, tool, standard));

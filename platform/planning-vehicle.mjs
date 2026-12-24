@@ -1,3 +1,4 @@
+import {changeNotice} from './change-notice.mjs';
 import {validateBooking,vehicleUses} from './planning-model.mjs';
 import {vehicleConflict} from './planning-resources.mjs';
 import {calendarOf} from './planning-hours.mjs';
@@ -83,5 +84,6 @@ export function openReservation({state,event,draft,save,writable,delivery}) {
     });
   };
   check();
+  if(event?.id)changeNotice(dialog.querySelector('form'),'planning','planningEvents:'+event.id);
   show(dialog);
 }
