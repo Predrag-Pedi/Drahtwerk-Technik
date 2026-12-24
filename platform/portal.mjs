@@ -1,6 +1,8 @@
 import {mountPrices,termsFor,licenceOptions,wireLicence} from './pricing-admin.mjs';
 import {prefixFields,wirePrefix,loginFields,wireLogin} from './login-fields.mjs';
-import {mountTeam,checkTeam,loadHistory} from './team.mjs';
+import {mountTeam,checkTeam} from './team.mjs';
+import {mountActivity} from './activity.mjs';
+import {wireNewPermissions} from './new-permissions.mjs';
 import {projectCode} from './number-format.mjs';
 import {mountDocumentSettings} from './document-settings.mjs';
 import {mountSupportPanel} from './support.mjs';
@@ -10,7 +12,7 @@ import {api,account,refreshAccount,serverMode,addressLines,can} from './client.m
 import {mountWorkshopEditor} from './workshop-editor.mjs';
 import {permissionLabels,licenseModule,modules,profileFields,licenseActive,swissDay,planAllows} from './model.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let section=new URLSearchParams(location.search).get('section')||'overview',admin=null,users=[],submit=null,statusTimer,workshopEditor=null,supportPanelDispose=null,managedUserId=null;
+let section=new URLSearchParams(location.search).get('section')||'overview',admin=null,users=[],submit=null,statusTimer,workshopEditor=null,supportPanelDispose=null,managedUserId=null,disposeActivity=null;
 const selectedCompany=()=>managedCompany(account);
 const developer=()=>account?.user.role==='developer',manager=()=>['developer','admin'].includes(account?.user.role),button=(label,action,id='',cls='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${esc(id)}">${label}</button>`;
 const field=(name,label,value='',type='text',required=false)=>`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='password'?`autocomplete="${name==='currentPassword'?'current-password':'new-password'}"`:''}></label>`;
@@ -44,7 +46,7 @@ $('closeDialog').onclick=()=>$('editor').close();
 $('editor').addEventListener('close',()=>{if($('editor').open)return;$('fields').replaceChildren();submit=null;managedUserId=null;$('backDialog').onclick=null;});
 $('editForm').onsubmit=async e=>{e.preventDefault();if(!submit)return;const b=$('submitDialog');b.disabled=true;$('backDialog').disabled=true;try{await submit(new FormData(e.currentTarget));}catch(error){$('formError').textContent=error.message;$('formError').scrollIntoView({block:'nearest'});}finally{b.disabled=false;$('backDialog').disabled=false;}};
 $('logout').onclick=async()=>{try{await api('/logout',{method:'POST',body:{}});location.replace('/');}catch(e){notify(e.message);}};
-async function load(){if(developer())admin=await api('/admin',{timeoutMs:15000});users=manager()&&selectedCompany()?await api('/company/users',{timeoutMs:15000}):[];}
+async function load(){if(developer())admin=await api('/admin?audit=0',{timeoutMs:15000});users=manager()&&selectedCompany()?await api('/company/users',{timeoutMs:15000}):[];}
 const numberingAccess=()=>manager()&&['orders','offers','reports','customers'].some(k=>can(k,true));
 const workshopAccess=()=>account?.company&&Object.keys(templateTools).some(k=>account.permissions[k]==='write');
 function noticeSettings(company){
@@ -77,7 +79,7 @@ function companyTables(company) {
 function navigation(){const links=[...(numberingAccess()?[['documents','Dokumente & Nummernkreise']]:[]),...(workshopAccess()?[['workshop',account.company?.internalWorkspace?'Eigene Werkstattvorlagen':'Werkstattvorlagen']]:[]),...(selectedCompany()&&manager()?[['company','Firmendaten'],['users','Mitarbeitende']]:[]),...(account.user.role==='admin'?[['history','Änderungsprotokoll']]:[]),...(developer()?[['businesses','Betriebe & Lizenzen'],['allUsers','Alle Benutzer'],['plans','Abomodelle'],['audit','Änderungsprotokoll']]:[]),['personal','Mein Konto']];$('portalNav').innerHTML=links.map(([id,label])=>`<button data-section="${id}" ${id===section?'aria-current="page"':''}>${label}</button>`).join('');$('portalSectionLabel').textContent=links.find(([id])=>id===section)?.[1]||'Mein Konto';$('portalMenuToggle').setAttribute('aria-label','Bereich wählen: '+$('portalSectionLabel').textContent);}
 const heading=(title,description,action='')=>`<div class="page-head"><div><p class="eyebrow">FIRMENPORTAL</p><h1>${title}</h1><p class="muted">${description}</p></div>${action}</div>`;
 const license=c=>`<span class="badge ${licenseActive(c)?'':'off'}">${licenseActive(c)?'Aktiv':!c.enabled?'Gesperrt':c.startsOn>swissDay()?'Noch nicht aktiv':'Abgelaufen'}</span>`;
-function render(){supportPanelDispose?.();supportPanelDispose=null;workshopEditor?.dispose();workshopEditor=null;if(section==='overview')section=developer()?'businesses':manager()?'company':'personal';if(section==='documents'&&!numberingAccess()||!manager()&&['company','users'].includes(section)||section==='workshop'&&!workshopAccess()||!developer()&&['businesses','allUsers','plans','audit'].includes(section)||!selectedCompany()&&['company','users'].includes(section)||!account.company&&section==='workshop')section='personal';navigation();$('accountLabel').textContent=account.user.name+' · '+roleNames[account.user.role]+(developer()&&selectedCompany()?' · Verwaltung: '+selectedCompany().name:'');const c=selectedCompany();
+function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.();supportPanelDispose=null;workshopEditor?.dispose();workshopEditor=null;if(section==='overview')section=developer()?'businesses':manager()?'company':'personal';if(section==='documents'&&!numberingAccess()||!manager()&&['company','users'].includes(section)||section==='workshop'&&!workshopAccess()||!developer()&&['businesses','allUsers','plans','audit'].includes(section)||!selectedCompany()&&['company','users'].includes(section)||!account.company&&section==='workshop')section='personal';navigation();$('accountLabel').textContent=account.user.name+' · '+roleNames[account.user.role]+(developer()&&selectedCompany()?' · Verwaltung: '+selectedCompany().name:'');const c=selectedCompany();
  if(account.user.mustChangePassword){document.querySelector('.portal-sidebar').hidden=true;$('main').innerHTML=heading('Dein eigenes Passwort','Bitte ändere das Startpasswort, bevor du weiterarbeitest.')+passwordForm();wirePassword();return;}
  if(section==='documents'){$('main').innerHTML=heading('Dokumente & Nummernkreise · '+esc(account.company.name),'Lege fest, wie die Firma neue Dokumente und Kunden nummeriert.')+'<div id="documentSettings"></div>';mountDocumentSettings($('documentSettings'));
  }else if(section==='workshop'){$('main').innerHTML=heading(account.company?.internalWorkspace?'Eigene Werkstattvorlagen':'Werkstattvorlagen',account.company?.internalWorkspace?'Vorlagen für deinen Entwickler-Arbeitsplatz. Firmendaten bleiben getrennt.':'Gemeinsame Vorgaben und eigene Anpassungen pro Betrieb.')+'<div id="workshopEditor"></div>';workshopEditor=mountWorkshopEditor($('workshopEditor'));
@@ -91,9 +93,9 @@ function render(){supportPanelDispose?.();supportPanelDispose=null;workshopEdito
   $('main').innerHTML=heading('Mitarbeitende · '+esc(c.name),'Benutzerkonten und Administratorrollen legt der Plattformbetreiber fest. Firmenadministratoren verwalten Projektleiter und Werkzeugrechte.',developer()?(c.loginPrefix?button('Benutzer anlegen','user-new','','primary'):button('Firmenkürzel festlegen','company-prefix',c.id,'primary')):'')+`<p class="muted">${c.loginPrefix?`<span class="login-badge" translate="no">${esc(c.loginPrefix)}</span> `:''}${users.filter(u=>u.enabled).length} von ${c.seats} Benutzerplätzen belegt · ${users.length} Konten insgesamt · ${users.filter(u=>!u.enabled).length} deaktiviert</p>`+table(['Mitarbeiter','Rolle','Status','Aktionen'],users.map(u=>`<tr><td><strong translate="no">${esc(u.name)}</strong><small translate="no">${esc(u.login||u.email)}</small></td><td>${roleLabel(u)}</td><td>${userStatus(u)}<small data-ui-text>${u.session?'Angemeldet':'Abgemeldet'}</small></td><td>${button('Mitarbeiter bearbeiten','user-manage',u.id)}</td></tr>`),'portal-users-table portal-employees-table');
   const team=document.createElement('div');team.id='companyTeam';$('main').append(team);
   mountTeam(team,users,esc).catch(e=>team.textContent=e.message);
- }else if(section==='history'&&account.user.role==='admin'){
-  $('main').innerHTML=heading('Änderungsprotokoll','Letzte Änderungen in deinem Betrieb · Schweizer Zeit')+'<div id="companyHistory"></div>';
-  const target=$('companyHistory');loadHistory(target,esc,table).catch(e=>target.textContent=e.message);
+ }else if((section==='history'&&account.user.role==='admin')||(section==='audit'&&developer())){
+  $('main').innerHTML=heading('Änderungsprotokoll',developer()?'Verwaltungs- und Speicheraktionen · Schweizer Zeit':'Letzte Änderungen in deinem Betrieb · Schweizer Zeit')+'<div id="activity"></div>';
+  disposeActivity=mountActivity($('activity'),{users:developer()?admin.users:users,companies:developer()?admin.companies:null,table,esc,labelTables});
  }else if(section==='allUsers'){
   $('main').innerHTML=heading('Alle Benutzer','Du legst Zugänge an und gibst das Startpasswort persönlich weiter.',button('Benutzer anlegen','user-new','','primary'))+'<input class="search" id="search" placeholder="Name, Anmeldename oder Betrieb …" aria-label="Benutzer suchen">'+table(['Benutzer','Betrieb','Rolle / Status','Aktionen'],admin.users.map(u=>{const name=admin.companies.find(c=>c.id===u.companyId)?.name||'Plattform';return `<tr data-search="${esc((u.name+' '+(u.login||u.email)+' '+name).toLowerCase())}"><td><strong translate="no">${esc(u.name)}</strong><small translate="no">${esc(u.login||u.email)}</small></td><td>${esc(name)}</td><td>${roleLabel(u)}<small>${u.enabled?'Aktiv':'Deaktiviert'}${u.mustChangePassword?' · Startpasswort ändern':''}</small></td><td>${u.role==='developer'?'':button('Benutzer bearbeiten','user-manage',u.id)}</td></tr>`;}),'portal-users-table');
  }else if(section==='plans'){
@@ -106,8 +108,6 @@ function render(){supportPanelDispose?.();supportPanelDispose=null;workshopEdito
    const result=await api('/admin/pricing',{method:'PUT',body:draft});
    admin.pricing=result;notify('Preise veröffentlicht.');return result;
   });
- }else if(section==='audit'){
-  $('main').innerHTML=heading('Änderungsprotokoll','Die letzten 100 Verwaltungs- und Speicheraktionen.')+table(['Zeit','Benutzer','Aktion','Betrieb / Ziel'],admin.audit.map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString('de-CH'))}</td><td>${esc(admin.users.find(u=>u.id===a.actor)?.name||(a.actor?'Entfernter Benutzer':'System'))}</td><td>${esc(a.action)}</td><td>${esc(admin.companies.find(c=>c.id===a.company_id)?.name||'Plattform')}<small>${esc(a.target)}</small></td></tr>`));
  }else{$('main').innerHTML=heading('Mein Konto',esc(account.user.login||account.user.email))+'<section class="card" style="max-width:560px"><h2>Passwort ändern</h2>'+passwordForm()+'</section>';wirePassword();}
  if(developer()&&c&&['company','users'].includes(section)){const panel=document.createElement('section');$('main').prepend(panel);supportPanelDispose=mountSupportPanel(panel);}
  labelTables();
@@ -193,15 +193,16 @@ async function handleAction(e){const action=e.target.closest('[data-action]');if
   const companyField=section==='users'?`<input type="hidden" name="companyId" value="${esc(selectedCompany().id)}"><p class="full muted" translate="no">${esc(selectedCompany().name)}</p>`:
     select('companyId','Betrieb',admin.companies.map(c=>[c.id,c.name]),selectedCompany()?.id||admin.companies.find(c=>c.loginPrefix)?.id||admin.companies[0].id);
   modal('Benutzer anlegen',`<div class="grid">${field('firstName','Vorname','','text',true)}${field('lastName','Nachname','','text',true)}
-    ${companyField}${roleFields()}</div>${loginFields()}${startPasswordFields()}<h3>Zugriff auf Werkzeuge</h3>${permissionFields()}
-    <p class="muted small">Das gebuchte Paket begrenzt die verfügbaren Rechte zusätzlich.</p>`,async f=>{
+    ${companyField}${roleFields()}</div>${loginFields()}
+    <section id="newPermissions" data-ui-text></section>${startPasswordFields()}`,async f=>{
    const first=f.get('firstName').trim(),last=f.get('lastName').trim();
    if(!first||!last)throw Error('Vorname und Nachname eingeben.');
    const name=first+' '+last;
-   const result=await api('/admin/users',{method:'POST',body:{name,...loginData(),companyId:f.get('companyId'),...roleData(f),permissions:permissions(f),...startPassword(f)}});
+   const result=await api('/admin/users',{method:'POST',body:{name,...loginData(),companyId:f.get('companyId'),...roleData(f),permissions:newPermissions(),...startPassword(f)}});
    await done('Benutzer angelegt.');temporaryPassword(result.temporaryPassword,result.user.login);
   },'Benutzer anlegen');
   const loginData=wireLogin($('editForm'),admin,esc);
+  const newPermissions=wireNewPermissions($('editForm'),admin,esc);
   wireRole();wireStartPassword();
  }
  if(kind==='user-login'){

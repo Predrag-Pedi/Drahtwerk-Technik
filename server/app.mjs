@@ -1,3 +1,4 @@
+import {activityPage} from './activity.mjs';
 import {validateCompanyTemplate} from '../cad/company-templates.mjs';
 import {changeHistory,noticeDays,recordChanges,saveTrackedRecord} from './changes.mjs';
 import {documentPreview} from './document-preview.mjs';
@@ -120,7 +121,16 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      requireRole(freshSession(req,s),'developer');
      return json(res,publish(db,input,s.user.id));
     }
-    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
+    if(path==='/api/admin/audit'||path==='/api/company/users/history'){
+     if(method!=='GET')fail(405,'Methode nicht erlaubt.');
+     const platform=path==='/api/admin/audit';
+     requireRole(s,platform?'developer':'admin');
+     if(!platform&&!s.company)fail(403,'Kein Betrieb gewählt.');
+     const page=await activityPage(db,s,url.searchParams,()=>res.destroyed);
+     if(!res.destroyed)return json(res,page);
+     return;
+    }
+    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
@@ -177,7 +187,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
     if(path==='/api/company/changes')return json(res,changeHistory({db,s,method,url,requireArea,clock}));
     if(path==='/api/company/workspace'||path.startsWith('/api/company/workspace/'))return await workspace({req,res,s,method,path,url});
-    if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team'||path==='/api/company/users/history')return await projects({req,res,s,path,method});
+    if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team')return await projects({req,res,s,path,method});
     if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,sessions.employees(s.company.id));}
     const endSession=path.match(/^\/api\/company\/users\/([^/]+)\/session$/);
     if(endSession&&method==='DELETE'){

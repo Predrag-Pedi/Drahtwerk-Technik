@@ -81,7 +81,14 @@ Das Protokoll startet mit dem Update. Für ältere Speicherstände sind keine zu
 - Zur Übergabe im Dokument die **Projektleitung** wechseln und **Zuordnung speichern** wählen. Schreibrechte im Werkzeug sind erforderlich. Die Nummer, der ursprüngliche Zähler und die Offertenkopie im Auftrag bleiben erhalten. Alte Dokumente ohne Zuordnung finden sich unter **Alle** oder **Ohne aktive Projektleitung**.
 - **Mitarbeitende → Stellvertretung** hinterlegt je Projektleiter einen Zeitraum einschliesslich beider Tage nach Schweizer Zeit. Eine Vertretung sieht unter **Meine** zusätzlich die betreffenden Projekte. Berechtigungen bleiben unverändert. Wer die Liste bereits geöffnet hatte, lädt sie neu.
 - Bei knappen Nummernkreisen warnt die Nummernvorschau und die Seite **Mitarbeitende**. Vor dem Sperren oder Umteilen des letzten geeigneten Projektleiters erscheint ein Hinweis. Bei einem Austritt kann der Administrator den Zugang sofort sperren. Für neue Nummern muss er anschliessend einen Ersatz einrichten oder den Nummernkreis umstellen.
-- Unter **Änderungsprotokoll** sehen Firmenadministratoren Verwaltungsaktionen und für sie freigegebene Werkzeugereignisse aus den letzten 100 Einträgen des Betriebs. Das Protokoll enthält Zeit, Person, Aktion und Ziel. Frühere Dokumentfassungen werden damit nicht wiederhergestellt.
+
+### Änderungsprotokoll
+
+Die Suche berücksichtigt alle gespeicherten Einträge, die du sehen darfst. Gib einen Namen, Anmeldenamen, eine Aktion oder ein Ziel ein. Du kannst Begriffe wie `Müller Berechtigungen` kombinieren. Damit findest du auch Änderungen am Konto von Müller. Um nur Aktionen zu sehen, die diese Person selbst ausgeführt hat, wähle sie unter **Ausgeführt von**.
+
+Die neuesten Treffer stehen oben. **Weitere anzeigen** lädt jeweils bis zu 50 ältere Treffer nach. **Zurücksetzen** entfernt die Suche und alle Filter.
+
+Firmenadministratoren sehen die Verwaltungsaktionen ihres Betriebs und Ereignisse aus den für sie freigegebenen Werkzeugen. Der Plattformbetreiber kann zusätzlich nach Betrieb filtern und technische Angaben unter **Details** aufklappen. Die Suche gewährt keinen zusätzlichen Zugriff auf Firmendokumente.
 
 ### Schema und Dispo
 
@@ -118,6 +125,14 @@ Der Plattformbetreiber legt unter **Betriebe & Lizenzen** ein eindeutiges Kürze
 4. Für neue Konten unter **Benutzer anlegen** Vorname und Nachname eingeben. Eine Mailadresse ist entbehrlich. Bei SchaltBase Demo entstehen beispielsweise `sbd.vorname.nachname` und bei Namensgleichheit `sbd.vorname.nachname2`. Der Betreiber kann den persönlichen Teil später unter **Mitarbeiter bearbeiten → Anmeldename ändern** korrigieren. Das Firmenkürzel lässt sich unter **Betrieb bearbeiten** mit der gleichen Vorschau ändern.
 
 SchaltBase prüft die Eindeutigkeit ohne Beachtung der Gross- und Kleinschreibung. Ein vollständiger Anmeldename hat höchstens 64 Zeichen. Die bestehende SQLite-Spalte `users.email` speichert den Anmeldenamen. Ehemalige Mailadressen bleiben als Kontaktangabe in `users.contact_email` erhalten. Die API gibt `login`, `username` und gegebenenfalls `email` getrennt zurück. Das Entfernen eines Kontos löscht auch die Kontaktangabe.
+
+### Werkzeugrechte beim Anlegen eines Kontos
+
+Unter **Benutzer anlegen → Werkzeugrechte** stehen die Werkzeuge des gewählten Pakets zur Verfügung. Für neue Mitarbeitende ist zunächst **Kein Zugriff** ausgewählt. Wähle **Lesen** oder **Bearbeiten** für alle Werkzeuge oder für eine Gruppe. Klappe **Werkstatt** oder **Büro** auf, um einzelne Werkzeuge anders einzustellen. Für den persönlichen Einsatzplan gibt es **Nur eigene**.
+
+**Rechte übernehmen von** kopiert die eingestellten Werkzeugrechte einer aktiven Person im selben Betrieb. Die Rolle, automatische Administratorrechte, Projektleiterdaten und Anmeldedaten bleiben getrennt. Du kannst die Auswahl vor dem Speichern ändern. Wechselst du im Formular den Betrieb, wird die Auswahl zurückgesetzt.
+
+Für bestehende Konten bleibt die Einzelvergabe unter **Mitarbeiter bearbeiten → Rechte bearbeiten** bestehen.
 
 ### Pakete und Preise
 
