@@ -1,0 +1,147 @@
+/* Local tokens keep the drawing lighting independent of the UI colour scheme. */
+dialog.dispo-3d[open]{
+ --d3-bg:#fff;--d3-glass:#ffffffef;--d3-ink:#182f48;--d3-muted:#50667c;--d3-line:#cedae6;
+ --d3-surface:#f0f4f9;--d3-accent:#215abe;--d3-selected:#e8f0fe;
+ --d3-float:0 3px 9px #213a5510,0 1px 2px #213a5508;
+ position:fixed;display:flex;flex-direction:column;gap:0;padding:0;inset:0;margin:auto;
+ width:calc(100vw - 36px);height:calc(100dvh - 36px);max-width:100vw;max-height:100dvh;
+ color:var(--d3-ink);background:var(--d3-bg);border:1px solid var(--d3-line);border-radius:15px;overflow:hidden;
+ box-shadow:0 28px 90px #071e3d4d;font:14px/1.35 "Open Sans",system-ui,sans-serif
+}
+:root[data-theme=dark] dialog.dispo-3d[open]{
+ --d3-bg:#182335;--d3-glass:#1a283ded;--d3-ink:#e7f0fe;--d3-muted:#b2c4dc;--d3-line:#415470;
+ --d3-surface:#24334b;--d3-accent:#adcaff;--d3-selected:#2e4771;--d3-float:0 5px 18px #040a1638
+}
+dialog.dispo-3d::backdrop{background:#0b1a32b8;backdrop-filter:blur(4px)}
+dialog.dispo-3d:is(:fullscreen,.d3-max)[open]{width:100vw;height:100dvh;border:0;border-radius:0}
+dialog.dispo-3d[open] *{box-sizing:border-box}
+dialog.dispo-3d[open] header{height:auto;min-height:64px;display:grid;grid-template-columns:1fr auto 1fr;gap:16px;padding:10px 17px;align-items:center;flex:none;border-bottom:1px solid var(--d3-line);background:var(--d3-bg);color:var(--d3-ink)}
+.dispo-3d .d3-icon{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.dispo-3d :is(.d3-title,.d3-end,.d3-switch,.d3-doors,.d3-layers,.d3-hints){display:flex;gap:8px;align-items:center}
+.dispo-3d .d3-title{gap:11px}
+.dispo-3d .d3-title b{width:36px;height:36px;display:grid;place-items:center;color:#fff;background:#284f94;border-radius:10px}
+.dispo-3d .d3-title b svg{width:23px;height:23px}
+.dispo-3d .d3-title strong{display:block;outline:none;font-size:15px;letter-spacing:-.03em;white-space:nowrap}
+.dispo-3d .d3-title small{display:block;font-size:11px;color:var(--d3-muted);font-weight:500;margin-top:2px;white-space:nowrap}
+.dispo-3d .d3-end{justify-content:flex-end}
+dialog.dispo-3d[open] :is(button,summary,.d3-layers span,select){
+ display:inline-flex;justify-content:center;align-items:center;gap:7px;cursor:pointer;
+ font-family:inherit;font-size:12px;font-weight:600;line-height:1.25;
+ color:var(--d3-muted);background:transparent;box-shadow:none;min-width:33px;min-height:34px;height:auto;
+ border:1px solid transparent;border-radius:7px;padding:7px 10px;white-space:nowrap;text-transform:none;letter-spacing:normal
+}
+dialog.dispo-3d[open] :is(button,summary,.d3-layers span,select):hover{background:var(--d3-surface);color:var(--d3-ink)}
+dialog.dispo-3d[open] :is(button,summary,input,select):focus-visible,.dispo-3d .d3-layers input:focus-visible+span{outline:2px solid var(--d3-accent);outline-offset:1px}
+.dispo-3d .d3-switch,.dispo-3d .d3-doors{background:var(--d3-surface);padding:3px;gap:3px;border:1px solid var(--d3-line);border-radius:10px}
+dialog.dispo-3d[open] [data-mode]{padding:8px 16px;font-size:13px}
+dialog.dispo-3d[open] .d3-switch [aria-pressed=true]{color:var(--d3-accent);background:var(--d3-bg);box-shadow:0 1px 4px #243b651f}
+dialog.dispo-3d[open] [data-close]{border-color:var(--d3-line);color:var(--d3-ink);padding:9px 13px}
+.dispo-3d .d3-stage{flex:1;min-height:0;position:relative;isolation:isolate;overflow:hidden}
+dialog.dispo-3d[open] .d3-stage canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;display:block;margin:0;border:0;outline:0;border-radius:0;touch-action:none;cursor:grab;user-select:none}
+dialog.dispo-3d[open] canvas:focus-visible{outline:2px solid var(--d3-accent);outline-offset:-2px}
+.dispo-3d .d3-panel{position:absolute;background:var(--d3-glass);border:1px solid var(--d3-line);border-radius:12px;padding:4px;box-shadow:var(--d3-float)}
+.dispo-3d .d3-layers{top:18px;left:18px;gap:2px}
+.dispo-3d .d3-layers label{display:inline-flex;width:auto;margin:0;position:relative}
+.dispo-3d .d3-layers input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+dialog.dispo-3d[open] .d3-layers input:checked+span,dialog.dispo-3d[open] .d3-doors button[aria-pressed=true]{color:var(--d3-accent);background:var(--d3-selected)}
+.dispo-3d .d3-layers svg{width:16px;height:16px}
+.dispo-3d [hidden]{display:none!important}
+.dispo-3d .d3-zoom{right:18px;bottom:18px;display:grid;justify-items:center;gap:1px;border-radius:12px}
+dialog.dispo-3d[open] .d3-zoom button{width:36px;height:36px;padding:0}
+.dispo-3d .d3-zoom output{font:600 10px/1.4 system-ui;color:var(--d3-muted);font-variant-numeric:tabular-nums}
+.dispo-3d .d3-zoom [data-view=fit]:after{content:'';position:absolute;top:78px;width:24px;height:1px;background:var(--d3-line)}
+.dispo-3d .d3-nav{position:absolute;z-index:2;right:15px;top:7px;display:grid;justify-items:center}
+.dispo-3d .d3-nav [data-cube]{display:block;width:108px;height:103px;filter:drop-shadow(0 5px 4px #17315119)}
+.dispo-3d [data-cube] g{cursor:pointer;outline:none}
+.dispo-3d [data-cube] rect{fill:var(--d3-bg);filter:brightness(var(--d3-face));stroke:var(--d3-muted);stroke-width:.8;vector-effect:non-scaling-stroke}
+.dispo-3d [data-cube] :is(g:hover,g:focus) rect{fill:var(--d3-selected);stroke:var(--d3-accent);stroke-width:2}
+.dispo-3d [data-cube] text{font:650 8px system-ui;pointer-events:none;fill:var(--d3-ink)}
+.dispo-3d summary{list-style:none}
+.dispo-3d summary::-webkit-details-marker{display:none}
+dialog.dispo-3d[open] .d3-nav summary{padding:4px 8px;margin-top:-12px;font-size:11px;gap:4px;min-height:25px}
+.dispo-3d .d3-nav summary .d3-icon{width:14px}
+.dispo-3d .d3-preset .d3-panel{display:grid;right:2px;top:100%;min-width:130px}
+dialog.dispo-3d[open] .d3-preset button{justify-content:flex-start}
+dialog.dispo-3d[open] .door-controls{
+ position:absolute;display:flex;flex-wrap:nowrap;align-items:center;gap:10px;left:50%;bottom:17px;
+ transform:translateX(-50%);background:var(--d3-glass);border:1px solid var(--d3-line);padding:7px 15px 7px 9px;border-radius:14px
+}
+dialog.dispo-3d[open] .door-controls select{width:auto;max-width:145px;padding:6px;background-color:var(--d3-bg);border:1px solid var(--d3-line);color:var(--d3-ink)}
+.dispo-3d .d3-doors{background:none;padding:0;border:0;gap:4px}
+.dispo-3d .door-controls label{display:flex;align-items:center;margin:0;gap:10px;border-left:1px solid var(--d3-line);padding-left:14px}
+.dispo-3d .door-controls input[type=range]{appearance:auto;width:130px;padding:0;margin:0;accent-color:#386aca;cursor:pointer;background:none;box-shadow:none;border:none;height:22px}
+.dispo-3d .door-controls output{font-size:12px;font-weight:650;color:var(--d3-ink);font-variant-numeric:tabular-nums;text-align:right;min-width:57px}
+dialog.dispo-3d[open] footer{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;border-top:1px solid var(--d3-line);background:var(--d3-bg);color:var(--d3-muted);padding:4px 14px 4px 20px;font-size:11px;min-height:38px}
+.dispo-3d .d3-hints span+span:before{content:"·";margin-right:8px}
+.dispo-3d .d3-touch{display:none}
+dialog.dispo-3d[open] footer summary{font-size:11px;min-height:27px;padding:3px 6px}
+.dispo-3d footer .d3-icon{width:15px;height:15px}
+dialog.dispo-3d[open] footer .entry-summary{bottom:calc(100% + 9px);right:12px;padding:16px;min-width:0;width:min(385px,88vw);display:grid;gap:9px;margin:0;max-height:45dvh;overflow:auto;font-size:12px;color:var(--d3-ink);z-index:3}
+.dispo-3d .d3-warning{color:var(--d3-ink);font-weight:600}
+.dispo-3d .d3-warning~:is(.d3-hints,.d3-touch){display:none}
+@media (max-width:980px){
+ dialog.dispo-3d[open]{width:100vw;height:100dvh;border:none;border-radius:0}
+ dialog.dispo-3d[open] header{gap:6px;padding:8px 10px}
+ .dispo-3d .d3-title b,.dispo-3d .d3-hints span:nth-last-child(2){display:none}
+ dialog.dispo-3d[open] [data-mode]{padding:6px 10px}
+ .dispo-3d .d3-layers{left:10px;top:10px}
+ .dispo-3d .d3-nav{right:4px;top:0}
+ .dispo-3d .d3-zoom{right:10px;bottom:12px}
+ .dispo-3d .d3-doors span{display:none}
+ .dispo-3d .door-controls input[type=range]{width:104px}
+}
+@media (pointer:coarse){
+ .dispo-3d .d3-hints{display:none}
+ .dispo-3d .d3-touch{display:block}
+}
+@media(max-width:720px){
+ dialog.dispo-3d[open] header{grid-template-columns:1fr auto;gap:6px;min-height:0}
+ .dispo-3d .d3-switch{grid-area:2/1/3/3;display:grid;grid-template-columns:1fr 1fr}
+ dialog.dispo-3d[open] .d3-layers span{padding:4px 9px;font-size:11px;min-height:32px}
+ .dispo-3d .d3-nav [data-cube]{width:78px;height:78px}
+ .dispo-3d .d3-layers svg,.dispo-3d .d3-hints,.dispo-3d .d3-info summary span{display:none}
+ dialog.dispo-3d[open] .d3-zoom{bottom:12px;right:50%;transform:translateX(50%);padding:3px;display:flex;align-items:center;gap:5px}
+ dialog.dispo-3d[open] .d3-stage:has(.door-controls) .d3-zoom{bottom:103px}
+ dialog.dispo-3d[open] .d3-zoom button{width:34px;height:33px}
+ .dispo-3d .d3-zoom [data-view=fit]:after{display:none}
+ .dispo-3d .d3-touch{display:block}
+ dialog.dispo-3d[open] .door-controls{width:min(96%,420px);padding:6px 10px;gap:6px;bottom:7px;display:grid;grid-template-columns:1fr auto}
+ dialog.dispo-3d[open] .door-controls label:last-of-type{grid-column:1/-1;border:none;padding:0;max-width:none}
+ .dispo-3d .door-controls input[type=range]{flex:1;min-width:0}
+ .dispo-3d .door-controls select{justify-self:start}
+ dialog.dispo-3d[open] .door-controls button{min-height:35px}
+ dialog.dispo-3d[open] footer{padding:4px 10px;line-height:1.4;font-size:10px}
+}
+@media(max-width:440px){
+ dialog.dispo-3d[open] [data-close] span{display:none}
+ .dispo-3d .d3-doors span{display:inline}
+ dialog.dispo-3d[open] .d3-doors button{font-size:11px;padding:6px}
+ .dispo-3d .d3-doors svg{display:none}
+ dialog.dispo-3d[open] .door-controls select{max-width:106px}
+}
+@media(max-width:365px){
+ .dispo-3d .d3-doors span{display:none}
+ .dispo-3d .d3-doors svg{display:block}
+}
+@media(max-height:560px){
+ dialog.dispo-3d[open] header{display:flex;min-height:0;padding:3px 7px;justify-content:space-between}
+ .dispo-3d .d3-title b,.dispo-3d .d3-title small,.dispo-3d [data-close] span,.dispo-3d .d3-switch svg,.dispo-3d .d3-doors span{display:none}
+ dialog.dispo-3d[open] footer{display:none}
+ dialog.dispo-3d[open] .d3-layers{flex-direction:column;left:6px;top:6px}
+ dialog.dispo-3d[open] .d3-stage .d3-zoom,dialog.dispo-3d[open] .d3-stage:has(.door-controls) .d3-zoom{right:7px;bottom:5px;transform:none;display:grid;grid-template-columns:1fr 1fr}
+ .dispo-3d .d3-zoom output,.dispo-3d .d3-zoom [data-view=fit]:after{display:none}
+ dialog.dispo-3d[open] .door-controls{display:flex;width:auto;gap:4px;padding:3px;bottom:4px}
+ .dispo-3d .door-controls input[type=range]{width:82px}
+ .dispo-3d .d3-nav [data-cube]{height:72px}
+ .dispo-3d .d3-doors svg{display:block}
+ dialog.dispo-3d[open] .d3-switch{display:flex;grid-area:auto}
+}
+
+@media(max-height:560px) and (max-width:565px){
+ dialog.dispo-3d[open] .d3-title{display:none}
+ dialog.dispo-3d[open] .d3-switch button{padding-inline:7px;font-size:11px}
+ dialog.dispo-3d[open] .door-controls{width:min(98%,390px);display:flex}
+ dialog.dispo-3d[open] .door-controls label{min-width:0}
+ dialog.dispo-3d[open] .door-controls input[type=range]{width:65px}
+ dialog.dispo-3d[open] .d3-stage:has(.door-controls) .d3-zoom{bottom:55px}
+}

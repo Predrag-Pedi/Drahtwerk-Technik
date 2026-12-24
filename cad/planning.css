@@ -111,25 +111,7 @@
 }
 
 
-/* Keep the drawing visible when the door controls wrap on a phone. */
 @media(max-width:680px),(max-height:540px){
- .suite-cad .dispo-3d[open]{height:96dvh;max-height:96dvh;gap:6px;overflow:auto;padding:9px}
- .suite-cad .dispo-3d header{gap:5px;font-size:12px}
- .suite-cad .dispo-3d header span{display:none}
- .suite-cad .dispo-3d header strong{order:-2}
- .suite-cad .dispo-3d header [data-close]{order:-1}
- .suite-cad .dispo-3d header [data-view]{flex:auto}
- .suite-cad .dispo-3d button{padding:5px 8px;font-size:12px;min-height:33px}
- .suite-cad .dispo-3d .door-controls{padding:6px 0 0;gap:6px;font-size:12px;display:grid;grid-template-columns:1fr 1fr auto}
- .dispo-3d .door-controls :is(label,button):first-child{grid-column:1/-1}
- .dispo-3d .door-controls label{display:flex;align-items:center;gap:6px}
- .dispo-3d .door-controls label:last-of-type{grid-column:1/3}
- .dispo-3d .door-controls [data-shut]{grid-column:2/4}
- .dispo-3d .door-controls :is(input,select){flex:1;min-width:0;width:60px;max-height:35px}
- .dispo-3d .door-controls output{min-width:34px}
- .suite-cad .dispo-3d .entry-summary{font-size:11px;max-height:38px;flex:none;margin:0}
- .suite-cad .dispo-3d canvas{min-height:200px}
- .suite-cad .dispo-3d footer{font-size:10px;line-height:1.35}
  .plan-menu .plan-items .plan-option button{min-width:0;overflow-wrap:anywhere}
  .plan-menu .plan-items .plan-option button span{min-width:0}
 }
