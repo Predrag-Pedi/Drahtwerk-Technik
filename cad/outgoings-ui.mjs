@@ -7,6 +7,12 @@ import {can,serverMode} from '../platform/client.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
 
 const example='LS C13 1PN Licht Zimmer\nFI/LS C16 1PN Steckdose Küche\nLS C13 1PN Licht Korridor\nFI/LS C16 3PN Steckdose Werkstatt\nLS C16 3PN Lüftung';
+const meterExample=`Zähler 25A Wohnung 1 Pfad 2
++ FI/LS C13 1PN L2 Keller
+Zähler 40A Allgemein Pfad 5
++ LS C13 1PN Licht Gang Pfad 1
++ FI/LS C16 1PN Steckdose Pfad 4
++ LS C16 3PN Lüftung Pfad 7`;
 const hint=s=>el('p',s,'plan-hint');
 const title=sheet=>`Blatt ${sheet.number}`;
 function workspace(label,doc,sheet){
@@ -29,15 +35,19 @@ export function openOutgoings(doc,sheet,load,apply){
  text.input.rows=8;text.input.spellcheck=false;text.input.placeholder=example.split('\n').slice(0,2).join('\n');
  const density=selectField('Aufteilung pro Blatt',[['auto','Automatisch'],['3','Bis zu 3 Abgänge'],['4','Bis zu 4 Abgänge']],'auto');
  const sample=action('Beispiel einsetzen',()=>{text.input.value=example;update();text.input.focus();},'outgoing-link');
+ const meters=action('Zählerbeispiel',()=>{text.input.value=meterExample;update();text.input.focus();},'outgoing-link');
  const line=el('div',null,'outgoing-bar');
- line.append(hint('Auch mit Kommas möglich'),sample);
+ line.append(sample,meters);
  const help=el('details',null,'outgoing-help');
  help.append(el('summary','Schreibweise und weitere Geräte'));
  for(const s of ['LS C13 1PN L2 Licht Zimmer','FI/LS C16 1PN 30mA Küche','LS B16 3P+N Lüftung','Zähler 25A Wohnung','NHS 63A Unterverteilung']){
   const code=el('code',s);code.translate=false;help.append(code);
  }
+ const syntax=el('pre',meterExample,'outgoing-example');syntax.translate=false;
+ help.append(syntax,hint('Ein einzelner FI/LS 1PN sitzt direkt rechts neben dem Zähler. Für mehrere Abgänge oder andere Geräte wird ein verknüpftes Blatt angelegt.'));
+ help.append(hint('Kurzform + Keller entspricht FI/LS C13 1PN mit 30 mA. Eine Phase kann ergänzt werden, etwa + Keller L2.'));
  help.append(hint('Bei Zählern 25, 40, 63 oder 80 A angeben, bei NHS 25, 40 oder 63 A. Die Liste übernimmt passende CAD-Vorlagen ohne feste Herstellerwahl.'));
- left.append(text.field,line,density.field,hint('Automatisch bis zu vier Abgänge, bei Einspeisung, Zählern oder NHS bis zu drei. Belegte Bereiche bleiben frei.'),help);
+ left.append(text.field,line,hint('Mit + gehört die Zeile zum letzten Zähler. Pfad 2 legt zum Beispiel den Strompfad fest. Ohne Pfadangabe erfolgt die Platzierung automatisch.'),density.field,hint('Automatisch bis zu vier Abgänge, bei Einspeisung, Zählern oder NHS bis zu drei. Belegte Bereiche bleiben frei.'),help);
  left.append(hint('Einphasig im Wechsel L1, L2, L3 oder Phase nach der Polzahl angeben. FI/LS ist mit 30 mA voreingestellt. Phasen, Schutz und Kabel fachlich prüfen.'));
  let plan=null,revision=0,timer;
  const pending=new Map();
@@ -58,13 +68,14 @@ export function openOutgoings(doc,sheet,load,apply){
   for(const item of plan.items.filter(i=>i.sheet===p)){
    const row=el('div',null,'outgoing-row'),desc=el('div');
    desc.translate=false;
-   desc.append(el('strong',item.name),el('small',[item.spec,item.cable.replace('mm2',' mm²').replace(/(\d)x(\d)/,'$1 × $2')].filter(Boolean).join(' · ')));
+   const name=item.meter?item.meter+' · '+item.name:item.name;
+   desc.append(el('strong',name+(item.destination?' → '+item.destination:'')),el('small',[item.spec,item.cable.replace('mm2',' mm²').replace(/(\d)x(\d)/,'$1 × $2')].filter(Boolean).join(' · ')));
    row.append(el('span','Pfad '+item.path,'plan-tag'),desc);right.append(row);
   }
  }
  function update(){
   const id=++revision;clearTimeout(timer);plan=null;insert.disabled=true;
-  error.textContent='';sample.hidden=Boolean(text.input.value.trim());
+  error.textContent='';line.hidden=sample.hidden=meters.hidden=Boolean(text.input.value.trim());
   right.replaceChildren(el('p',sample.hidden?'Vorschau wird erstellt …':'Hier siehst du vor dem Einfügen die Aufteilung auf die Schemablätter.','plan-empty'));
   if(!sample.hidden)return;
   timer=setTimeout(async()=>{

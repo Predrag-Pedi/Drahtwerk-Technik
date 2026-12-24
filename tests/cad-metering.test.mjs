@@ -10,3 +10,21 @@ test('moving and swapping the meter carries its bay; unrelated apparatus stays u
 test('first incoming template offers L1 L2 L3 N without re-enabling the source bus',()=>{const d=project('Ends'),s=d.pages[1],target={...structuredClone(s),id:'target',number:11,elements:[],wires:[]};d.pages.push(target);s.bus=false;s.elements.push(placement(s,'template',{x:40,y:40},false,0,template('tl-0000')));const candidates=connectionCandidates(d,s);for(const phase of ['L1','L2','L3','N'])assert.ok(candidates.some(a=>a.phase===phase));inheritBus(d,s,target);assert.equal(s.bus,false);assert.equal(d.links.length,4);assert.ok(d.links.every(l=>referenceText(d,l.a).startsWith('11.')));assert.equal(validateProject(d).pages.find(p=>p.id===s.id).bus,false);});
 test('rounded original AP fuse, test terminal and CT case masks render white',()=>{for(const id of ['tl-0745','tl-0612','tl-0848','tl-0849','tl-0756']){const t=template(id);assert.ok(repairPaths(t.paths[0],t).some(p=>p.fill==='#ffffff'),id);}});
 test('DIN00 disconnect blades inherit project current and retain neutral disconnector only at L3',async()=>{const d=project('Trennmesser'),s=d.pages[1],p=d.pages[2];d.ratedCurrent='100 A';const t=template('tl-0016'),e=placement(s,'template',{x:50,y:40},true,0,t);e.textEdits={t20:'Trennmesser',t21:'DIN 00'};s.elements.push(e);const g=await buildAutomaticDispo(d,p,fetcher),fuses=g.elements.filter(e=>e.dispoKind==='fuse');assert.equal(fuses.length,3);assert.deepEqual(fuses.map(e=>e.current),[100,100,100]);assert.deepEqual(fuses.map(e=>e.template.id),['tl-0580','tl-0580','tl-0581']);assert.deepEqual(fuses.map(e=>e.neutral),[false,false,true]);d.ratedCurrent='';await assert.rejects(buildAutomaticDispo(d,p,fetcher),/Trennmesser DIN00.*Bemessungsstrom/);});
+test('CT can be picked up at its lower part, swapped both ways and restored after an invalid drop',async()=>{
+ const {p}=await fixture(),before=structuredClone(p),f=1200/420/p.scale;
+ const send=(e,x,y)=>{
+  const old=structuredClone(p);
+  moveDispoElements(p,new Set([e.id]),x*f,y*f,true);
+  return swapDispoDrop(p,old,[{kind:'element',id:e.id}],{preview:true});
+ };
+ const ct=p.elements.find(e=>e.dispoKind==='transformer');
+ assert.ok(send(ct,249,10));
+ assert.ok(send(ct,-250,0));
+ const old=structuredClone(p);
+ assert.throws(()=>send(ct,1200,100),/Wandlermessung/);
+ assert.deepEqual(p,old);
+ for(const e of p.elements.filter(e=>e.measurementOwner)){
+  const q=before.elements.find(q=>q.id===e.id);
+  assert.ok(Math.abs(e.x-q.x)+Math.abs(e.y-q.y)<.01);
+ }
+});

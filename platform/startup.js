@@ -24,11 +24,37 @@
   else show();
  }
  globalThis.__schaltbaseStartupError = showError;
+ // Failed module dependencies stay failed for the life of this document.
+ // Only retry the initial orders screen, never an open editor or a data request.
+ const retryKey='sb-orders-startup-retry';
+ const ordersScript=path=>location.pathname==='/auftraege.html'&&path==='/platform/documents.mjs';
+ window.addEventListener('load',event=>{
+  if(event.target?.tagName!=='SCRIPT')return;
+  try{if(ordersScript(new URL(event.target.src,location.href).pathname))sessionStorage.removeItem(retryKey);}catch{}
+ },true);
+ function retryOrders(){
+  if(navigator.onLine===false||document.querySelector('dialog[open]')||
+   document.getElementById('documentList')?.getAttribute('aria-busy')!=='true')return false;
+  try{
+   if(sessionStorage.getItem(retryKey))return false;
+   sessionStorage.setItem(retryKey,'1');
+   location.reload();
+   return true;
+  }catch{return false;}
+ }
+ function failedModule(path){
+  // Resource timing can point to a nested import. Never include URL parameters.
+  const bad=(globalThis.performance?.getEntriesByType?.('resource')||[]).filter(r=>r.initiatorType==='script'&&r.responseStatus>=400)
+   .map(r=>({url:new URL(r.name,location.href),status:r.responseStatus}))
+   .find(r=>r.url.origin===location.origin&&r.url.pathname.endsWith('.mjs'));
+  return bad?bad.url.pathname+' (HTTP '+bad.status+')':path;
+ }
  window.addEventListener('error', event => {
   const script = event.target;
   if (script?.tagName !== 'SCRIPT' || script.type !== 'module') return;
   let path = '';
   try {path = new URL(script.src, location.href).pathname;} catch {}
-  showError('SchaltBase konnte nicht vollständig geladen werden.', 'Programmdatei konnte nicht gestartet werden: ' + path);
+  if(ordersScript(path)&&retryOrders())return;
+  showError('SchaltBase konnte nicht vollständig geladen werden.', 'Programmdatei konnte nicht gestartet werden: ' + failedModule(path));
  }, true);
 })();

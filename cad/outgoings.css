@@ -29,3 +29,5 @@
  .outgoing-dialog .plan-field textarea{min-height:110px;height:130px}
  .outgoing-dialog .plan-error:not(:empty){flex-basis:100%}
 }
+.outgoing-dialog .outgoing-bar[hidden]{display:none}
+.outgoing-example{white-space:pre-wrap;padding:9px 10px;font:inherit;line-height:1.6;border-radius:6px;background:var(--theme-inset,#eff3f8);user-select:text}

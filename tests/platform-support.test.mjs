@@ -211,3 +211,31 @@ test('a remembered developer login never resumes an idle support grant',async t=
  assert.equal(session.data.company.id,'developer-dev');
  assert.equal(f.db.prepare('SELECT status FROM support_requests WHERE id=?').get(grant).status,'ended');
 });
+
+test('accepted read support opens the orders list with JavaScript modules and no mail dependency',async t=>{
+ const f=await fixture(t);
+ const company=JSON.parse(f.db.prepare("SELECT data FROM companies WHERE id='alpha'").get().data);
+ saveObject(f.db,'companies',{...company,planId:'komplett'});
+ const id=await f.entered({mode:'read'});
+ const html=await f.request('/auftraege.html');
+ assert.equal(html.status,200);
+ const entry=html.data.match(/src="\.?\/?(platform\/documents\.mjs[^"]*)"/)[1];
+ const loaded=new Set();
+ async function load(path){
+  if(loaded.has(path))return;
+  loaded.add(path);
+  const res=await f.request(path);
+  assert.equal(res.status,200,path);
+  assert.match(res.headers['content-type'],/javascript/,path);
+  for(const [,file] of res.data.matchAll(/^(?:import|export)\s+[^;\n]*?\s+from\s+['"]([^'"]+)['"]/gm)){
+   const url=new URL(file,'http://localhost'+path);
+   await load(url.pathname+url.search);
+  }
+ }
+ await load('/'+entry);
+ assert.ok(loaded.has('/offerten/core.mjs'));
+ assert.ok(![...loaded].some(path=>path.includes('document-mail.mjs')||path.includes('offer-document.mjs')));
+ assert.equal((await f.request('/api/company/orders')).status,200);
+ assert.equal((await f.action(id,'stop')).status,200);
+ assert.equal((await f.request('/api/company/orders')).status,409);
+});

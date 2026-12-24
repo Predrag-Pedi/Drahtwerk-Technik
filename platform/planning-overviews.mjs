@@ -3,7 +3,7 @@ import {uiText} from '../ui/locale-text.mjs';
 import {deliveryHints,deliveryBacklog,excessWeight} from './planning-resources.mjs';
 import {addDays,calendarDays,monday,weekNumber,availableOn,fieldKinds,overlaps,activities,kinds} from './planning-model.mjs';
 import {weekLoad,hours} from './planning-hours.mjs';
-import {esc,fmt,orderName,vehicleSpecs,personLabel,title,times,staffRows,onDay,statusDot,card} from './planning-view.mjs';
+import {esc,fmt,orderName,vehicleSpecs,personLabel,title,times,staffRows,onDay,statusDot,deliveryStatus,card} from './planning-view.mjs';
 
 export function rangeDays(day,range) {
   if(range==='month'||range==='list')return calendarDays(day,true);
@@ -79,12 +79,12 @@ export function deliveryList({days,day,today,range,events,people,writable,canMov
     return `<section class="delivery-day" data-trip-date="${date}">
       <div class="delivery-date ${date===today?'today':''}"><strong>${fmt(date,{weekday:'short',day:'numeric',month:'short'})}</strong>
       ${writable?`<button data-add="${date}" aria-label="Termin planen">${icon('plus')}</button>`:''}</div>
-      <div>${trips.map(e=>`<button class="trip-line" ${writable&&!e.weekdays&&(!e.linked||canMoveDelivery)?'data-trip-drag':''} data-event="${esc(e.id)}" style="--edge:${e.status?.colour||'var(--sb-line)'}">
+      <div>${trips.map(e=>`<button class="trip-line" ${writable&&!e.weekdays&&(!e.linked||canMoveDelivery)?'data-trip-drag':''} data-event="${esc(e.id)}" style="--edge:${people.get(e.staffIds[0])?.colour||'var(--sb-line)'}">
         <span>${times(e)||'<span>Ganztägig</span>'}<small>${activities[e.activity]||kinds[e.kind]}</small></span>
         <span translate="no"><b>${esc([e.plantName,title(e)].filter(Boolean).join(' · '))}</b><small>${esc([e.number,e.location].filter(Boolean).join(' · '))}</small></span>
         <span>${e.staffIds.length?`<b translate="no">${esc(e.staffIds.map(id=>people.get(id)?.name).join(', '))}</b>`:'<span>Ohne Zuteilung</span>'}
           <small translate="no">${esc(e.vehicle?.plate)}</small></span>
-        <span class="trip-status" translate="no">${statusDot(e)}${esc(e.status?.name)||'–'}</span>
+        ${deliveryStatus(e)||'<span class="trip-status">–</span>'}
       </button>`).join('')||'<p>Keine Termine</p>'}</div></section>`;
   }).join('');
   return rows||'<div class="plan-empty"><strong>Keine Termine</strong></div>';

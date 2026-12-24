@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {frameLayout} from '../cad/frame-layout.mjs';import {defaultConfig} from '../cad/dispo.mjs';import {meterCells} from '../cad/meter-layout.mjs';import {example} from './cad-dispo-finishing.test.mjs';
-import {project,validateProject} from '../cad/model.mjs';import {placement} from '../cad/placement.mjs';import {validateTemplate} from '../cad/template.mjs';import {buildAutomaticDispo} from '../cad/dispo-auto.mjs';import {alignMeterFuses} from '../cad/dispo-move.mjs';import {svgPage} from '../cad/render.mjs';
+import {project,validateProject} from '../cad/model.mjs';import {placement} from '../cad/placement.mjs';import {validateTemplate} from '../cad/template.mjs';import {buildAutomaticDispo} from '../cad/dispo-auto.mjs';import {alignMeterFuses,moveDispoElements,swapDispoDrop} from '../cad/dispo-move.mjs';import {svgPage} from '../cad/render.mjs';
 const read=p=>JSON.parse(fs.readFileSync(new URL('../'+p,import.meta.url))),details=read('cad/template-details.json'),template=id=>validateTemplate({...read('cad/templates/'+id+'.json'),details:details[id]}),fetcher=async p=>({ok:true,json:async()=>read(p.split('?')[0])});
 export async function compactFixture(){const d=project('Kompakte Messung'),s=d.pages[1],p=d.pages[2];p.dispoConfig={...defaultConfig(),width:1258,height:2000};for(let i=0;i<7;i++){const e=placement(s,'template',{x:50+i*150,y:40},true,0,template(i===0?'tl-0016':'tl-0007'));e.circuitName=i===6?'Allgemein':i===0?'Gesamtmessung':'Abgang '+i;s.elements.push(e);}const g=await buildAutomaticDispo(d,p,fetcher);Object.assign(p,{elements:g.elements,scale:g.scale,dispoConfig:g.config});return {d,p};}
 test('normal meters fill independent cells around a late CT pair in two rows',()=>{const meters=Array.from({length:7},(_,i)=>({name:'Zähler '+i,circuitName:i===0?'Allgemein':'Abgang',...(i===6?{measurementOwner:'ct'}:{})}));const p=meterCells(meters,5);assert.equal(p.rows,2);assert.equal(p.cells.get(meters[0]),5);assert.equal(p.occupied.size,8);assert.ok(p.occupied.has(p.cells.get(meters[6])+5));assert.equal(new Set(p.cells.values()).size,7);});
@@ -15,3 +15,21 @@ test('a hole above Allgemein before a CT pair is filled by the next meter',()=>{
 test('site limits with two reserve meters and a CT bundle ignore old manual frame dimensions',async()=>{const {d,p}=await compactFixture();Object.assign(p.dispoConfig,{autoSize:true,width:2000,depth:400,maxWidth:2000,maxHeight:2000,maxDepth:165,passageWidth:1000,reserveMeters:2});const g=await buildAutomaticDispo(d,p,fetcher);assert.ok(g.config.fields>=2);assert.ok(g.config.width<=2000);assert.ok(g.config.fieldWidths.every(w=>w<=1000&&(w-8)%250===0));assert.equal(g.config.depth,165);assert.equal(g.elements.filter(e=>e.dispoKind==='meter').length,9);assert.equal(g.elements.filter(e=>e.dispoKind==='transformer').length,3);});
 
 test('five meters including CT fill six cells in two rows, freeing the complete upper device zone',()=>{const meters=Array.from({length:5},(_,i)=>({kind:'meter',name:'Zähler '+i,tag:'P'+i,width:180,height:260,depth:100,circuitName:i===0?'Allgemein':'Wohnung',...(i===1?{measurementOwner:'ct'}:{})}));const plan=meterCells(meters,3);assert.equal(plan.rows,2);assert.equal(plan.occupied.size,6);const ds=[...meters,...Array.from({length:12},(_,i)=>({kind:'ls',tag:'F'+i,width:27,height:98,depth:70,poles:1,manufacturer:'hager',phase:'L'+(i%3+1),circuitName:'Allgemein'})),{kind:'terminal',incoming:true,width:53,height:320,depth:70,source:{page:'p',element:'incoming-supply',key:'$'}}],l=frameLayout(ds,{...defaultConfig(),width:758,height:1920});assert.deepEqual(l.overflow,[]);const top=Math.min(...l.parts.filter(p=>p.plateType==='meter').map(p=>p.y));assert.equal(top,700);assert.ok(l.placed.filter(d=>d.kind==='ls').every(d=>d.y+d.height<top));assert.ok(!l.parts.some(p=>p.plateType==='slots'&&p.y>=top));assert.equal(l.parts.filter(p=>p.plateType==='slots'&&p.y===300).reduce((n,p)=>n+p.width,0),750);});
+
+test('dragging either direct meter onto the transformer bay trades the whole column, including the second meter',async()=>{
+ const {p,d}=await compactFixture();
+ const meter=name=>p.elements.find(e=>e.dispoKind==='meter'&&e.circuitName===name);
+ const ct=meter('Gesamtmessung'),x=ct.x,other=meter('Abgang 1').x;
+ function drag(from,to){
+  const before=structuredClone(p);
+  moveDispoElements(p,new Set([from.id]),to.x-from.x,to.y-from.y,true);
+  assert.equal(swapDispoDrop(p,before,[{kind:'element',id:from.id}],{preview:true}),true);
+  validateProject(d);
+ }
+ drag(meter('Allgemein'),ct);
+ for(const name of ['Allgemein','Abgang 1'])assert.ok(Math.abs(meter(name).x-x)<.01);
+ assert.ok(Math.abs(meter('Gesamtmessung').x-other)<.01);
+ drag(meter('Gesamtmessung'),meter('Abgang 1'));
+ for(const name of ['Allgemein','Abgang 1'])assert.ok(Math.abs(meter(name).x-other)<.01);
+ assert.ok(Math.abs(meter('Gesamtmessung').x-x)<.01);
+});

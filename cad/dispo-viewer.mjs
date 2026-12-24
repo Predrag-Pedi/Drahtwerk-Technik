@@ -4,7 +4,7 @@ import {doorMotionBounds} from './box-transform.mjs?v=20261119-7';
 import {createDoorMotion} from './door-motion.mjs?v=20261119-7';
 import {createGpuRenderer} from './dispo-gpu.mjs?v=20261224';
 import {createSoftwareRenderer} from './dispo-software.mjs';
-import {enclosures,initialView,views,framing,viewportFit,screen,shortestAngle} from './dispo-camera.mjs';
+import {enclosures,initialView,views,framing,orbitFrame,orbit,screen,shortestAngle} from './dispo-camera.mjs';
 import {backdrop,dimensionLines} from './dispo-stage.mjs';
 import {createPanel,orientationCube,icon} from './dispo-controls.mjs';
 import {uiText} from '../ui/locale-text.mjs';
@@ -76,6 +76,8 @@ export function showViewer(p,onSelect,cuts,boxes){
  const canvas=find('canvas'),ctx=canvas.getContext('2d');
  if(!ctx)throw Error('3D-Zeichenfläche konnte nicht gestartet werden.');
  const home=initialView(doors);
+ const pivot=size?[size.x+size.w/2,size.y+size.h/2,size.z+size.d/2]:[0,0,0];
+ let reference=home;
  const flags={technical:{labels:true,plates:true,dimensions:true},presentation:{labels:false,plates:true,dimensions:false}};
  let mode='technical',camera={...home},zoom=1,pan=[0,0],view,animation=null;
  let pending=0,closed=false,settle=0,moving=false,doorMoving=false;
@@ -93,16 +95,18 @@ export function showViewer(p,onSelect,cuts,boxes){
   const target=key==='iso'?home:key==='fit'?camera:views[key];
   if(!target)return;
   const yaw=shortestAngle(camera.yaw,target.yaw),pitch=target.pitch-camera.pitch;
-  animation={start:performance.now(),from:camera,yaw,pitch,zoom,pan:[...pan],duration:reducedMotion()?0:320};
+  animation={start:performance.now(),from:camera,ref:reference,target,yaw,pitch,zoom,pan:[...pan],duration:reducedMotion()?0:320};
   schedule();
  }
  const cube=orientationCube(find('[data-cube]'),preset);
  function draw(time){
   pending=0;if(closed)return;
+  let transition;
   if(animation){
    const a=animation,t=a.duration?clamp((time-a.start)/a.duration,0,1):1,s=t*t*(3-2*t);
    camera={yaw:a.from.yaw+a.yaw*s,pitch:a.from.pitch+a.pitch*s};zoom=a.zoom+(1-a.zoom)*s;pan=a.pan.map(x=>x*(1-s));
-   if(t<1)schedule();else animation=null;
+   transition={from:a.ref,to:a.target,s};
+   if(t<1)schedule();else {reference=a.target;animation=null;}
   }
   const {width,height}=canvas.getBoundingClientRect();
   if(width<1||height<1)return;
@@ -113,7 +117,13 @@ export function showViewer(p,onSelect,cuts,boxes){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const top=short?8:compact?74:width<1050?48:10;
   const bottom=short?(doors.length?51:5):compact?(doors.length?150:60):doors.length?73:5;
-  const fit=viewportFit(points,camera,Math.max(100,width-(short?195:compact?0:126)),Math.max(85,height-top-bottom),true);
+  const frame=ref=>orbitFrame(points,camera,ref,Math.max(100,width-(short?195:compact?0:126)),Math.max(85,height-top-bottom),pivot);
+  const fit=frame(transition?.from??reference);
+  if(transition){
+   const to=frame(transition.to),s=transition.s;
+   fit.scale+=(to.scale-fit.scale)*s;
+   fit.pan=fit.pan.map((v,i)=>v+(to.pan[i]-v)*s);
+  }
   const scale=zoom*fit.scale;
   const offset=[pan[0]+fit.pan[0]*zoom+(compact&&!short?9:0),pan[1]+fit.pan[1]*zoom+(top-bottom)/2];
   view={mode,width,height,scale,camera,pan:offset,dpr,compact,plates:flags[mode].plates,moving:active,dark:document.documentElement.dataset.theme==='dark'};
@@ -157,7 +167,7 @@ export function showViewer(p,onSelect,cuts,boxes){
   }else{
    const dx=now[0]-prev[0],dy=now[1]-prev[1];
    if(e.shiftKey||(e.buttons&6))pan=[pan[0]+dx,pan[1]+dy];
-   else camera={yaw:camera.yaw+dx*.008,pitch:clamp(camera.pitch+dy*.008,-Math.PI/2,Math.PI/2)};
+   else camera=orbit(camera,dx,dy);
    interact();
   }
  };
@@ -171,9 +181,7 @@ export function showViewer(p,onSelect,cuts,boxes){
   e.preventDefault();
   if(key==='Home')return preset('iso');
   if(key==='+'||key==='-')return changeZoom(key==='+'?1.1:1/1.1);
-  const yaw=camera.yaw+(key==='ArrowLeft'?-.1:key==='ArrowRight'?.1:0);
-  const pitch=camera.pitch+(key==='ArrowUp'?-.1:key==='ArrowDown'?.1:0);
-  camera={yaw,pitch:clamp(pitch,-Math.PI/2,Math.PI/2)};interact();
+  camera=orbit(camera,key==='ArrowLeft'?-12.5:key==='ArrowRight'?12.5:0,key==='ArrowUp'?-20:key==='ArrowDown'?20:0);interact();
  };
  canvas.ondblclick=e=>{
   const r=canvas.getBoundingClientRect(),b=boxes[renderer.hit(e.clientX-r.left,e.clientY-r.top)];

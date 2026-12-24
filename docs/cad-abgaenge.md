@@ -24,6 +24,26 @@ Die Vorschau zeigt die Zeichnung, die Pfade, die Phasen und die Kabelvorschläge
 
 SchaltBase verwendet die vorhandenen Schema-Makros. Schutzgeräte werden über die vorhandenen CAD-Katalogdaten geprüft. Die Herstellerwahl bleibt offen. Einphasige Abgänge folgen je Liste der Reihenfolge L1, L2, L3. Eine Phase nach der Polzahl setzt die Reihenfolge an dieser Stelle fort. Beispielsweise folgt auf ein vorgegebenes L2 automatisch L3.
 
+### Zähler und zugehörige Abgänge
+
+Auf einem normalen Schemablatt mit Sammelschienen **Zeichnen → Abgänge** öffnen. Mit **Zählerbeispiel** lässt sich diese Liste zum Ausprobieren einsetzen.
+
+```text
+Zähler 25A Wohnung 1 Pfad 2
++ FI/LS C13 1PN L2 Keller
+Zähler 40A Allgemein Pfad 5
++ LS C13 1PN Licht Gang Pfad 1
++ FI/LS C16 1PN Steckdose Pfad 4
++ LS C16 3PN Lüftung Pfad 7
+```
+
+Eine Zeile mit `+` gehört zum unmittelbar vorangehenden Zähler. Die nächste Zeile ohne `+` beginnt einen neuen, unabhängigen Eintrag. Auch `Zählerabgang` und `Zaehler` sind möglich. Ohne Zusatzzeilen bleibt es beim Zähler mit regulärem Abgang.
+
+- **Wohnung 1** liegt auf Pfad 2. Der einzelne FI/LS 1PN wird direkt hinter dem Zähler auf dem rechten Nachbarpfad 3 angeschlossen. Die Kurzform `+ Keller L2` verwendet FI/LS C13 1PN mit 30 mA auf L2. Ohne Phasenangabe beginnt die Folge je Zähler bei L1.
+- **Allgemein** liegt auf Pfad 5. Mehrere Abgänge oder ein einzelner anderer Gerätetyp erhalten ein eigenes Folgeblatt. L1, L2, L3 und N sind über vier Verweise mit dem Zähler verbunden. Die Pfade 1, 4 und 7 gelten auf dem Folgeblatt.
+
+`Pfad 0` bis `Pfad 9` sind optional. Bei zu wenig Platz für den gewünschten Pfad zeigt die Vorschau den betroffenen Eintrag an. Die Pfadangabe entfernen, um automatisch einen freien Platz suchen zu lassen. Vor dem Einfügen alle Blätter der Vorschau prüfen.
+
 ### Fachliche Prüfung
 
 Die Aufteilung ist eine Zeichenhilfe. Die Phasenfolge berücksichtigt keine Lasten. Strom, Fehlerstrom, Selektivität, Leiterquerschnitte, Anschlussbedingungen und Betriebsmittel sind für die konkrete Anlage zu prüfen. Für besondere Ausführungen steht die manuelle Makroauswahl zur Verfügung.

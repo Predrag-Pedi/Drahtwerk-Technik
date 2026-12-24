@@ -68,3 +68,18 @@ export function screen(point,v){
  const [x,y,z]=projectPoint(point,v.camera);
  return [v.width/2+v.pan[0]+x*v.scale,v.height/2+v.pan[1]+y*v.scale,z];
 }
+
+// Keep the scale of the last fitted view during an orbit. Recentring the
+// projected bounds every frame would make a tall cabinet grow seen from above.
+export function orbitFrame(points,camera,reference,width,height,pivot){
+ const fit=viewportFit(points,reference,width,height,true);
+ const from=projectPoint(pivot,reference),to=projectPoint(pivot,camera);
+ return {scale:fit.scale,pan:fit.pan.map((v,i)=>v+(from[i]-to[i])*fit.scale)};
+}
+export function orbit(camera,dx,dy){
+ // The cube still offers true top/bottom views. Leaving either via drag
+ // should be continuous, without snapping back to the regular limit.
+ const limit=Math.PI*65/180;
+ return {yaw:camera.yaw+dx*.008,pitch:Math.max(Math.min(-limit,camera.pitch),
+  Math.min(Math.max(limit,camera.pitch),camera.pitch+dy*.005))};
+}

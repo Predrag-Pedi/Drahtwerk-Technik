@@ -1,3 +1,4 @@
+import {bounds} from './geometry.mjs?v=20261119-7';
 import {plateOpenings,dinBodyCenter} from './frame-layout.mjs?v=20261119-7';
 import {fullBodyFuse} from './fuse-systems.mjs?v=20261119-7';
 import {feederOffset,packFeederBanks} from './meter-layout.mjs?v=20261119-7';
@@ -9,30 +10,109 @@ const fusePart=e=>['fuse','neutral-disconnector'].includes(e.dispoKind);
 const fuseCompanions=(p,e)=>fullBodyFuse(e)&&fusePart(e)?p.elements.filter(q=>fusePart(q)&&JSON.stringify(q.dispoSource)===JSON.stringify(e.dispoSource)):[];
 const box=(p,es)=>({x:Math.min(...es.map(e=>e.x)),y:Math.min(...es.map(e=>e.y)),right:Math.max(...es.map(e=>e.x+e.width*factor(p))),bottom:Math.max(...es.map(e=>e.y+e.height*factor(p)))});
 export function dispoGroup(p,id){const e=p.elements.find(e=>e.id===id);if(e&&fuseCompanions(p,e).length)return fuseCompanions(p,e);if(e?.measurementOwner){const meter=p.elements.find(q=>q.dispoKind==='meter'&&q.measurementOwner===e.measurementOwner);return meter?p.elements.filter(q=>q.measurementOwner===e.measurementOwner):[e];}if(e?.frameStyle==='incoming-terminal')return [e,...incomingCompanions(p,e)];if(!device(e||{})||e.dispoKind==='meter')return e?[e]:[];return p.elements.filter(q=>device(q)&&q.dispoKind!=='meter'&&q.frameStyle===e.frameStyle&&Math.abs(q.y-e.y)<.1&&(e.circuitName?q.circuitName===e.circuitName:q.dispoSource.element===e.dispoSource.element&&q.dispoSource.page===e.dispoSource.page));}
-export function moveDispoElements(p,ids,dx,dy){
- const linked=new Set(ids);for(const e of p.elements.filter(e=>ids.has(e.id)))for(const q of e.measurementOwner?p.elements.filter(q=>q.measurementOwner===e.measurementOwner):incomingCompanions(p,e))linked.add(q.id);for(const e of p.elements.filter(e=>linked.has(e.id)))for(const q of fuseCompanions(p,e))linked.add(q.id);const moving=p.elements.filter(e=>linked.has(e.id)),before=moving.some(e=>e.dispoKind==='meter'||e.frameStyle==='incoming-terminal'||e.dispoKind==='spd')?structuredClone(p.elements):null;
+export function moveDispoElements(p,ids,dx,dy,preview=false){
+ const linked=new Set(ids);for(const e of p.elements.filter(e=>ids.has(e.id)))for(const q of e.measurementOwner?p.elements.filter(q=>q.measurementOwner===e.measurementOwner):incomingCompanions(p,e))linked.add(q.id);for(const e of p.elements.filter(e=>linked.has(e.id)))for(const q of fuseCompanions(p,e))linked.add(q.id);const moving=p.elements.filter(e=>linked.has(e.id)),before=!preview&&moving.some(e=>e.dispoKind==='meter'||e.frameStyle==='incoming-terminal'||e.dispoKind==='spd')?structuredClone(p.elements):null;
  if(before)linkIncomingSupports(p);
- if(p.type==='dispo'){const mm=1/factor(p),meters=moving.filter(e=>e.dispoKind==='meter'&&e.width===250&&e.height===400);for(const c of p.elements.filter(q=>q.dispoStructure))for(const part of c.dispoStructure)if((part.frameStyle?.startsWith('measurement:')&&meters.some(e=>part.frameStyle==='measurement:'+e.measurementOwner))||(part.plateType==='meter'&&meters.some(e=>Math.abs(c.x+part.x/mm-e.x)<.01&&Math.abs(c.y+part.y/mm-e.y)<.01))){part.x+=dx*mm;part.y+=dy*mm;}}
+ if(!preview&&p.type==='dispo'){const mm=1/factor(p),meters=moving.filter(e=>e.dispoKind==='meter'&&e.width===250&&e.height===400);for(const c of p.elements.filter(q=>q.dispoStructure))for(const part of c.dispoStructure)if((part.frameStyle?.startsWith('measurement:')&&meters.some(e=>part.frameStyle==='measurement:'+e.measurementOwner))||(part.plateType==='meter'&&meters.some(e=>Math.abs(c.x+part.x/mm-e.x)<.01&&Math.abs(c.y+part.y/mm-e.y)<.01))){part.x+=dx*mm;part.y+=dy*mm;}}
  for(const e of moving){e.x+=dx;e.y+=dy;}
  if(before)try{if(moving.some(e=>e.dispoKind==='meter'))alignMeterFuses(p);updateIncomingRails(p);updateSupplyBlocks(p);}catch(error){p.elements=before;throw error;}
 }
 // Called at drop, with a pre-drag snapshot. Swaps whole plates or explicitly selected
 // device groups, preserving their internal offsets. Failed fits leave both untouched.
-export function swapDispoDrop(p,before,items){
+function apparatus(e){
+ if(device(e)||e.kind==='module'||e.dispoGeometryKind==='module')return true;
+ if(e.kind!=='template'||e.dispoGeometryKind||e.template?.category!=='Dispo')return false;
+ // The first catalogue contains apparatus, the second also contains complete
+ // cabinets, rails and plates which are allowed to surround other devices.
+ return e.template.source?.includes('/184-Aufbauplan 1/')&&e.template.group!=='93Lineal';
+}
+const intersects=(a,b)=>a.left<b.right-.01&&a.right>b.left+.01&&a.top<b.bottom-.01&&a.bottom>b.top+.01;
+const footprint=(e,f)=>bounds(e.rotation==null?{...e,rotation:0}:e,e.width*f,e.height*f);
+
+// Test the final positions, including all indirectly moved apparatus. Furniture
+// such as a DIN rail is deliberately allowed to sit behind a device.
+export function checkDispoMove(p,before){
+ if(p.type!=='dispo')return;
+ const f=factor(p),old=new Map(before.elements.map(e=>[e.id,e]));
+ // The lower 400 mm of a transformer bay are reserved even between its
+ // individual components. Its own components travel together with the meter.
+ const occupied=e=>e.measurementOwner&&e.dispoKind==='meter'&&!e.rotation
+  ?{left:e.x,top:e.y,right:e.x+250*f,bottom:e.y+800*f}:footprint(e,f);
+ const devices=p.elements.filter(apparatus).map(e=>{
+  const prev=old.get(e.id);
+  return {e,prev,b:occupied(e),was:prev&&occupied(prev)};
+ });
+ for(const a of devices){
+  if(!a.prev||a.e.x===a.prev.x&&a.e.y===a.prev.y)continue;
+  for(const b of devices){
+   if(a===b||!intersects(a.b,b.b))continue;
+   if(a.e.measurementOwner&&a.e.measurementOwner===b.e.measurementOwner)continue;
+   // Already overlapping legacy drawings must still be movable as a unit or apart.
+   if(b.was&&intersects(a.was,b.was)){
+    const area=(x,y)=>(Math.min(x.right,y.right)-Math.max(x.left,y.left))*(Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top));
+    if(area(a.b,b.b)<=area(a.was,b.was)+.001)continue;
+   }
+   throw Error('Am Ziel würden sich Geräte überlappen. Bitte einen freien Platz oder ein passendes Tauschziel wählen.');
+  }
+ }
+}
+
+export function swapDispoDrop(p,before,items,{preview=false}={}){
+ if(p.type!=='dispo'||!items.length)return false;
+ try{
+  const swapped=trySwap(p,before,items);
+  if(preview&&!swapped){
+   // Dragging shows the devices only. Rebuild the attached hardware once at
+   // drop, so a plate crossed along the way cannot be picked up accidentally.
+   const ids=new Set(items.filter(s=>s.kind==='element').map(s=>s.id));
+   const first=before.elements.find(e=>ids.has(e.id)),now=first&&p.elements.find(e=>e.id===first.id);
+   if(now){
+    p.elements=structuredClone(before.elements);
+    moveDispoElements(p,ids,now.x-first.x,now.y-first.y);
+   }
+  }
+  checkDispoMove(p,before);
+  return swapped;
+ }catch(error){p.elements=structuredClone(before.elements);throw error;}
+}
+function trySwap(p,before,items){
  if(p.type!=='dispo'||!items.length||items.some(s=>s.kind!=='element'))return false;
- const ids=new Set(items.map(s=>s.id)),moving=p.elements.filter(e=>ids.has(e.id));if(moving.some(e=>!device(e)||e.rotation))return false;
+ const ids=new Set(items.map(s=>s.id)),moving=p.elements.filter(e=>ids.has(e.id));if(!moving.length||moving.some(e=>!apparatus(e)||e.rotation))return false;
+ if(moving.some(e=>e.measurementOwner)&&moving.some(e=>e.measurementOwner!==moving[0].measurementOwner))
+  throw Error('Eine Wandlermessung einzeln mit den zugehörigen Geräten verschieben.');
  if(moving.some(e=>e.measurementOwner))return swapMeasurementPair(p,before,moving.find(e=>e.measurementOwner).measurementOwner);
+ if(moving.length===1&&moving[0].dispoKind==='meter'){
+  const m=moving[0],f=factor(p),x=m.x+125*f,y=m.y+200*f;
+  const pair=before.elements.find(e=>e.dispoKind==='meter'&&e.measurementOwner&&x>=e.x&&x<e.x+250*f&&y>=e.y&&y<e.y+800*f);
+  if(pair)return swapMeasurementPair(p,before,pair.measurementOwner,before.elements.find(e=>e.id===m.id));
+ }
  const input=moving.find(e=>e.frameStyle==='incoming-terminal');if(input)return shiftIncomingBay(p,before,input.id);
  if(items.length===1&&swapMeterBay(p,before,items[0].id))return true;
- const original=before.elements.filter(e=>ids.has(e.id)),a=box(p,original),now=box(p,moving),cx=(now.x+now.right)/2,cy=(now.y+now.bottom)/2;
- const target=before.elements.find(e=>device(e)&&!ids.has(e.id)&&!e.rotation&&(e.dispoKind==='meter')===(moving[0].dispoKind==='meter')&&cx>=e.x&&cx<=e.x+e.width*factor(p)&&cy>=e.y&&cy<=e.y+e.height*factor(p));
- if(!target)return false;const targets=items.length>1?dispoGroup(before,target.id):[target],b=box(p,targets),targetIds=new Set(targets.map(e=>e.id));if(targets.some(e=>ids.has(e.id)))return false;
+ for(const e of moving)for(const q of fuseCompanions(before,e))ids.add(q.id);
+ const original=before.elements.filter(e=>ids.has(e.id)),a=box(p,original),now=box(p,p.elements.filter(e=>ids.has(e.id))),cx=(now.x+now.right)/2,cy=(now.y+now.bottom)/2;
+ const candidates=before.elements.filter(e=>apparatus(e)&&!ids.has(e.id)&&!e.rotation&&!e.measurementOwner&&(e.dispoKind==='meter')===(moving[0].dispoKind==='meter'));
+ const target=candidates.find(e=>cx>=e.x&&cx<e.x+e.width*factor(p)&&cy>=e.y&&cy<e.y+e.height*factor(p));
+ if(!target)return false;const targets=items.length>1||fuseCompanions(before,target).length?dispoGroup(before,target.id):[target],b=box(p,targets),targetIds=new Set(targets.map(e=>e.id));if(targets.some(e=>ids.has(e.id)))return false;
  const changes=[...original.map(e=>({...e,x:e.x+b.x-a.x,y:e.y+b.y-a.y})),...targets.map(e=>({...e,x:e.x+a.x-b.x,y:e.y+a.y-b.y}))];
  const overlap=(a,b)=>a.x<b.right-.01&&a.right>b.x+.01&&a.y<b.bottom-.01&&a.bottom>b.y+.01;
  const others=before.elements.filter(e=>device(e)&&!ids.has(e.id)&&!targetIds.has(e.id));
- for(const e of changes){const eb=box(p,[e]);if([...others,...changes.filter(q=>q.id!==e.id)].some(q=>overlap(eb,box(p,[q]))))throw Error('Die Gerätegruppen passen an diesen Plätzen nicht nebeneinander.');const cabinet=before.elements.find(c=>c.kind==='cabinet'&&e.x>=c.x&&e.y>=c.y&&eb.right<=c.x+c.width*factor(p)+.01&&eb.bottom<=c.y+c.height*factor(p)+.01);if(!cabinet)throw Error('Die Gruppe passt nicht in den Rahmen.');}
- // Reset structural plates first; simultaneous swaps must not move the same plate twice.
- for(const c of p.elements.filter(e=>e.dispoStructure)){const old=before.elements.find(e=>e.id===c.id);c.dispoStructure=structuredClone(old.dispoStructure);for(const part of c.dispoStructure){if(part.plateType!=='meter')continue;const oldMeter=[...original,...targets].find(e=>e.dispoKind==='meter'&&Math.abs(c.x+part.x*factor(p)-e.x)<.01&&Math.abs(c.y+part.y*factor(p)-e.y)<.01);const next=oldMeter&&changes.find(e=>e.id===oldMeter.id);if(next){part.x+=(next.x-oldMeter.x)/factor(p);part.y+=(next.y-oldMeter.y)/factor(p);}}}
+ for(const e of changes){const eb=box(p,[e]);if([...others,...changes.filter(q=>q.id!==e.id)].some(q=>overlap(eb,box(p,[q]))))throw Error('Die Gerätegruppen passen an diesen Plätzen nicht nebeneinander.');const cabinet=before.elements.find(c=>c.kind==='cabinet'&&e.x>=c.x&&e.y>=c.y&&eb.right<=c.x+c.width*factor(p)+.01&&eb.bottom<=c.y+c.height*factor(p)+.01);if(!cabinet&&before.elements.some(c=>c.kind==='cabinet'))throw Error('Die Gruppe passt nicht in den Rahmen.');}
+ // Restore the backing panels from the snapshot. A meter replacing another
+ // meter reuses the existing plate, which belongs to its own enclosure.
+ if(changes.some(e=>e.dispoKind==='meter')){
+  const f=factor(p),meters=[...original,...targets].filter(e=>e.dispoKind==='meter');
+  for(const c of p.elements.filter(e=>e.dispoStructure)){
+   c.dispoStructure=structuredClone(before.elements.find(e=>e.id===c.id).dispoStructure);
+   for(const part of c.dispoStructure){
+    if(part.plateType!=='meter')continue;
+    const atPlate=e=>Math.abs(c.x+part.x*f-e.x)<.01&&Math.abs(c.y+part.y*f-e.y)<.01;
+    const oldMeter=meters.find(atPlate);
+    if(!oldMeter||changes.some(e=>e.dispoKind==='meter'&&atPlate(e)))continue;
+    const next=changes.find(e=>e.id===oldMeter.id);
+    part.x+=(next.x-oldMeter.x)/f;part.y+=(next.y-oldMeter.y)/f;
+   }
+  }
+ }
  for(const e of changes)Object.assign(p.elements.find(q=>q.id===e.id),{x:e.x,y:e.y});if(changes.some(e=>e.dispoKind==='meter'))alignMeterFuses(p);updateIncomingRails(p);return true;
 }
 export function arrowStep(p,key,shift=false,alt=false){const step=(shift?10:alt?.1:1)*(p.type==='dispo'?factor(p):1);return {dx:key==='ArrowLeft'?-step:key==='ArrowRight'?step:0,dy:key==='ArrowUp'?-step:key==='ArrowDown'?step:0};}
@@ -53,8 +133,8 @@ export function swapMeterBay(p,before,id){
   if(!meterPlate)throw Error('Zählerplatte und Gerätebereich müssen zum selben Rahmen gehören.');
   const target={x:cabinet.x+cellX*f,y:cabinet.y+cellY*f,right:cabinet.x+(cellX+250)*f,bottom:cabinet.y+(cellY+400)*f};
   const intersects=b=>b.x<target.right-.01&&b.right>target.x+.01&&b.y<target.bottom-.01&&b.bottom>target.y+.01;
-  const displaced=before.elements.filter(e=>device(e)&&e.id!==id&&intersects(box(p,[e])));
-  if(displaced.some(e=>e.rotation||e.dispoKind==='meter'||box(p,[e]).x<target.x-.01||box(p,[e]).right>target.right+.01||box(p,[e]).y<target.y-.01||box(p,[e]).bottom>target.bottom+.01))throw Error('Ein Gerät überschreitet die 250-mm-Plattengrenze. Die Gruppe zuerst innerhalb des Gerätebereichs anordnen.');
+  const displaced=before.elements.filter(e=>apparatus(e)&&e.id!==id&&intersects(box(p,[e])));
+  if(displaced.some(e=>e.rotation||e.measurementOwner||e.dispoKind==='meter'||box(p,[e]).x<target.x-.01||box(p,[e]).right>target.right+.01||box(p,[e]).y<target.y-.01||box(p,[e]).bottom>target.bottom+.01))throw Error('Ein Gerät überschreitet die 250-mm-Plattengrenze. Die Gruppe zuerst innerhalb des Gerätebereichs anordnen.');
   const deltaX=old.x-target.x,deltaY=old.y-target.y;
   const changes=displaced.map(e=>({...e,x:e.x+deltaX,y:e.y+deltaY}));
   const other=before.elements.filter(e=>device(e)&&e.id!==id&&!displaced.some(q=>q.id===e.id));
@@ -233,21 +313,72 @@ function validateIncomingChanges(p,changes){
  }
 }
 
-// Exchange a meter plus its lower 250 mm measurement module as one 250 x 800 bay.
-function swapMeasurementPair(p,before,owner){
- const f=factor(p),old=before.elements.find(e=>e.dispoKind==='meter'&&e.measurementOwner===owner),meter=p.elements.find(e=>e.id===old?.id);if(!old||!meter)return false;
- const cabinet=before.elements.find(c=>c.dispoStructure&&old.x>=c.x&&old.x<c.x+c.width*f);if(!cabinet)return false;
- const px=(meter.x-cabinet.x)/f+125,py=(meter.y-cabinet.y)/f+200;
- const target=cabinet.dispoStructure.find(s=>['meter','slots','cover'].includes(s.plateType)&&s.height===400&&px>=s.x&&px<s.x+s.width&&py>=s.y&&py<s.y+s.height);if(!target)return false;
- const tx=cabinet.x+(target.x+Math.floor((px-target.x)/250)*250)*f,ty=cabinet.y+target.y*f,dx=tx-old.x,dy=ty-old.y;
- if(Math.abs(dx)+Math.abs(dy)<.01)return false;
- const area={x:tx,y:ty,right:tx+250*f,bottom:ty+800*f},hit=b=>b.x<area.right-.01&&b.right>area.x+.01&&b.y<area.bottom-.01&&b.bottom>area.y+.01,inside=b=>b.x>=area.x-.01&&b.right<=area.right+.01&&b.y>=area.y-.01&&b.bottom<=area.bottom+.01;
- const sources=before.elements.filter(e=>e.measurementOwner===owner),displaced=before.elements.filter(e=>device(e)&&e.measurementOwner!==owner&&hit(box(p,[e])));
- if(displaced.some(e=>!inside(box(p,[e])))||area.bottom>cabinet.y+(cabinet.height-400)*f+.01)throw Error('Wandlermessung benötigt zwei freie 250-mm-Module übereinander.');
- if(displaced.some(e=>e.measurementOwner&&before.elements.some(q=>q.measurementOwner===e.measurementOwner&&!displaced.includes(q))))throw Error('Eine andere Wandlermessung kann nur vollständig getauscht werden.');
- const changes=[...sources.map(e=>({...e,x:e.x+dx,y:e.y+dy})),...displaced.map(e=>({...e,x:e.x-dx,y:e.y-dy}))];
- const others=before.elements.filter(e=>device(e)&&!changes.some(q=>q.id===e.id));for(const e of changes){const b=box(p,[e]);if(others.some(q=>{const a=box(p,[q]);return b.x<a.right-.01&&b.right>a.x+.01&&b.y<a.bottom-.01&&b.bottom>a.y+.01;}))throw Error('Am Ziel ist nicht genügend Platz für die gesamte Messgruppe.');}
- const sx=(old.x-cabinet.x)/f,sy=(old.y-cabinet.y)/f,xx=(tx-cabinet.x)/f,yy=(ty-cabinet.y)/f,structure=[];
- for(const part of cabinet.dispoStructure){const src=part.x>=sx-.01&&part.x+part.width<=sx+250+.01&&part.y>=sy-.01&&part.y+part.height<=sy+800+.01;const dest=part.x>=xx-.01&&part.x+part.width<=xx+250+.01&&part.y>=yy-.01&&part.y+part.height<=yy+800+.01;if(src)structure.push({...part,x:part.x+dx/f,y:part.y+dy/f});else if(dest)structure.push({...part,x:part.x-dx/f,y:part.y-dy/f});else if((part.plateType||part.profile==='AS35')&&part.y>=yy-.01&&part.y+part.height<=yy+800+.01&&part.x<xx+250-.01&&part.x+part.width>xx+.01){const l=Math.max(part.x,xx),r=Math.min(part.x+part.width,xx+250);if(part.x<l-.01)structure.push({...part,width:l-part.x});if(part.x+part.width>r+.01)structure.push({...part,x:r,width:part.x+part.width-r});structure.push({...part,x:l-dx/f,y:part.y-dy/f,width:r-l});}else structure.push(structuredClone(part));}
- p.elements.find(e=>e.id===cabinet.id).dispoStructure=structure;for(const e of changes)Object.assign(p.elements.find(q=>q.id===e.id),{x:e.x,y:e.y});alignMeterFuses(p);return true;
+// A transformer measurement occupies two stacked cells. Determine the whole
+// target bay from the pre-drag layout, including when the lower cell was hit.
+function measurementTarget(before,moved){
+ const f=factor(before),x=moved.x+125*f,y=moved.y+200*f;
+ for(const c of before.elements.filter(c=>c.dispoStructure&&!c.rotation)){
+  const px=(x-c.x)/f,py=(y-c.y)/f;
+  const cells=c.dispoStructure.filter(s=>['meter','slots','cover'].includes(s.plateType)&&Math.abs(s.height-400)<.01&&!s.frameStyle?.startsWith('incoming'));
+  const hit=cells.find(s=>px>=s.x&&px<s.x+s.width&&py>=s.y&&py<s.y+s.height);
+  if(!hit)continue;
+  const tx=hit.x+Math.floor((px-hit.x)/250)*250;
+  const row=ty=>cells.find(s=>Math.abs(s.y-ty)<.01&&s.x<=tx+.01&&s.x+s.width>=tx+250-.01);
+  const lower=hit.frameStyle?.startsWith('measurement:');
+  for(const ty of lower?[hit.y-400]:[hit.y,hit.y-400]){
+   const a=row(ty),b=row(ty+400);
+   if(!a||!b||a.frameStyle?.startsWith('measurement:'))continue;
+   if(b.frameStyle?.startsWith('measurement:')&&a.plateType!=='meter')continue;
+   return {c,x:tx,y:ty};
+  }
+ }
+ throw Error('Wandlermessung benötigt zwei passende 250-mm-Module übereinander.');
+}
+
+// Only split backing panels, blanking strips and DIN rails, never cabinet profiles.
+function splitMeasurementBay(parts,x,y){
+ const stay=[],bay=[];
+ for(const part of parts){
+  const movable=part.plateType||part.profile==='AS35';
+  const l=Math.max(part.x,x),r=Math.min(part.x+part.width,x+250);
+  if(!movable||r-l<.01||part.y<y-.01||part.y+part.height>y+800+.01){stay.push({...part});continue;}
+  if(part.x<l-.01)stay.push({...part,width:l-part.x});
+  if(part.x+part.width>r+.01)stay.push({...part,x:r,width:part.x+part.width-r});
+  bay.push({...part,x:l-x,y:part.y-y,width:r-l});
+ }
+ return {stay,bay};
+}
+function swapMeasurementPair(p,before,owner,drop){
+ const f=factor(p),old=before.elements.find(e=>e.dispoKind==='meter'&&e.measurementOwner===owner);
+ if(!old)throw Error('Der zugehörige Zähler fehlt.');
+ const cabinet=before.elements.find(c=>c.dispoStructure?.some(s=>s.plateType==='meter'&&Math.abs(c.x+s.x*f-old.x)<.01&&Math.abs(c.y+s.y*f-old.y)<.01));
+ if(!cabinet)throw Error('Die Zählerplatte der Wandlermessung fehlt.');
+ const dest=measurementTarget(before,drop||p.elements.find(e=>e.id===old.id));
+ const tx=dest.c.x+dest.x*f,ty=dest.c.y+dest.y*f,dx=tx-old.x,dy=ty-old.y;
+ if(Math.abs(dx)+Math.abs(dy)<.01){
+  p.elements=structuredClone(before.elements);
+  return true;
+ }
+ if(Math.abs(dx)<250*f-.01&&Math.abs(dy)<800*f-.01)throw Error('Eine Wandlermessung kann nur vollständig getauscht werden.');
+ const area={left:tx,top:ty,right:tx+250*f,bottom:ty+800*f};
+ const displaced=before.elements.filter(e=>apparatus(e)&&e.measurementOwner!==owner&&intersects(area,footprint(e,f)));
+ for(const e of displaced){
+  const b=footprint(e,f);
+  if(b.left<area.left-.01||b.top<area.top-.01||b.right>area.right+.01||b.bottom>area.bottom+.01||
+     e.measurementOwner&&before.elements.some(q=>q.measurementOwner===e.measurementOwner&&!displaced.includes(q)))
+   throw Error('Die Gerätegruppe passt nicht vollständig in den Tauschbereich.');
+ }
+ const sx=(old.x-cabinet.x)/f,sy=(old.y-cabinet.y)/f;
+ const from=splitMeasurementBay(cabinet.dispoStructure,sx,sy);
+ const to=splitMeasurementBay(dest.c===cabinet?from.stay:dest.c.dispoStructure,dest.x,dest.y);
+ const place=(bay,x,y)=>bay.map(s=>({...s,x:s.x+x,y:s.y+y}));
+ const src=p.elements.find(e=>e.id===cabinet.id),target=p.elements.find(e=>e.id===dest.c.id);
+ src.dispoStructure=[...(src===target?to.stay:from.stay),...place(to.bay,sx,sy)];
+ target.dispoStructure=[...(src===target?src.dispoStructure:to.stay),...place(from.bay,dest.x,dest.y)];
+ for(const e of before.elements){
+  const direction=e.measurementOwner===owner?1:displaced.includes(e)?-1:0;
+  if(direction)Object.assign(p.elements.find(q=>q.id===e.id),{x:e.x+direction*dx,y:e.y+direction*dy});
+ }
+ alignMeterFuses(p);
+ return true;
 }

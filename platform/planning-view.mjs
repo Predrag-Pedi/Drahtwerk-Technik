@@ -1,5 +1,5 @@
 import {icon} from './tool-icons.mjs';
-import {kinds,vehicleUses,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,isAway,movableWeek} from './planning-model.mjs';
+import {kinds,vehicleUses,activities,availableOn,fieldKinds,overlaps,weekNumber,darkInk,validColour,isAway,movableWeek} from './planning-model.mjs';
 import {hours} from './planning-hours.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 
@@ -52,7 +52,12 @@ function vehicleCard(e,trip){
     <small>${!e.from?'Ganztägig':e.start===e.end?times(e):fmt(e.start)+' '+e.from+' – '+fmt(e.end)+' '+e.to}</small>
   </button>`;
 }
-export function card(e,people,clash,{style='',compact=false,trip=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
+export function deliveryStatus(e) {
+  const status=e.status;
+  if(!status?.name||!validColour(status.colour))return '';
+  return `<span class="delivery-status" translate="no" style="--status:${status.colour};--status-ink:${darkInk(status.colour)?'#000':'#fff'}">${esc(status.name)}</span>`;
+}
+export function card(e,people,clash,{delivery=false,style='',compact=false,trip=false,adjustable=false,mobile=false,stackSize=1,starts=true,ends=true}={}) {
   if(e.kind==='vehicle')return vehicleCard(e,trip);
   const name = [e.plantName,title(e)].filter(Boolean).join(' · '), label = activities[e.activity]||labels[e.kind], colour=people[0]?.colour||'var(--unfilled)';
   const time=compact?e.from:times(e);
@@ -66,17 +71,19 @@ export function card(e,people,clash,{style='',compact=false,trip=false,adjustabl
     : `<span>${heading?esc(heading)+' ':''}${!compact && heading?'':`<span>${label}</span>`}</span>`;
   const grip=edge=>`<span aria-hidden="true" class="grip" data-edge="${edge}"></span>`;
   const grips=adjustable&&!e.linked&&!e.weekdays?(starts?grip('start'):'')+(ends?grip('end'):''):'';
+  const band=delivery?deliveryStatus(e):'';
   const ink=people.length&&darkInk(colour)?' bright':'';
   const description=esc(longTitle(e,people));
   return `<button type="button" class="booking${ink} kind-${e.kind}${compact?' compact':''}${people.length?'':' vacant'}"
     ${trip?'data-trip-drag':''} ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${description}"
     ${stackSize>1?`aria-label="${description}${clash?' · '+esc(uiText('Doppelbelegung')):''}"`:''}>
-    <span class="booking-top">${statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
+    <span class="booking-top">${band?'':statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
     ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
     <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(caption)}</strong>${grips}
     ${e.vehicle?.payload<e.weight?'<small class="over-limit">Nutzlast überschritten</small>':''}
-    ${compact&&(e.status||e.vehicle)?`<small class="trip-data" translate="no">${esc([e.status?.name,e.vehicle?.plate].filter(Boolean).join(' · '))}</small>`:''}
+    ${compact&&((!band&&e.status)||e.vehicle)?`<small class="trip-data" translate="no">${esc([!band&&e.status?.name,e.vehicle?.plate].filter(Boolean).join(' · '))}</small>`:''}
     ${sub?`<small translate="no">${esc(sub)}</small>`:compact&&!people.length?'<small>Ohne Zuteilung</small>':''}
+    ${band}
   </button>`;
 }
 
@@ -163,7 +170,7 @@ export function monthView({days,day,today,events,people,writable,mobile,all,cale
   const details=(e,d)=>{
     const team=e.staffIds.map(id=>people.get(id));
     const clash=team.length && collision(e,all.filter(o=>o.staffIds.some(id=>e.staffIds.includes(id))),d,d);
-    return card(e,team,clash,{compact:true,trip:writable&&!e.weekdays&&(!e.linked||canMoveDelivery)});
+    return card(e,team,clash,{compact:true,delivery:true,trip:writable&&!e.weekdays&&(!e.linked||canMoveDelivery)});
   };
   const headings=days.slice(0,7).map(d=>`<strong>${abbreviated(d)}</strong>`).join('');
   const cells=days.map((d,i)=>{
