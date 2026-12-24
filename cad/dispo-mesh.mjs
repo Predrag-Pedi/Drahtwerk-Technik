@@ -2,6 +2,25 @@ import {doorMesh} from './door-mesh.mjs';
 // Open conduit with a front cable-entry cutout. Dimensions are visual planning
 // default diameter is 40 mm; paired length is the specified 740 mm.
 export function boxMesh(b){
+ if(b.shape==='glass')return {vertices:[[0,0,b.d],[b.w,0,b.d],[b.w,b.h,b.d],[0,b.h,b.d]],surfaces:[[0,1,2,3]]};
+ if(b.shape==='stepped'){
+  // Main breaker shell with recessed connection strips above and below.
+  const {w,h,d}=b,step=d-Math.min(d*.25,16),vertices=[],surfaces=[];
+  for(const [y,h2,z] of [[0,h*.21,step],[h*.21,h*.59,d],[h*.8,h*.2,step]]){
+   const offset=vertices.length;
+   for(const depth of [0,z])vertices.push([0,y,depth],[w,y,depth],[w,y+h2,depth],[0,y+h2,depth]);
+   for(const face of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]])surfaces.push(face.map(i=>i+offset));
+  }
+  return {vertices,surfaces};
+ }
+ if(b.shape==='chamfer'){
+  // A narrow 45° lip catches the light. All vertices stay inside the part.
+  const {w,h,d}=b,r=Math.min(2.4,w*.12,h*.12,d*.38),vertices=[];
+  for(const [z,inset]of [[0,0],[d-r,0],[d,r]])for(const [x,y]of [[inset,inset],[w-inset,inset],[w-inset,h-inset],[inset,h-inset]])vertices.push([x,y,z]);
+  const surfaces=[[0,3,2,1],[8,9,10,11]];
+  for(let i=0;i<8;i++){const j=i%4===3?i-3:i+1;surfaces.push([i,j,j+4,i+4]);}
+  return {vertices,surfaces};
+ }
  if(b.shape==='doorPanel')return doorMesh(b);
  if(b.shape==='entryPerforated'){
   const vertices=[],surfaces=[],nx=Math.min(40,Math.max(2,Math.ceil(b.w/32))),nz=Math.min(16,Math.max(2,Math.ceil(b.d/32))),cw=b.w/nx,cd=b.d/nz,n=16,radius=Math.min(cw,cd)*.25;

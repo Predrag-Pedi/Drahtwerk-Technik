@@ -37,7 +37,7 @@ import {drahtwerkDemo} from './dispo.mjs?v=20261119-9';
 import {openFieldPlan} from './field-plan-ui.mjs';
 import {defaultConfig} from './dispo.mjs?v=20261119-9';
 import {editSiteSettings,editManualSettings} from './dispo-ui.mjs?v=20261222';
-import {openDispo3D} from './dispo-3d.mjs?v=20261119-7';
+import {openDispo3D} from './dispo-3d.mjs?v=20261224';
 import {createTextClickTracker} from './text-click.mjs?v=20261119-7';
 import {selectionKey,toggleSelection,selectionBounds,selectable,selectRectangle,materializeLines,moveSelection,deleteSelection} from './selection.mjs?v=20261119-7';
 import {connectionCandidates,connectionPoint,connectionGroup,connectSelected,createContinuationInputs,connect,inheritBus,linked,otherEnd,referenceText,endpointKey} from './continuations.mjs?v=20261119-7';
