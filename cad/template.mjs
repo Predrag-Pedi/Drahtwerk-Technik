@@ -1,3 +1,4 @@
+import {horizontalCTCaption} from './ct-template.mjs?v=20261119-7';
 import {templateDefault} from './template-language.mjs';
 import {terminalMarker} from './terminal-markers.mjs?v=20261119-7';
 import auditedEnds from './template-ends.mjs?v=20261119-7';
@@ -38,8 +39,19 @@ export function templateMarkup(t,w,h,labelValues={},edits={},editor=false,lineHi
  const graphic=t.paths.filter(p=>!hidden.size||!hidden.has(pathHash(p.d))).flatMap(p=>repairPaths(p,t)).map(p=>`<path d="${p.d}" fill="${p.fill}" stroke="${p.stroke}" stroke-width="${Math.max(p.sw,lineFloor)}"/>`).join('');
  let texts=(t.labels||[]).map(l=>`<text ${editor?`data-template-text="bmk:${escapeText(l.key)}" pointer-events="all"`:''} transform="matrix(${matrix(l,'bmk:'+l.key)})" font-family="Arial,sans-serif" font-size="${l.fontSize}" fill="#000000" stroke="none">${escapeText(edits['bmk:'+l.key]??labelValues[l.key]??l.text)}</text>`).join('');
  for(const l of t.details?.texts||[]){const edited=Object.hasOwn(edits,l.key);const lines=(edited?edits[l.key]:l.text).split('\n');
- if(edited)lines.forEach((text,i)=>{const r=l.runs[i]||l.runs[0];if(!r)return;const fit=translated.has(l.key)&&text.length>r.text.length*1.2?`textLength="${Math.max(r.fontSize,r.text.length*r.fontSize*.56)}" lengthAdjust="spacingAndGlyphs"`:'';texts+=`<text ${fit} ${t.category==='Dispo'&&l.text.trim()==='ORT'?'data-dispo-group="true"':''} transform="matrix(${matrix(r,l.key)})" y="${i>=l.runs.length?i*r.fontSize*1.2:0}" font-family="Arial,sans-serif" ${t.category==='Dispo'&&t.width===250&&t.height===400&&['BMK','ORT'].includes(l.text.trim())?'text-anchor="middle"':''} font-size="${r.fontSize}" fill="#000000" stroke="none">${escapeText(text)}</text>`;});
- if(editor)l.runs.forEach((r,i)=>{const len=Math.max(r.text.length,lines[i]?.length||0,1);texts+=`<rect data-template-text="${escapeText(l.key)}" transform="matrix(${matrix(r,l.key)})" x="0" y="${-r.fontSize}" width="${len*r.fontSize*.63}" height="${r.fontSize*1.25}" fill="transparent" stroke="none" pointer-events="all"/>`;});
+ const caption=horizontalCTCaption(t,l,lines),runs=caption||l.runs;
+ const centered=!!caption||(t.category==='Dispo'&&t.width===250&&t.height===400&&['BMK','ORT'].includes(l.text.trim()));
+ if(edited)lines.forEach((text,i)=>{
+  const r=runs[i]||runs[0];if(!r)return;
+  const fit=translated.has(l.key)&&text.length>r.text.length*1.2?`textLength="${Math.max(r.fontSize,r.text.length*r.fontSize*.56)}" lengthAdjust="spacingAndGlyphs"`:'';
+  texts+=`<text ${fit} ${t.category==='Dispo'&&l.text.trim()==='ORT'?'data-dispo-group="true"':''} transform="matrix(${matrix(r,l.key)})" y="${i>=runs.length?i*r.fontSize*1.2:0}" font-family="Arial,sans-serif" ${centered?'text-anchor="middle"':''} font-size="${r.fontSize}" fill="#000000" stroke="none">${escapeText(text)}</text>`;
+ });
+ if(editor)runs.forEach((r,i)=>{
+  const len=Math.max(r.text.length,lines[i]?.length||0,1);
+  const width=caption?t.viewWidth*.9:len*r.fontSize*.63;
+  const top=caption?-.85*r.fontSize:-r.fontSize,height=caption?r.fontSize:r.fontSize*1.25;
+  texts+=`<rect data-template-text="${escapeText(l.key)}" transform="matrix(${matrix(r,l.key)})" x="${centered?-width/2:0}" y="${top}" width="${width}" height="${height}" fill="transparent" stroke="none" pointer-events="all"/>`;
+ });
  }
  return `<svg width="${w}" height="${h}" viewBox="0 0 ${t.viewWidth} ${t.viewHeight}" overflow="visible" preserveAspectRatio="none"><g stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd">${graphic}${marker.markup}${lineHits}${texts}</g></svg>`;
 }
