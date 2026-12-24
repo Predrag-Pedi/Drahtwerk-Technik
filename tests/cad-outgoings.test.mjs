@@ -163,3 +163,58 @@ test('invalid details never silently change protection and repeated rows are ind
  assert.notEqual(first.textEdits,second.textEdits);
  assert.equal(second.functions['2F3'].description,'Raum 2');
 });
+
+test('explicit meter paths, a direct cellar outlet and separate metered circuits survive save and restore',async()=>{
+ const {meterParentFor}=await import('../cad/alignment.mjs');
+ const {schemaDevices}=await import('../cad/dispo.mjs');
+ const {d,p}=drawing();p.bus=false;p.elements.push(macroAtPath(p,get('tl-0003'),0));
+ const before=structuredClone(d),batch=plan(d,p,`Zähler 25A Wohnung 1 Pfad 2
++ FI/LS C13 1PN L2 Keller
+Zähler 40A Allgemein Pfad 5
++ LS C13 1PN Licht Gang Pfad 1
++ FI/LS C16 1PN Steckdose Pfad 4
++ LS C16 3PN Lüftung Pfad 7`);
+ assert.deepEqual(batch.items.map(i=>[i.sheet.number,i.path]),[[10,2],[10,3],[10,5],[11,1],[11,4],[11,7]]);
+ assert.deepEqual(d,before);assert.equal(batch.added,1);
+ const restored=validateProject(JSON.parse(JSON.stringify(batch.doc))),[first,second]=restored.pages;
+ const [,meter,branch,common]=first.elements;
+ assert.equal(branch.template.id,'tl-0009');assert.equal(meterParentFor(branch,first).id,meter.id);
+ assert.equal(common.template.id,'tl-0011');assert.ok(common.continuationOnly);
+ assert.equal(second.title,'Allgemein');assert.equal(restored.links.length,4);
+ for(const {a,b} of restored.links){
+  assert.equal(a.element,common.id);assert.equal(b.page,second.id);assert.equal(a.phase,b.phase);
+  assert.ok(connectionPoint(restored,a));assert.ok(connectionPoint(restored,b));
+ }
+ const {devices}=schemaDevices(restored);
+ assert.equal(devices.find(e=>e.source.element===branch.id).meterSource.element,meter.id);
+ assert.equal(devices.find(e=>e.source.element===common.id&&e.kind==='fuse').current,40);
+ assert.deepEqual(devices.filter(e=>e.source.page===second.id).map(e=>e.circuitName),Array(3).fill('Allgemein'));
+});
+test('meter branches never join the supply continuation or another meter',async()=>{
+ const {circuitName}=await import('../cad/circuit-data.mjs');
+ const {d,p}=drawing(),next=page('schema',11);d.pages.push(next);inheritBus(d,p,next);
+ const r=plan(d,p,`Zähler 25A Wohnung
++ Keller L3
+Zähler 40A Allgemein
++ LS C13 1PN A
++ LS C13 1PN B
++ LS C13 1PN C
++ LS C13 1PN D
++ LS C13 1PN E
+Zähler 63A Technik
++ LS C16 3PN Lüftung`);
+ assert.equal(r.items[1].id,'tl-0010');
+ assert.deepEqual(r.doc.pages.slice(1,-1).map(s=>s.title),['Allgemein','Allgemein','Technik']);
+ for(const sheet of r.doc.pages.slice(1,-1))for(const e of sheet.elements)
+  assert.equal(circuitName(r.doc,{page:sheet.id,element:e.id}),sheet.title);
+ assert.equal(r.doc.links.filter(l=>l.a.page===p.id&&l.a.kind==='bus'&&l.b.page===next.id).length,4);
+ validateProject(r.doc);
+});
+test('invalid meter groups, occupied and conflicting paths leave the drawing untouched',()=>{
+ const {d,p}=drawing(),before=structuredClone(d);
+ for(const text of ['+ Keller','Zähler 40A Allgemein\n+ Zähler 25A Neben','LS C13 1PN Licht Pfad 10','Pfad 1 LS C13 1PN Pfad 2 Licht','Zähler 25A W Pfad 2\n+ FI/LS C13 1PN Keller Pfad 6','Zähler 25A W Pfad 8 + Keller','LS C13 1PN Licht Pfad 1\nLS C16 1PN Bad Pfad 1']){
+  assert.throws(()=>plan(d,p,text),/Eintrag/);assert.deepEqual(d,before);
+ }
+ assert.deepEqual(plan(d,p,'Pfad 4 Zählerabgang 25A Wohnung + Keller').items.map(e=>e.path),[4,5]);
+ assert.deepEqual(plan(d,p,'LS C13 1PN A Pfad 7\nPfad 2 LS C16 1PN B').items.map(e=>e.path),[7,2]);
+});

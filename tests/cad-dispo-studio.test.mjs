@@ -103,3 +103,19 @@ test('software renderer picks devices through glass and respects hidden plates i
   r.destroy();
  }finally{globalThis.document=previous;}
 });
+
+test('free orbit keeps cabinet pivot and scale steady, with explicit top and bottom views still available',async()=>{
+ const {orbitFrame,orbit}=await import('../cad/dispo-camera.mjs');
+ const home={yaw:.3,pitch:-.17},points=corners({x:-360,y:-1020,z:-500,w:900,h:2000,d:540}),pivot=[90,-20,-230];
+ const view=camera=>({width:1200,height:760,camera,...orbitFrame(points,camera,home,1200,760,pivot)});
+ const base=view(home);
+ for(const [dx,dy] of [[100,0],[300,-900],[400,50],[-330,900]]){
+  const v=view(orbit(home,dx,dy));
+  assert.equal(base.scale,v.scale);
+  for(let i=0;i<2;i++)assert.ok(Math.abs(screen(pivot,v)[i]-screen(pivot,base)[i])<1e-7);
+  assert.ok(Math.abs(v.camera.pitch)<Math.PI/2);
+ }
+ assert.equal(orbit(views.top,20,0).pitch,-Math.PI/2);
+ assert.equal(orbit(views.bottom,20,0).pitch,Math.PI/2);
+ assert.ok(orbit(views.top,0,1).pitch-views.top.pitch<.01);
+});

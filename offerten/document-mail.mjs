@@ -1,8 +1,8 @@
-import {api,account,can,companyProfile,serverMode} from '../platform/client.mjs';
+import {api,companyProfile,serverMode} from '../platform/client.mjs';
 import {attachmentName,documentTitle} from './document-data.mjs';
 import {mailFields,validFields,singleAddress,mailtoDraft,emlDraft,base64} from './mail-data.mjs?v=20261223-2';
 
-export const mayMail=area=>can(area,true)&&!account?.support;
+export {mayMail} from '../platform/client.mjs';
 const download=(blob,name)=>{
  const url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);

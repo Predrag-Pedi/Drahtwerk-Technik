@@ -1,10 +1,12 @@
 import {page,size,wirePoints} from './model.mjs?v=20261119-9';
-import {bounds} from './geometry.mjs?v=20261119-7';
+import {pathAt,localPoint,bounds} from './geometry.mjs?v=20261119-7';
 import {macroAtPath} from './macro-workflow.mjs?v=20261119-7';
-import {outgoingFields,macroFields,createMacroDraft,setMacroValue,initializeMacroArticles,sectionForCurrent} from './macro-config.mjs?v=20261119-7';
+import {applyMacroDraft,outgoingFields,macroFields,createMacroDraft,setMacroValue,initializeMacroArticles,sectionForCurrent} from './macro-config.mjs?v=20261119-7';
 import {protectionFields} from './protection-fields.mjs?v=20261119-7';
 import {embeddedBus,pageBus} from './busbars.mjs';
-import {inheritBus} from './continuations.mjs?v=20261119-7';
+import {alignMacro,meterParentFor} from './alignment.mjs?v=20261119-7';
+import {placement} from './placement.mjs?v=20261119-7';
+import {inheritBus,connectionCandidates,connectSelected} from './continuations.mjs?v=20261119-7';
 import {reconcilePageOrder} from './page-order.mjs?v=20261119-7';
 
 const single={ls:[25,26,27],fils:[32,33,34]};
@@ -12,15 +14,36 @@ const triple={ls:[21,22,23,24],fils:[28,29,30,31]};
 const catalogId=n=>'tl-'+String(n).padStart(4,'0');
 const itemError=(line,message)=>Error(`Eintrag ${line} · ${message}`);
 
+function splitEntry(raw,line){
+ const child=raw.startsWith('+');
+ let s=child?raw.slice(1).trim():raw,path=null;
+ // "Pfad" is a reserved qualifier. Never silently put a typo in the caption.
+ const marks=[...s.matchAll(/(?:^|\s)(?:Strom)?Pfad\b\s*:?\s*(\S+)/gi)];
+ if(marks.length){
+  if(marks.length>1||!/^[0-9]$/.test(marks[0][1]))throw itemError(line,'Pfad einmal mit einer Zahl von 0 bis 9 angeben.');
+  path=Number(marks[0][1]);
+  s=s.replace(marks[0][0],' ').trim().replace(/\s{2,}/g,' ');
+ }
+ if(/(?:^|\s)(?:Strom)?Pfad\b/i.test(s))throw itemError(line,'Pfad einmal mit einer Zahl von 0 bis 9 angeben.');
+ if(child&&/^Keller(?:abgang)?(?:\s+L[123])?$/i.test(s)){
+  const phase=s.match(/L[123]$/i)?.[0]||'';
+  s=`FI/LS C13 1PN ${phase} Keller`;
+ }
+ return {s,child,path};
+}
 export function parseOutgoings(text){
- const entries=text.split(/[\n;]+|,(?=\s*(?:ls|fi[\s/-]*ls|nhs?|zähler|zaehler)\b)/i).map(s=>s.trim()).filter(Boolean);
+ const entries=text.split(/[\n;]+|,(?=\s*(?:\+|(?:ls|fi[\s/-]*ls|nhs?|zähler(?:abgang)?|zaehler(?:abgang)?|(?:strom)?pfad)\b))/i)
+  .flatMap(s=>s.split(/\s+(?=\+\s*(?:keller(?:abgang)?|ls|fi[\s/-]*ls|nhs?|(?:strom)?pfad)\b)/i)).map(s=>s.trim()).filter(Boolean);
  if(!entries.length)throw Error('Mindestens einen Abgang eingeben.');
  if(entries.length>200)throw Error('Höchstens 200 Abgänge auf einmal einfügen.');
- let phase=0;
- return entries.map((s,i)=>{
-  const line=i+1;
+ let mainPhase=0,childPhase=0,parent=null;
+ const groups=new Map();
+ const rows=entries.map((raw,i)=>{
+  const line=i+1,{s,child,path}=splitEntry(raw,line);
+  if(child&&!parent)throw itemError(line,'Ein Zusatzabgang mit + braucht einen vorangehenden Zähler.');
+  let phase=child?childPhase:mainPhase;
   const ls=/^(ls|fi[\s/-]*ls)\s+([bcd])\s*(\d{1,3})\s*a?\s+([13])\s*[pl]\s*\+?\s*n(?:\s*\+?\s*pe\b)?\s+(.+)$/i.exec(s);
-  const other=/^(nhs?|zähler|zaehler)\s+(\d{1,3})\s*a?\s+(?:3[pl]\+?n(?:\+?pe)?\s+)?(.+)$/i.exec(s);
+  const other=/^(nhs?|(?:zähler|zaehler)(?:abgang)?)\s+(\d{1,3})\s*a?\s+(?:3[pl]\+?n(?:\+?pe)?\s+)?(.+)$/i.exec(s);
   if(!ls&&!other)throw itemError(line,'Gerät, Strom, Polzahl oder Name fehlt. Beispiel „LS C13 1PN Licht Zimmer“.');
   const kind=ls?(ls[1].toLowerCase()==='ls'?'ls':'fils'):(/^n/i.test(other[1])?'nhs':'meter');
   const current=Number(ls?ls[3]:other[2]),poles=ls?Number(ls[4]):3,curve=ls?ls[2].toUpperCase():'';
@@ -56,8 +79,37 @@ export function parseOutgoings(text){
   }else number=triple[kind][Math.max(0,[13,16,20,25].indexOf(current))];
   const device={ls:'LS',fils:'FI/LS',nhs:'NHS',meter:'Zähler'}[kind];
   const spec=`${device} ${curve}${current} A · ${poles}P+N${assigned===null?'':' · L'+(assigned+1)}${residual?' · '+residual+' mA':''}`;
-  return {line,kind,current,curve,residual,poles,name,spec,id:catalogId(number)};
+  const row={line,kind,current,curve,residual,poles,name,spec,id:catalogId(number),path};
+  if(child){
+   if(kind==='meter')throw itemError(line,'Einen weiteren Zähler ohne + in eine neue Zeile schreiben.');
+   row.parent=parent.line;
+   groups.get(parent).push(row);
+   childPhase=phase;
+  }else{
+   parent=kind==='meter'?row:null;
+   if(parent)groups.set(parent,[]);
+   mainPhase=phase;
+   childPhase=0;
+  }
+  if(assigned!==null)row.phase=assigned+1;
+  return row;
  });
+ for(const [meter,branches] of groups){
+  if(!branches.length)continue;
+  const [branch]=branches;
+  if(branches.length===1&&branch.kind==='fils'&&branch.poles===1){
+   // The three original Zusatzabgang drawings attach to L1/L2/L3 and N
+   // below the meter, without touching the supply bus.
+   branch.id=catalogId(7+branch.phase);
+   branch.direct=true;
+   if(branch.path!==null){
+    if(!branch.path||meter.path!==null&&branch.path!==meter.path+1)
+     throw itemError(branch.line,'Der direkte Zusatzabgang belegt den Pfad rechts neben dem Zähler.');
+    meter.path=branch.path-1;
+   }
+  }else meter.id=catalogId(11);
+ }
+ return rows;
 }
 
 function configure(row,t){
@@ -98,7 +150,7 @@ function overlapsDrawing(p,e){
 }
 function sheetLayout(p,limit){
  const feed=pageBus(p)?.body?.length>0;
- const count=p.elements.filter(e=>(e.template&&!embeddedBus(e))||['ls','fils','meter','fuse'].includes(e.kind)).length;
+ const count=p.elements.filter(e=>(e.template&&!embeddedBus(e)&&!['tl-0008','tl-0009','tl-0010'].includes(e.template.id))||['ls','fils','meter','fuse'].includes(e.kind)).length;
  return {left:Math.min(limit,feed?3:4)-count,paths:feed?[2,3,5,4,6,8,7]:limit===3?[1,2,4,3,5,7,6,8]:[1,2,3,4,5,6,7,8]};
 }
 function addSheet(doc,after){
@@ -115,38 +167,106 @@ function addSheet(doc,after){
  return next;
 }
 
+// The lower part of a Zusatzabgang intentionally shares drawing space with its
+// own meter. Only the original phase and neutral inputs may touch the meter.
+function directOutlet(p,meter,part,path){
+ const {t,draft}=part,local={...p,elements:[meter]};
+ const e=placement(local,'template',{x:meter.x+50,y:400},false,0,t,false);
+ if(!e||!alignMacro(e,local,500))throw Error('Rechts vom Zähler fehlt Platz für den Zusatzabgang.');
+ if(meterParentFor(e,{...p,elements:[...p.elements,meter]})!==meter)
+  throw Error('Anschluss des Zusatzabgangs ist nicht eindeutig.');
+ const [w,h]=size(e,p),b=bounds(e,w,h),label=t.labels.find(l=>l.letter==='F');
+ const anchor=label&&localPoint(e,w,h,label.anchor.x*w/t.viewWidth,label.anchor.y*h/t.viewHeight);
+ if(!anchor||pathAt(anchor.x)!==path+1)throw Error('Der Zusatzabgang passt nicht auf den Nachbarpfad.');
+ if(overlapsDrawing(p,e)||p.elements.some(other=>{
+  if(!other.template)return false;
+  const boxes=embeddedBus(other)?.body||[bounds(other,...size(other,p))];
+  return boxes.some(a=>a.left<b.right&&a.right>b.left&&(a.bottom===undefined||a.bottom>b.top&&a.top<b.bottom));
+ }))throw Error('Der Zusatzabgang überschneidet sich mit der Zeichnung.');
+ if(p.elements.length+p.wires.length+2>5000)throw Error('Maximal 5000 Elemente pro Seite.');
+ return applyMacroDraft(e,draft);
+}
+
 export function planOutgoings(original,activeId,rows,templates,density='auto'){
  if(!rows.length||!['auto','3','4'].includes(String(density)))throw Error('Abgänge und Aufteilung prüfen.');
- // All changes, including renumbering and connections, stay in the preview
- // until committed as one undoable change.
  const doc=structuredClone(original);
- let sheet=doc.pages.find(p=>p.id===activeId);
- if(sheet?.type!=='schema'||sheet.standardType)throw Error('Ein normales Schemablatt wählen.');
- if(!pageBus(sheet))throw Error('Eine eindeutige Sammelschiene ist nötig. Sammelschienen einschalten oder eine Einspeisung wählen.');
+ const first=doc.pages.find(p=>p.id===activeId);
+ if(first?.type!=='schema'||first.standardType)throw Error('Ein normales Schemablatt wählen.');
+ if(!pageBus(first))throw Error('Eine eindeutige Sammelschiene ist nötig. Sammelschienen einschalten oder eine Einspeisung wählen.');
  doc.links??=[];
- const limit=density==='auto'?(rows.some(r=>['meter','nhs'].includes(r.kind))?3:4):Number(density);
- const items=[];
- let layout=sheetLayout(sheet,limit);
+ const items=[],children=new Map(),main=[],branches=[];
  for(const row of rows){
-  const t=templates.get(row.id),{draft,cable}=configure(row,t);
-  let inserted=false;
-  for(let attempt=0;attempt<2&&!inserted;attempt++){
-   if(attempt){sheet=addSheet(doc,sheet);layout=sheetLayout(sheet,limit);}
-   while(layout.left>0&&layout.paths.length){
-    const path=layout.paths.shift();
-    let e;
-    try{e=macroAtPath(sheet,t,path,{draft});}
-    catch(error){if(attempt)throw itemError(row.line,error.message);continue;}
-    if(!e.autoConnect||overlapsDrawing(sheet,e))continue;
-    sheet.elements.push(structuredClone(e));layout.left--;
-    // Preserve left-to-right entry order, including on partially drawn pages.
-    layout.paths=layout.paths.filter(v=>v>=path+2);
-    items.push({...row,cable,path,sheet,element:e.id});
-    inserted=true;break;
-   }
+  const t=templates.get(row.id),part={row,t,...configure(row,t)};
+  if(row.parent){
+   if(!children.has(row.parent))throw itemError(row.line,'Zugehöriger Zähler fehlt.');
+   children.get(row.parent).push(part);
+  }else{
+   main.push(part);
+   if(row.kind==='meter')children.set(row.line,[]);
   }
-  if(!inserted)throw itemError(row.line,'Kein passender Strompfad.');
+ }
+ function draw(parts,start){
+  let sheet=start;
+  const limit=density==='auto'?(parts.some(({row})=>['meter','nhs'].includes(row.kind))?3:4):Number(density);
+  let layout=sheetLayout(sheet,limit);
+  for(const {row,t,draft,cable} of parts){
+   const related=children.get(row.line)||[],direct=related[0]?.row.direct?related[0]:null;
+   let inserted=false,reason='';
+   for(let attempt=0;attempt<2&&!inserted;attempt++){
+    if(attempt){
+     sheet=addSheet(doc,sheet);
+     if(row.parent)sheet.title=start.title;
+     layout=sheetLayout(sheet,limit);
+    }
+    if(layout.left<=0)continue;
+    // Explicit paths may be requested in any order. Refuse occupied paths
+    // instead of silently moving this outlet to another position.
+    const fixed=row.path!=null;
+    const candidates=fixed?[row.path]:layout.paths;
+    for(const path of candidates){
+     let e,extra;
+     try{
+      e=macroAtPath(sheet,t,path,{draft});
+      if(!e.autoConnect||overlapsDrawing(sheet,e))throw Error('Der Pfad ist belegt oder erreicht die Sammelschiene nicht.');
+      if(direct)extra=directOutlet(sheet,e,direct,path);
+     }catch(error){reason=error.message;continue;}
+     if(related.length&&!direct)e.continuationOnly=true;
+     sheet.elements.push(structuredClone(e));layout.left--;
+     layout.paths=layout.paths.filter(v=>fixed?Math.abs(v-path)>=2:v>=path+2);
+     items.push({...row,cable,path,sheet,element:e.id});
+     if(extra){
+      sheet.elements.push(structuredClone(extra));
+      items.push({...direct.row,cable:direct.cable,path:path+1,sheet,element:extra.id,meter:row.name});
+     }else if(related.length)branches.push({sheet,id:e.id,related,row});
+     inserted=true;break;
+    }
+    if(fixed&&!inserted)throw itemError(row.line,`Pfad ${row.path} · ${reason}`);
+   }
+   if(!inserted)throw itemError(row.line,reason||'Kein passender Strompfad.');
+  }
+  return sheet;
+ }
+ let last=draw(main,first);
+ // Each metered group starts an independent four-conductor bus. Never bridge
+ // it to the unmetered supply or divert an existing main continuation.
+ for(const {sheet,id,related,row} of branches){
+  if(doc.pages.length>=200)throw Error('Maximal 200 Seiten. Die Liste wurde nicht eingefügt.');
+  const target=page('schema',last.number+1);
+  target.title=row.name;
+  doc.pages.splice(doc.pages.indexOf(last)+1,0,target);
+  const ends=connectionCandidates(doc,sheet).filter(a=>a.kind==='template'&&a.element===id);
+  if(ends.length!==4||!['L1','L2','L3','N'].every(phase=>ends.some(a=>a.phase===phase)))
+   throw itemError(row.line,'Die vier Zähleranschlüsse sind nicht eindeutig.');
+  connectSelected(doc,ends,{page:target.id,kind:'bus',side:'left',phase:'L1'});
+  last=draw(related,target);
  }
  reconcilePageOrder(doc,original);
+ for(const item of items){
+  if(item.parent&&!item.direct)item.meter=item.sheet.title;
+  if(item.kind==='meter'){
+   const outgoing=items.find(child=>child.parent===item.line);
+   if(outgoing)item.destination=outgoing.direct?'Pfad '+outgoing.path:'Blatt '+outgoing.sheet.number;
+  }
+ }
  return {doc,items,added:doc.pages.length-original.pages.length};
 }

@@ -3,10 +3,8 @@ import {projectView} from './project-view.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {materialStatus,materialLabel} from './material-model.mjs';
 import {inventoryLines} from './inventory-view.mjs';
-import {rememberDocument,api,can,companyProfile,serverMode} from './client.mjs';
+import {rememberDocument,api,can,mayMail,companyProfile,serverMode} from './client.mjs';
 import {orderStatuses,summaryCSV,positionsCSV} from './document-model.mjs';
-import {offerHTML} from '../offerten/offer-document.mjs?v=20261223';
-import {documentAction,mayMail} from '../offerten/document-mail.mjs?v=20261223-2';
 import {totals,money} from '../offerten/core.mjs';
 
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,6 +59,17 @@ async function showLinks(d){
   if(selected===d)list.innerHTML=planning+offer+'<p role="status">Verknüpfungen konnten nicht geladen werden.</p>'+create;
  }
 }
+// A failed download of a PDF or draft helper must not block the orders list.
+async function previewOrder(d){
+ const preview=$('documentPreview');
+ preview.textContent='Vorschau wird erstellt …';
+ try{
+  const {offerHTML}=await import('../offerten/offer-document.mjs?v=20261223');
+  if(selected===d)preview.innerHTML=offerHTML(d,d.outputMode||'plant',false,d.companyProfile);
+ }catch(error){
+  if(selected===d)preview.textContent='Vorschau nicht verfügbar: '+error.message;
+ }
+}
 function openDocument(d,button){
  rememberDocument('orders',d.id);
  changeNotice($('projectOwner'),'orders',d.id);
@@ -76,7 +85,7 @@ function openDocument(d,button){
 
  $('orderState').innerHTML=Object.entries(orderStatuses).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('orderState').value=d.status;for(const [id,key] of [['deliveryDate','deliveryDate'],['customerReference','reference'],['orderNotes','internalNotes']])$(id).value=d[key]||'';for(const el of $('orderForm').querySelectorAll('input,select,textarea'))el.disabled=!editable;$('saveOrder').hidden=!editable;
  $('documentNotes').textContent='Die bestätigten Positionen, Preise und Firmendaten wurden bei der Auftragserstellung übernommen. Die Auftragsbestätigung ist keine Rechnung.';
- try{$('documentPreview').innerHTML=offerHTML(d,d.outputMode||'plant',false,d.companyProfile);}catch(error){$('documentPreview').textContent='Vorschau nicht verfügbar: '+error.message;}
+ previewOrder(d);
  if(!dialog.open)dialog.showModal();
 }
 function feedback(text,failed=false){
@@ -101,6 +110,7 @@ function outputDocument(action){
   if(dirty&&!await saveOrder())return;
   const d=structuredClone(selected);
   feedback('PDF wird erstellt …');
+  const {documentAction}=await import('../offerten/document-mail.mjs?v=20261223-2');
   feedback(await documentAction(d,d.outputMode||'plant',action));
  });
 }
