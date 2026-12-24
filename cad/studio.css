@@ -189,37 +189,37 @@
  #editor .editor-heading .actions button.primary{min-width:32px;padding-inline:6px}
 }
 
-/* Only the interactive sheet gets a different ink and paper colour.
+/* The interactive sheet and drawing previews share the paper colour.
    Exporters build a separate SVG. Custom wire and device colours stay intact. */
 @media screen {
   html[data-theme=dark] #editor #viewport {
     background-color:#0a1121;
     background-image:radial-gradient(#304058 .68px,transparent .82px);
   }
-  html[data-paper=dark] #paper {
+  html[data-paper=dark] :is(#paper,.outgoing-paper) {
     --sheet-bg:#131e30;
     --sheet-ink:#dae9fc;
     --sheet-detail:#acbdd2;
     --sheet-active:#59baff;
     background:var(--sheet-bg);
   }
-  html[data-paper=dark] #paper>svg {
+  html[data-paper=dark] :is(#paper,.outgoing-paper)>svg {
     color:var(--sheet-ink)!important;
     background:var(--sheet-bg)!important;
   }
-  [data-paper=dark] #paper :is([fill="white"],[fill="#ffffff" i],[fill="#fff" i]) {fill:var(--sheet-bg)}
-  [data-paper=dark] #paper :is([stroke="white"],[stroke="#fff" i],[stroke="#ffffff" i]) {stroke:var(--sheet-bg)}
-  [data-paper=dark] #paper :is([fill="#000" i],[fill="#000000" i],[fill="#182c42" i],text:not([fill])) {fill:var(--sheet-ink)}
-  [data-paper=dark] #paper :is([stroke="#000000" i],[stroke="#000" i],[stroke="#182c42" i]) {stroke:var(--sheet-ink)}
-  [data-paper=dark] #paper :is([fill="#364354"],[fill="#6b7278"]) {fill:var(--sheet-detail)}
-  [data-paper=dark] #paper :is([fill="#f3f5f7"],[fill="#fafafa"],[fill="#f2f4f6"],[fill="#f1f3f5"],[fill="#f1f2ef"],
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([fill="white"],[fill="#ffffff" i],[fill="#fff" i]) {fill:var(--sheet-bg)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([stroke="white"],[stroke="#fff" i],[stroke="#ffffff" i]) {stroke:var(--sheet-bg)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([fill="#000" i],[fill="#000000" i],[fill="#182c42" i],text:not([fill])) {fill:var(--sheet-ink)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([stroke="#000000" i],[stroke="#000" i],[stroke="#182c42" i]) {stroke:var(--sheet-ink)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([fill="#364354"],[fill="#6b7278"]) {fill:var(--sheet-detail)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([fill="#f3f5f7"],[fill="#fafafa"],[fill="#f2f4f6"],[fill="#f1f3f5"],[fill="#f1f2ef"],
     [fill="#e7e7e3"],[fill="#e2ebee"],[fill="#bfc6cd"],[fill="#aab1b6"]) {fill:#2b3c50}
-  [data-paper=dark] #paper :is(.cabinet-side,.cabinet-dimensions,.cabinet-panels) {stroke:var(--sheet-detail)}
-  [data-paper=dark] #paper #grid circle {fill:#536782}
-  [data-paper=dark] #paper :is([fill="#1d5bb5"],[fill="#1767aa"],[fill="#2463eb"]) {fill:var(--sheet-active)}
-  [data-paper=dark] #paper :is([stroke="#2463eb"],[stroke="#1767aa"]) {stroke:var(--sheet-active)}
-  [data-paper=dark] #paper .dispo-colored path[stroke="#000000"] {stroke:currentColor}
-  [data-paper=dark] #paper .dispo-colored :is(path[fill="#000000"],text[data-dispo-group]) {fill:currentColor}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is(.cabinet-side,.cabinet-dimensions,.cabinet-panels) {stroke:var(--sheet-detail)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) #grid circle {fill:#536782}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([fill="#1d5bb5"],[fill="#1767aa"],[fill="#2463eb"]) {fill:var(--sheet-active)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) :is([stroke="#2463eb"],[stroke="#1767aa"]) {stroke:var(--sheet-active)}
+  [data-paper=dark] :is(#paper,.outgoing-paper) .dispo-colored path[stroke="#000000"] {stroke:currentColor}
+  [data-paper=dark] :is(#paper,.outgoing-paper) .dispo-colored :is(path[fill="#000000"],text[data-dispo-group]) {fill:currentColor}
   [data-paper=dark] #paper .cad-selected {color:var(--sheet-active)}
   [data-paper=dark] #paper .cad-selected :is(path,line,polyline,polygon,rect,circle,ellipse):not([stroke="none"],[stroke="transparent"]) {stroke:var(--sheet-active)}
   [data-paper=dark] #paper .cad-selected :is(text,path[fill]:not([fill="none"],[fill="transparent"],[fill="white"],[fill="#fff"],[fill="#ffffff"])) {fill:var(--sheet-active)}

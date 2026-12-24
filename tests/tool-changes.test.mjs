@@ -95,6 +95,7 @@ async function setup(t){
  for(const [id,company,permissions] of [
   ['writer','a',{offers:'write',customers:'write',reports:'write',cad:'write',workshop:'write',planning:'write'}],
   ['reader','a',{offers:'read',orders:'none',copper:'read',planning:'read'}],['own','a',{planning:'own'}],
+  ['cadReader','a',{cad:'read'}],['cadOther','b',{cad:'write'}],
   ['blocked','a',{}],['other','b',{offers:'write',copper:'read'}]
  ]){
   const sid=token();
@@ -238,4 +239,24 @@ test('order, report, customer and inventory writes use the same change history',
  const stock=(await changes('inventory&id=inventoryItems:'+item.id)).entries;
  assert.equal(stock.length,2);
  assert.deepEqual(stock[0].details,[{field:'Bestand',action:'changed',from:'1',to:'8'}]);
+});
+
+test('company schema templates share CAD rights but keep project IDs, companies and revisions separate',async t=>{
+ const {api,changes}=await setup(t);
+ const sheet=project().pages[1],path='records/cadTemplates/template-a';
+ sheet.elements.push(createElement(sheet,'ls',180,200));
+ const value={name:'Standard',kind:'sheet',sheet,customer:'Omitted'};
+ assert.equal((await api(path,'PUT',{revision:0,value:{}})).status,400);
+ assert.equal((await api(path,'PUT',{revision:0,value},'cadReader')).status,403);
+ assert.equal((await api(path,'PUT',{revision:0,value})).status,200);
+ const saved=await api(path,'GET',undefined,'cadReader');
+ assert.equal(saved.value.name,value.name);assert.equal(saved.value.customer,undefined);
+ assert.equal((await api('records/cad/template-a')).value,null);
+ assert.equal((await api(path,'GET',undefined,'cadOther')).value,null);
+ assert.equal((await api(path,'GET',undefined,'blocked')).status,403);
+ assert.equal((await api(path,'PUT',{revision:0,value})).status,409);
+ assert.equal((await api(path,'DELETE',{revision:1},'cadReader')).status,403);
+ assert.equal((await api(path,'DELETE',{revision:1})).status,200);
+ assert.equal((await changes('cad&id=cadTemplates:template-a','cadReader')).entries.length,2);
+ assert.equal((await changes('cad&id=template-a')).entries.length,0);
 });

@@ -1,3 +1,4 @@
+import {embeddedBus,pageBus,alignToBus} from './busbars.mjs';
 import {manualInterior} from './dispo-parts.mjs?v=20261119-7';
 import {snapDispo} from './drawing-tools.mjs?v=20261119-7';
 import {alignMacro} from './alignment.mjs?v=20261119-7';
@@ -15,12 +16,15 @@ export function placement(page,kind,point,grid=true,rotation=0,template=null,aut
  if(anchor){const b=bounds(e,...size(e,page));e.x+=snap(point.x,grid)-(b.left+(b.right-b.left)*anchor[0]);e.y+=snap(point.y,grid)-(b.top+(b.bottom-b.top)*anchor[1]);}
  if(kind==='template'){
   const [w,h]=size(e,page),port=template.ports?.[0];
-  e.autoConnect=Boolean(autoConnect&&page.type==='schema'&&page.bus&&port&&rotation===0);
-  if(e.autoConnect){e.x=snap(point.x,grid)-port.x*w/template.viewWidth;e.y=BUS[port.phase]-port.y*h/template.viewHeight;}
+  const bus=pageBus(page),supply=embeddedBus(e);
+  e.autoConnect=Boolean(autoConnect&&bus&&port&&rotation===0&&!supply);
+  if(e.autoConnect)e.x-=port.x*w/template.viewWidth;
+  if(autoConnect&&supply&&page.type==='schema')e.y+=BUS.L1-supply.rails.L1.y;
   if(autoConnect)alignMacro(e,page);
   const b=bounds(e,w,h);if(b.right-b.left>DRAW.right-DRAW.left||b.bottom-b.top>DRAW.bottom-DRAW.top)return null;
   e.x+=Math.max(0,DRAW.left-b.left)-Math.max(0,b.right-DRAW.right);
   e.y+=Math.max(0,DRAW.top-b.top)-Math.max(0,b.bottom-DRAW.bottom);
+  if(e.autoConnect)e.autoConnect=alignToBus(e,page,bus);
  }
  if(anchor&&kind!=='template'){const b=bounds(e,...size(e,page));if(b.right-b.left>DRAW.right-DRAW.left||b.bottom-b.top>DRAW.bottom-DRAW.top)return null;e.x+=Math.max(0,DRAW.left-b.left)-Math.max(0,b.right-DRAW.right);e.y+=Math.max(0,DRAW.top-b.top)-Math.max(0,b.bottom-DRAW.bottom);}
  let insideBounds=null;

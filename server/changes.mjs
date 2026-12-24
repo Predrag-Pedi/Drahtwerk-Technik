@@ -11,7 +11,7 @@ export function noticeDays(value){
 }
 
 const tools={...Object.fromEntries(Object.keys(permissionLabels).map(key=>[key,key])),catalog:'offers'};
-const areas={cad:'cad',orders:'orders',reports:'reports',customers:'customers',heat:'heat',heatTemplate:'heat',
+const areas={cad:'cad',cadTemplates:'cad',orders:'orders',reports:'reports',customers:'customers',heat:'heat',heatTemplate:'heat',
  planningEvents:'planning',planningStaff:'planning',planningCalendar:'planning',
  inventoryItems:'inventory',inventoryOrders:'inventory',inventorySettings:'inventory'};
 
@@ -63,8 +63,8 @@ export function recordChanges(db,s,clock,area,id,raw,value){
   heatTemplate:'Berechnungsvorlage',
  };
  const subject=subjects[area]||title(row.number)||title(row.name)||title(row.title)||permissionLabels[tool];
- const key=tool==='planning'||tool==='inventory'||area==='heatTemplate'?area+':'+id:id;
- document(tool,key,subject,before,value,tool==='planning'||tool==='inventory'||area==='heatTemplate');
+ const grouped=tool==='planning'||tool==='inventory'||area==='heatTemplate'||area==='cadTemplates';
+ document(tool,grouped?area+':'+id:id,subject,before,value,grouped);
 }
 
 // Use the same writer for orders (including changes from planning or stock),

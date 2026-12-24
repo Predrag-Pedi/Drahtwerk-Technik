@@ -1,3 +1,4 @@
+import {embeddedBus,pageBus,alignToBus} from './busbars.mjs';
 import {applyTerminalSide} from './terminal-markers.mjs?v=20261119-7';
 import {placement} from './placement.mjs?v=20261119-7';
 import {DRAW,pathAt,bounds,localPoint} from './geometry.mjs?v=20261119-7';
@@ -18,7 +19,17 @@ export function macroAtPath(page,template,path,{values={},percent=100,autoConnec
  e.x+=center-anchor().x;
  let b=bounds(e,w,h);e.x+=Math.max(0,DRAW.left-b.left)-Math.max(0,b.right-DRAW.right);b=bounds(e,w,h);
  if(pathAt(anchor().x)!==path||b.left<DRAW.left-.001||b.right>DRAW.right+.001)throw Error('Makro reicht über den Blattrand. Einen anderen Pfad wählen.');
+ const bus=pageBus(page),supply=embeddedBus(e);
+ if(autoConnect&&bus&&!supply&&template.ports?.length){
+  e.autoConnect=alignToBus(e,page,bus);
+  // Oversized legacy drawings with partial ports may still be placed
+  // unconnected on a regular page. Never claim a contact to an embedded feed.
+  if(!e.autoConnect&&bus.source)throw Error('Auf diesem Pfad erreichen nicht alle Anschlüsse die Sammelschiene.');
+  b=bounds(e,w,h);
+ }
  const collision=page.elements.some(other=>{
+  const incoming=embeddedBus(other);
+  if(incoming&&!supply)return incoming.body.some(o=>b.right>o.left&&b.left<o.right);
   if(!other.template)return false;const o=bounds(other,...size(other,page));
   return Math.min(b.right,o.right)-Math.max(b.left,o.left)>2&&Math.min(b.bottom,o.bottom)-Math.max(b.top,o.top)>2;
  });
