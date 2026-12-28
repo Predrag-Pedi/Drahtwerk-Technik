@@ -15,7 +15,10 @@ export const tourPages={
 export function introChapters({permissions:p,user,company,support}){
  if(!company||!user||user.mustChangePassword||!p)return [];
  const admin=user.role==='admin',dev=user.role==='developer'&&!support;
- const available=[...office,...workshop].filter(k=>mayReadTool(k,p[k]));
+ // Keep the offer, order and time report together so the practice order
+ // can pass between them without ever being put in browser storage.
+ const workflow=['offers','orders','reports'];
+ const available=[...workflow,...office.filter(k=>!workflow.includes(k)),...workshop].filter(k=>mayReadTool(k,p[k]));
  return ['dashboard',...available,
   ...((admin||dev)&&['orders','offers','reports','customers'].some(k=>p[k]==='write')?['documents']:[]),
   ...(Object.keys(templateTools).some(k=>p[k]==='write')?['workshopTemplates']:[]),

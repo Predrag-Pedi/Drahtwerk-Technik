@@ -1,9 +1,9 @@
-// Each step describes a real target. Never open an editor or change a record for the tour.
+// Orientation steps only highlight existing controls. Workflows use separate practice documents.
 export function tourSteps(key,permissions,inEditor=false){
  const write=permissions[key]==='write';
  const steps={
   dashboard:[
-   ['.sb-help','Willkommen bei SchaltBase','Mit Weiter lernst du deinen Arbeitsplatz kennen. Du kannst die Tour jederzeit überspringen. Das Fragezeichen startet sie erneut.'],
+   ['.sb-help','Willkommen bei SchaltBase','Du bestimmst das Tempo. Probiere die markierten Schritte aus oder lass sie dir vormachen. Die Übungen verwenden nur Beispieldaten. Über das Fragezeichen kannst du jederzeit neu starten.'],
    ['#toolSearch','Schnell finden','Suche nach einem Werkzeug. Freigegebene Projekte findest du auch über ihre Nummer.'],
    ['.workspace-heading','Favoriten einrichten','Über Anpassen legst du fest, welche Werkzeuge auf deiner Startseite oben stehen.'],
    ['.account-menu summary','Dein Konto','Öffne hier dein Profil. Je nach Berechtigung findest du hier auch die Einstellungen für deinen Betrieb.']

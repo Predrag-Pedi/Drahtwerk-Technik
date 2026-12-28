@@ -36,3 +36,92 @@ body dialog.sb-guide-centred::backdrop{background:rgb(5 17 39 / 58%)}
  .sb-guide .sb-guide-actions button{font-size:12px;padding:6px}
 }
 @media print{body button.sb-help,body dialog.sb-guide{display:none!important}}
+
+.sb-guide .sb-guide-jump {
+ border:0;background:none;color:var(--theme-link,#1456d6);text-decoration:underline;
+ text-underline-offset:3px;font:500 13px/1.4 system-ui;padding:4px 0;margin:9px 0 0
+}
+.sb-guide .sb-guide-jump[hidden],body dialog.sb-lesson [hidden]{display:none!important}
+body dialog.sb-lesson[open] {
+ --accent:var(--theme-link,#1c53c4);
+ --border:var(--theme-line,#d8e1ed);
+ position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;
+ box-sizing:border-box;max-width:none;max-height:none;width:100%;height:100vh;height:100dvh;
+ background:var(--theme-panel,white);color:var(--theme-text,#162f49);text-align:left;
+ font:400 15px/1.55 system-ui,sans-serif;letter-spacing:normal;
+ display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,24vw,394px);
+ grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "tool guide"
+}
+body .sb-lesson::backdrop{background:var(--theme-panel,white)}
+.sb-lesson :is(.lesson-top,.lesson-top>div,.lesson-info,.lesson-actions){display:flex;align-items:center;gap:12px;justify-content:space-between}
+.sb-lesson .lesson-top{grid-area:head;border-bottom:1px solid var(--border);padding:10px 24px}
+.sb-lesson .lesson-top strong{font:700 17px/1.35 system-ui}
+.sb-lesson .lesson-badge{
+ padding:5px 12px;border-radius:7px;font:700 14px/1.4 system-ui;
+ color:var(--accent);background:var(--theme-blue-soft,#eaf1fe)
+}
+.sb-lesson .lesson-stage{grid-area:tool;min-width:0;position:relative;overflow:hidden;background:var(--theme-bg,#f4f7fc)}
+.sb-lesson .lesson-stage[aria-busy=true]{pointer-events:none}
+.sb-lesson .lesson-stage[aria-busy=true] iframe{visibility:hidden}
+.sb-lesson .lesson-stage iframe{position:absolute;inset:0;border:0;display:block;width:100%;max-width:none;height:100%;background:var(--theme-bg,#f4f7fc)}
+.sb-lesson .lesson-guide{
+ grid-area:guide;display:flex;flex-direction:column;gap:16px;overflow-y:auto;
+ padding:28px 24px 20px;border-left:1px solid var(--border);background:var(--theme-panel,white)
+}
+.sb-lesson .lesson-info{font:600 13px/1.5 system-ui;color:var(--theme-muted,#51677d)}
+.sb-lesson .lesson-count{color:var(--accent)}
+.sb-lesson .lesson-guide progress{display:block;width:100%;height:5px;border:0;border-radius:9px;overflow:hidden;margin:12px 0 24px;appearance:none;background:var(--border);accent-color:#3465dc}
+.sb-lesson .lesson-guide progress::-webkit-progress-bar{background:var(--border)}
+.sb-lesson .lesson-guide progress::-webkit-progress-value{background:#3465dc}
+.sb-lesson .lesson-guide h2{color:inherit;letter-spacing:-.028em;font:730 23px/1.23 system-ui;margin:0 0 12px;outline:0}
+.sb-lesson .lesson-guide p{color:var(--theme-label,#395470);font:400 15px/1.58 system-ui;margin:0}
+.sb-lesson .lesson-guide p.lesson-safe{font-size:13px;margin-top:auto;border-top:1px solid var(--border);padding-top:16px;color:var(--theme-muted,#50687f)}
+.sb-lesson .lesson-guide p.lesson-warning{font-weight:600;margin-top:12px;color:var(--accent)}
+body .sb-lesson button{
+ margin:0;padding:10px 14px;min-height:42px;cursor:pointer;border:1px solid var(--border);
+ background:none;box-shadow:none;border-radius:9px;font:650 14px/1.25 system-ui;color:inherit;white-space:normal
+}
+body .sb-lesson button.lesson-next{flex:1;color:#fff;background:#2056c9;border-color:transparent}
+body .sb-lesson button.lesson-example{margin-top:18px;width:100%;background:var(--theme-blue-soft,#eaf1fe);color:var(--accent);border-color:transparent}
+body .sb-lesson :is(button.lesson-skip,button.lesson-exit){color:var(--theme-muted,#50687f);font-size:13px;min-height:36px;padding:6px;border-color:transparent}
+body .sb-lesson button:hover{border-color:var(--accent)}
+body .sb-lesson button.lesson-next:hover{background:#1846ac}
+body .sb-lesson button:disabled{opacity:.62}
+@media (max-width:900px){
+ body dialog.sb-lesson[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head" "tool" "guide"}
+ .sb-lesson .lesson-top{padding:4px 12px}
+ .sb-lesson .lesson-top strong{font-size:15px}
+ .sb-lesson .lesson-badge{font-size:12px;padding:3px 6px}
+ .sb-lesson .lesson-guide{max-height:44dvh;box-sizing:border-box;border-left:none;border-top:1px solid var(--border);padding:12px 16px max(10px,env(safe-area-inset-bottom));gap:8px;display:grid;grid-template-columns:1fr auto}
+ .sb-lesson .lesson-content,.sb-lesson .lesson-actions{grid-column:1/-1}
+ .sb-lesson .lesson-guide progress{margin:6px 0 10px;height:3px}
+ .sb-lesson .lesson-guide h2{font-size:18px;margin:0 0 5px}
+ .sb-lesson .lesson-guide p{font-size:14px;line-height:1.44}
+ .sb-lesson .lesson-guide p.lesson-safe{display:none}
+ .sb-lesson .lesson-actions{grid-area:2/1/3/-1;gap:8px}
+ body .sb-lesson button.lesson-example{margin-top:9px;padding:8px;min-height:36px}
+ body .sb-lesson button.lesson-skip{grid-column:1/-1;padding:3px;min-height:28px}
+}
+@media (orientation:landscape) and (max-height:540px){
+ body dialog.sb-lesson[open]{grid-template-columns:minmax(0,1fr) minmax(265px,36vw);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "tool guide"}
+ .sb-lesson .lesson-guide{max-height:none;padding:12px}
+}
+body .sb-guide select.sb-guide-choice{
+ display:block;width:100%;margin:-6px 0 18px;min-height:42px;padding:8px;
+ color:inherit;background:var(--theme-panel,#fff);border:1px solid var(--theme-line,#b8cce3);
+ border-radius:8px;font:600 14px/1.4 system-ui
+}
+body .sb-guide select.sb-guide-choice[hidden]{display:none}
+body button.sb-editor-help{margin-inline-start:auto!important;margin-inline-end:10px!important;order:0!important}
+.sb-lesson .lesson-outline{
+ display:grid;gap:14px;list-style:none;margin:8px 0 0;padding:20px 0;
+ border-top:1px solid var(--border);color:var(--theme-muted,#566c81)
+}
+.sb-lesson .lesson-outline li{display:flex;gap:10px;align-items:center;font:500 13px/1.4 system-ui}
+.sb-lesson .lesson-outline li::before{
+ content:attr(data-number);display:grid;place-items:center;box-sizing:border-box;flex:0 0 24px;height:24px;
+ border:1px solid var(--border);border-radius:50%;font:650 12px system-ui
+}
+.sb-lesson .lesson-outline li.current{font-weight:700;color:var(--accent)}
+.sb-lesson .lesson-outline li.current::before{background:#2056c9;color:#fff;border-color:transparent}
+@media(max-height:730px),(max-width:900px){body .sb-lesson .lesson-outline{display:none}}
