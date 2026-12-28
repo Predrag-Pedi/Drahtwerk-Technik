@@ -377,11 +377,14 @@ Auf der Homepage öffnet **Demo anfragen** ein Formular für Firma, E-Mail-Adres
 
 Das interne Modell `internal:demo` wird vom Server bereitgestellt. Es erscheint weder in den Preiskarten noch im öffentlichen Preisverzeichnis. Es ist von den veränderbaren internen Paketen getrennt.
 
-## Einführung und Hilfe
+## Hilfe im geöffneten Werkzeug
 
-Nach dem ersten regulären Login startet im Dashboard eine Tour über die freigeschalteten Bereiche. Ein allfälliger Wechsel des Startpassworts erfolgt vorher. Die Tour wechselt zwischen den echten Werkzeugseiten, ohne Dokumente anzulegen. Mit **Zurück** und **Weiter** oder den Pfeiltasten navigieren. **Überspringen** oder Escape beendet die Einführung.
+Öffne das gewünschte Werkzeug und klicke oben auf **?**. Die Hilfe erklärt nur das aktuelle Werkzeug. Beim Anmelden, nach der Vergabe neuer Rechte und beim Seitenwechsel startet keine Anleitung. Im Dashboard gibt es keine Gesamttour.
 
-- Das Fragezeichen im Dashboard startet die ganze Tour neu. Im Werkzeug führt es durch den aktuellen Bereich. Die technischen Tabellen haben pro Reiter eine eigene Anleitung.
-- Bei persönlichem Einsatzplan ist nur die eigene Ansicht Teil der Einführung. Die Firmenvorlagen erscheinen bei Schreibrecht auf die entsprechenden Werkstattwerkzeuge.
-- Pro Benutzer und Betrieb werden beim ersten Dashboard-Aufruf einer Sitzung die angebotenen Kapitel vermerkt. Das gilt auch beim Überspringen. Beim nächsten Login mit neu freigeschalteten Werkzeugen startet die Einführung für die hinzugekommenen Kapitel. Der Stand gilt geräteübergreifend. Ein Supportzugriff löst keine automatische Tour aus.
-- Die Tabelle `intro_tours` wird beim Start der Anwendung angelegt. Für den neuen lokalen PDF-Leser in CAD und EW die Node-Abhängigkeiten vor dem Neustart mit `npm ci --omit=dev` aktualisieren. Weitere Informationen stehen im [Leitfaden zum Schemaimport](schema-pdf.md).
+- In einer Übung kannst du die Schritte selbst ausführen oder mit **Vormachen** und **Beispiel einsetzen** ausprobieren. Die Übungen verwenden eigene Beispieldaten und vergeben keine echten Dokumentnummern.
+- **Übung beenden**, **Fertig** oder **Escape** führen zurück zum offenen Werkzeug. Ungespeicherte Eingaben im echten Formular bleiben erhalten. Bei einem erneuten Klick auf **?** beginnt die Übung von vorne.
+- Die Hilfe berücksichtigt die aktuellen Rechte. Bei den technischen Tabellen gilt sie für den aktiven Reiter. In den Werkstattvorlagen kannst du mit Schreibrecht die gerade geöffnete Vorlage ausprobieren.
+
+## Lokaler PDF-Leser
+
+Für den neuen lokalen PDF-Leser in CAD und EW die Node-Abhängigkeiten vor dem Neustart mit `npm ci --omit=dev` aktualisieren. Weitere Informationen stehen im [Leitfaden zum Schemaimport](schema-pdf.md).

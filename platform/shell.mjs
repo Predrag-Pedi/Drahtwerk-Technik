@@ -13,7 +13,10 @@ if(serverMode){
   if(!account||publicPage())return;
   const dev=account.user.role==='developer';
   mountSupport();
-  if(!account.user.mustChangePassword)import('./tour.mjs').then(({mountTour})=>mountTour()).catch(()=>console.warn('Hilfe konnte nicht geladen werden.'));
+  const path=location.pathname.slice(1);
+  if(!account.user.mustChangePassword&&(pageTool(path)||path==='portal.html')){
+   import('./tour.mjs').then(({mountTour})=>mountTour(account)).catch(()=>console.warn('Hilfe konnte nicht geladen werden.'));
+  }
   const style=document.createElement('link');style.rel='stylesheet';style.href='/platform/account.css';document.head.append(style);
   for(const header of document.querySelectorAll(location.pathname==='/index.html'?'#unused-header':'.dw-header,#editor>.editor-heading')){const link=document.createElement('a');link.href='/index.html';link.setAttribute('aria-label','Dashboard');link.title='Dashboard';
     link.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3Z"/></svg><span>Dashboard</span>';
@@ -42,7 +45,7 @@ if(serverMode){
   if(dev)sidebar?.insertAdjacentHTML('beforeend','<p class="suite-nav-label">Entwickler</p><a class="suite-nav-link" href="/portal.html?section=businesses"><span>Lizenzen & Berechtigungen</span></a>');
   }
   if(dev&&!document.querySelector('#portalNav'))for(const header of document.querySelectorAll(sidebar?'#editor>.editor-heading':'.dw-header,#editor>.editor-heading')){const a=document.createElement('a');a.href='/portal.html?section=businesses';a.className='home';a.textContent='Lizenzen & Berechtigungen';header.append(a);}
-  const module=pageModule(location.pathname.slice(1)),readOnly=module&&!can(module,true);
+  const module=pageModule(path),readOnly=module&&!can(module,true);
   const update=()=>{
    if(readOnly)for(const el of document.querySelectorAll('#newProject,#importProject,#demoProject,#frameDemo,#contactDemo,#projectList [data-remove],#new,#emptyAction,#deleteOffer,#duplicate,#restore')){el.disabled=true;el.title='Lesezugriff';}
    for(const a of document.querySelectorAll('a[href]')){let url;try{url=new URL(a.href);}catch{continue;}if(url.origin!==location.origin)continue;const tool=pageTool(url.pathname.replace(/^\//,''),url.hash);if(tool&&!canTool(tool)){a.dataset.accessHidden='true';a.hidden=true;a.style.setProperty('display','none','important');}}

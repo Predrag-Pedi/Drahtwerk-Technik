@@ -175,7 +175,6 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      db.exec('BEGIN IMMEDIATE');
      try{
       db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
-      db.prepare('DELETE FROM intro_tours WHERE user_id=?').run(u.id);
       // Keep only a disabled, anonymous author reference so company records/files survive.
       db.prepare("UPDATE users SET email=?,contact_email='',name='Entfernter Benutzer',role='member',project_leader=0,cost_center='',leader_number='',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
       audit(db,s.user.id,u.company_id,'user.removed',u.id);db.exec('COMMIT');

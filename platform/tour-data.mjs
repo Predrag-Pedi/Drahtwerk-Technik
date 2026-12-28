@@ -1,5 +1,4 @@
-// All examples belong to one open exercise. Never serialise a customer's work
-// or any practice input into the tab's cross-page tour handover.
+// Every exercise starts with fresh sample data and discards it on close.
 import {swissDay,mayReadTool} from './model.mjs';
 import {templateTools} from './workshop-model.mjs';
 
@@ -18,8 +17,8 @@ export function sampleOrder(offer=sampleOffer()){
   sourceOfferId:offer.id,sourceOfferNumber:offer.number,status:'open',intro:'',closing:'',
   deliveryDate:'',internalNotes:'',reference:'',companyProfile:{name:'SchaltBase Demo'}};
 }
-export function practiceData(permissions,source={}){
- const date=swissDay(),order=source.order||sampleOrder();
+export function practiceData(permissions){
+ const date=swissDay(),order=sampleOrder();
  const member='Team 01';
  const report={id:'report-example',value:{
   version:1,number:'RR-DEMO-01',status:'draft',date,employee:member,customer:order.customer,
@@ -29,7 +28,7 @@ export function practiceData(permissions,source={}){
  }};
  const customer={id:'customer-example',value:{name:'SchaltBase Demo',number:'KD-DEMO-01',
   contacts:[{name:'Werkstatt',email:'werkstatt@example.org'}]}};
- return {permissions:{...permissions},member,order:structuredClone(order),records:{
+ return {permissions:{...permissions},member,order,records:{
   offers:permissions.offers==='write'?[]:[sampleOffer()],
   customers:[customer],reports:permissions.reports==='write'?[]:[report]
  }};

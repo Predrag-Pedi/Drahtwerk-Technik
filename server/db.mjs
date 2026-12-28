@@ -14,11 +14,6 @@ export function openDatabase(path){
  CREATE UNIQUE INDEX IF NOT EXISTS company_login_prefix ON companies(lower(json_extract(data,'$.loginPrefix'))) WHERE json_extract(data,'$.loginPrefix') IS NOT NULL;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,company_id TEXT REFERENCES companies(id),email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('developer','admin','member')),permissions TEXT NOT NULL,password TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,must_change INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),company_id TEXT REFERENCES companies(id),csrf TEXT NOT NULL,expires INTEGER NOT NULL,last_seen INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS intro_tours(
-   company_id TEXT NOT NULL REFERENCES companies(id), user_id TEXT NOT NULL REFERENCES users(id),
-   chapters TEXT NOT NULL, last_session TEXT REFERENCES sessions(hash) ON DELETE SET NULL,
-   PRIMARY KEY(company_id,user_id));
- CREATE INDEX IF NOT EXISTS intro_session ON intro_tours(last_session);
  CREATE TABLE IF NOT EXISTS session_notices(hash TEXT PRIMARY KEY,reason TEXT NOT NULL,expires INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
  CREATE TABLE IF NOT EXISTS remembered_sessions(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE);

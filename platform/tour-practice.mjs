@@ -1,5 +1,5 @@
 import {practiceData,sampleOrder} from './tour-data.mjs';
-import {lessonSteps,practiceTemplateKey} from './tour-lessons.mjs';
+import {lessonSteps} from './tour-lessons.mjs';
 import {practiceTemplate,readyControl} from './tour-frame.mjs';
 import {tourPages} from './tour-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
@@ -8,7 +8,7 @@ export const hasLesson=(key,p)=>lessonSteps(key,p).length>0;
 const controls='button,a,input,select,textarea,summary,[tabindex]';
 const nextFrame=()=>new Promise(done=>requestAnimationFrame(done));
 
-export function practice({key,permissions,context,position,count,full,exit,back,advance}){
+export function practice({key,permissions}){
  const steps=lessonSteps(key,permissions);
  const dialog=document.createElement('dialog');
  dialog.className='sb-lesson';dialog.dataset.uiText='';
@@ -16,7 +16,7 @@ export function practice({key,permissions,context,position,count,full,exit,back,
  dialog.innerHTML=`
   <div class="lesson-top">
    <div><span class="lesson-badge">Übung</span><strong class="lesson-tool"></strong></div>
-   <button type="button" class="lesson-exit">Tour beenden</button>
+   <button type="button" class="lesson-exit">Übung beenden</button>
   </div>
   <div class="lesson-stage" aria-busy="true"></div>
   <section class="lesson-guide">
@@ -33,33 +33,26 @@ export function practice({key,permissions,context,position,count,full,exit,back,
     <button type="button" class="lesson-back">Zurück</button>
     <button type="button" class="lesson-next">Weiter</button>
    </div>
-   <button type="button" class="lesson-skip">Bereich überspringen</button>
   </section>`;
  const $=selector=>dialog.querySelector(selector);
  const stage=$('.lesson-stage'),title=$('h2'),text=$('.lesson-text'),warning=$('.lesson-warning'),
-  next=$('.lesson-next'),example=$('.lesson-example'),prev=$('.lesson-back'),skip=$('.lesson-skip');
+  next=$('.lesson-next'),example=$('.lesson-example'),prev=$('.lesson-back');
  $('.lesson-tool').textContent=tourPages[key][0];
- $('.lesson-area').textContent=full?uiText('Bereich')+' '+position+' / '+count:uiText('Schritt für Schritt');
- if(!full)$('.lesson-exit').textContent='Übung beenden';
+ $('.lesson-area').textContent=uiText('Schritt für Schritt');
  $('progress').max=steps.length;
  let index=0,frame,html,loading=true,failed=false,ended=false,controller;
  const answers=[];
- function close(done){
+ function close(){
   if(ended)return;
   ended=true;controller?.abort();frame?.remove();dialog.close();dialog.remove();
-  window.removeEventListener('pagehide',leave);
-  done?.();
+  window.removeEventListener('pagehide',close);
  }
- const leave=()=>close();
- window.addEventListener('pagehide',leave,{once:true});
- dialog.oncancel=e=>{e.preventDefault();close(exit);};
- $('.lesson-exit').onclick=()=>close(exit);
- skip.hidden=!full||position===count;
- skip.onclick=()=>close(advance);
+ window.addEventListener('pagehide',close,{once:true});
+ dialog.oncancel=e=>{e.preventDefault();close();};
+ $('.lesson-exit').onclick=close;
  prev.onclick=()=>{
-  if(loading)return;
-  if(!index)close(back);
-  else{index--;load();}
+  if(loading||!index)return;
+  index--;load();
  };
  next.onclick=()=>{
   if(loading)return;
@@ -128,12 +121,11 @@ export function practice({key,permissions,context,position,count,full,exit,back,
    if(!allowed(el||e.target)){block(e);return;}
    const s=steps[index];
    if(s.kind!=='click')return;
-   // Order creation normally navigates to a real order. Hand the copy directly
-   // to the next exercise, keeping even the example number in memory.
+   // Simulate the conversion here so the exercise never opens a real order.
    if(s.convert){
     block(e);
-    context.order=sampleOrder(frame.practice.records.offers[0]);
-    target('#orderHint').textContent='AU-DEMO-01 · '+context.order.project+' · '+context.order.customer;
+    const order=sampleOrder(frame.practice.records.offers[0]);
+    target('#orderHint').textContent=order.number+' · '+order.project+' · '+order.customer;
     target('#createOrder').disabled=true;
    }
    loading=true;
@@ -143,27 +135,24 @@ export function practice({key,permissions,context,position,count,full,exit,back,
    if(!allowed(e.target)&&e.target.matches('input,select,textarea'))e.target.blur();
   },true);
   doc.addEventListener('keydown',e=>{
-   if(e.key==='Escape'){block(e);close(exit);}
+   if(e.key==='Escape'){block(e);close();}
    else if(e.key!=='Tab'&&!allowed(e.target))block(e);
    else if(e.key==='Enter'&&e.target.matches('input')){block(e);next.focus();}
   },true);
-  doc.addEventListener('cancel',e=>{block(e);close(exit);},true);
+  doc.addEventListener('cancel',e=>{block(e);close();},true);
   // Field editors can redraw themselves when a numeric input changes.
   doc.addEventListener('change',()=>queueMicrotask(()=>{if(!loading&&!failed&&!ended)highlight(false);}),true);
  }
  function proceed(){
   if(ended)return;
-  if(++index===steps.length){
-   if(key==='orders')context.order=structuredClone(frame.practice.order);
-   close(advance);return;
-  }
+  if(++index===steps.length){close();return;}
   present().catch(fail);
  }
  function fail(){
   if(ended)return;
   failed=true;loading=false;stage.setAttribute('aria-busy','false');
   frame?.remove();title.textContent='Übung nicht verfügbar';
-  text.textContent='Versuche es erneut oder überspringe diesen Bereich.';
+  text.textContent='Versuche es erneut oder beende die Übung.';
   next.disabled=false;next.textContent='Erneut versuchen';example.hidden=true;prev.hidden=true;
  }
  async function present(){
@@ -188,9 +177,9 @@ export function practice({key,permissions,context,position,count,full,exit,back,
   }
   $('.lesson-guide').scrollTop=0;
   title.textContent=s.title;text.textContent=s.text;
-  prev.hidden=!index&&(!full||position===1);
+  prev.hidden=!index;
   example.hidden=s.kind!=='edit';
-  next.textContent=s.kind==='click'?'Vormachen':index<steps.length-1?'Weiter':position<count?'Nächster Bereich':'Fertig';
+  next.textContent=s.kind==='click'?'Vormachen':index<steps.length-1?'Weiter':'Fertig';
   loading=false;next.disabled=false;prev.disabled=false;example.disabled=false;
   title.focus({preventScroll:true});
  }
@@ -204,8 +193,7 @@ export function practice({key,permissions,context,position,count,full,exit,back,
    if(ended)return;
    frame=document.createElement('iframe');
    frame.title=tourPages[key][0]+' · '+uiText('Übung');
-   const scope=key==='workshopTemplates'?{[practiceTemplateKey(permissions)]:'write'}:permissions;
-   frame.practice={...practiceData(scope,context),tool:key};
+   frame.practice={...practiceData(permissions),tool:key};
    await new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error('Zeitüberschreitung')),15000);
     const done=()=>{clearTimeout(timer);resolve();};
@@ -232,5 +220,4 @@ export function practice({key,permissions,context,position,count,full,exit,back,
   }catch{fail();}
  }
  document.body.append(dialog);dialog.showModal();load();
- return dialog;
 }

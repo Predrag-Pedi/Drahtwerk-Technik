@@ -27,7 +27,7 @@ body dialog.sb-guide-centred::backdrop{background:rgb(5 17 39 / 58%)}
 .sb-guide .sb-guide-panel p {font-size:15px;line-height:1.55;margin:0 0 22px;color:var(--theme-label,#395470)}
 .sb-guide .sb-guide-actions button {font:600 13px/1.2 system-ui;min-height:40px;margin:0;padding:8px 11px;color:inherit;border:1px solid var(--theme-line,#cfdaea);border-radius:9px;background:none;cursor:pointer;white-space:normal}
 .sb-guide .sb-guide-actions button.sb-guide-next {background:#205bd8;color:white;border-color:#205bd8}
-.sb-guide .sb-guide-actions button.sb-guide-skip {border:0;margin-right:auto;color:var(--theme-muted,#526983);padding-inline:0}
+.sb-guide .sb-guide-actions button.sb-guide-close {border:0;margin-right:auto;color:var(--theme-muted,#526983);padding-inline:0}
 .sb-guide .sb-guide-actions [hidden],.sb-guide .sb-guide-ring[hidden]{display:none!important}
 @media(max-width:460px){
  body button.sb-help{flex-basis:30px;min-width:30px!important;width:30px!important;height:30px!important;min-height:30px!important}
@@ -37,11 +37,7 @@ body dialog.sb-guide-centred::backdrop{background:rgb(5 17 39 / 58%)}
 }
 @media print{body button.sb-help,body dialog.sb-guide{display:none!important}}
 
-.sb-guide .sb-guide-jump {
- border:0;background:none;color:var(--theme-link,#1456d6);text-decoration:underline;
- text-underline-offset:3px;font:500 13px/1.4 system-ui;padding:4px 0;margin:9px 0 0
-}
-.sb-guide .sb-guide-jump[hidden],body dialog.sb-lesson [hidden]{display:none!important}
+body dialog.sb-lesson [hidden]{display:none!important}
 body dialog.sb-lesson[open] {
  --accent:var(--theme-link,#1c53c4);
  --border:var(--theme-line,#d8e1ed);
@@ -83,7 +79,7 @@ body .sb-lesson button{
 }
 body .sb-lesson button.lesson-next{flex:1;color:#fff;background:#2056c9;border-color:transparent}
 body .sb-lesson button.lesson-example{margin-top:18px;width:100%;background:var(--theme-blue-soft,#eaf1fe);color:var(--accent);border-color:transparent}
-body .sb-lesson :is(button.lesson-skip,button.lesson-exit){color:var(--theme-muted,#50687f);font-size:13px;min-height:36px;padding:6px;border-color:transparent}
+body .sb-lesson button.lesson-exit{color:var(--theme-muted,#50687f);font-size:13px;min-height:36px;padding:6px;border-color:transparent}
 body .sb-lesson button:hover{border-color:var(--accent)}
 body .sb-lesson button.lesson-next:hover{background:#1846ac}
 body .sb-lesson button:disabled{opacity:.62}
@@ -100,18 +96,11 @@ body .sb-lesson button:disabled{opacity:.62}
  .sb-lesson .lesson-guide p.lesson-safe{display:none}
  .sb-lesson .lesson-actions{grid-area:2/1/3/-1;gap:8px}
  body .sb-lesson button.lesson-example{margin-top:9px;padding:8px;min-height:36px}
- body .sb-lesson button.lesson-skip{grid-column:1/-1;padding:3px;min-height:28px}
 }
 @media (orientation:landscape) and (max-height:540px){
  body dialog.sb-lesson[open]{grid-template-columns:minmax(0,1fr) minmax(265px,36vw);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"head head" "tool guide"}
  .sb-lesson .lesson-guide{max-height:none;padding:12px}
 }
-body .sb-guide select.sb-guide-choice{
- display:block;width:100%;margin:-6px 0 18px;min-height:42px;padding:8px;
- color:inherit;background:var(--theme-panel,#fff);border:1px solid var(--theme-line,#b8cce3);
- border-radius:8px;font:600 14px/1.4 system-ui
-}
-body .sb-guide select.sb-guide-choice[hidden]{display:none}
 body button.sb-editor-help{margin-inline-start:auto!important;margin-inline-end:10px!important;order:0!important}
 .sb-lesson .lesson-outline{
  display:grid;gap:14px;list-style:none;margin:8px 0 0;padding:20px 0;

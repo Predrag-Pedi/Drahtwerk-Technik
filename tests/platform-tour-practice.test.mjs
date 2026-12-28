@@ -3,16 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {templateTools} from '../platform/workshop-model.mjs';
 import {permissionLabels} from '../platform/model.mjs';
-import {introChapters} from '../platform/tour-model.mjs';
 import {lessonSteps,practiceTemplateKey} from '../platform/tour-lessons.mjs';
 import {memoryClient,practiceData,sampleOffer,sampleOrder} from '../platform/tour-data.mjs';
 
 const permissions=level=>Object.fromEntries(Object.keys(permissionLabels).map(k=>[k,level]));
 const all=permissions('write');
 
-test('practice keeps the workflow together, only offering authorised actions',()=>{
- const chapters=introChapters({permissions:all,user:{role:'member'},company:{}});
- assert.deepEqual(chapters.slice(0,5),['dashboard','offers','orders','reports','planning']);
+test('each exercise offers only authorised actions',()=>{
  assert.deepEqual(lessonSteps('offers',{}),[]);
  for(const key of ['offers','orders','reports','planning','customers','inventory']){
   const read=lessonSteps(key,permissions('read'));
@@ -38,17 +35,19 @@ test('offer, order and report use independent copies and temporary document numb
  const order=sampleOrder(first.records.offers[0]);
  assert.equal(order.project,'Verteilung Süd');
  assert.equal(order.sourceOfferNumber,number.number);
- const second=practiceData(all,{order}),orders=memoryClient(second);
+ const second=practiceData(all),orders=memoryClient(second);
  second.tool='orders';
  const [row]=await orders.api('/company/orders');
  assert.equal(row.value.number,'AU-DEMO-01');
  assert.deepEqual(row.value.plants,draft.plants);
  await orders.api('/company/orders/'+row.id,{method:'PATCH',body:{value:{status:'progress'}}});
+ assert.equal(second.order.status,'progress');
  assert.equal(order.status,'open');
- const third=practiceData(all,{order:second.order}),reports=memoryClient(third);
+ const third=practiceData(all),reports=memoryClient(third);
  const [chosen]=await reports.api('/company/orders/choices');
- assert.equal(chosen.status,'progress');
- assert.equal(chosen.project,'Verteilung Süd');
+ assert.equal(chosen.status,'open');
+ assert.equal(chosen.project,sampleOffer().project);
+ assert.notEqual(chosen.project,order.project);
  const saved=await reports.writeRecord('reports','temporary',{orderId:chosen.id});
  assert.match(saved.number,/^RR-DEMO-/);
  assert.equal((await reports.readRecord('reports','temporary')).orderId,chosen.id);

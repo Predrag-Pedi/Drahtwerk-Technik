@@ -2,12 +2,6 @@
 export function tourSteps(key,permissions,inEditor=false){
  const write=permissions[key]==='write';
  const steps={
-  dashboard:[
-   ['.sb-help','Willkommen bei SchaltBase','Du bestimmst das Tempo. Probiere die markierten Schritte aus oder lass sie dir vormachen. Die Übungen verwenden nur Beispieldaten. Über das Fragezeichen kannst du jederzeit neu starten.'],
-   ['#toolSearch','Schnell finden','Suche nach einem Werkzeug. Freigegebene Projekte findest du auch über ihre Nummer.'],
-   ['.workspace-heading','Favoriten einrichten','Über Anpassen legst du fest, welche Werkzeuge auf deiner Startseite oben stehen.'],
-   ['.account-menu summary','Dein Konto','Öffne hier dein Profil. Je nach Berechtigung findest du hier auch die Einstellungen für deinen Betrieb.']
-  ],
   offers:[
    ['#offerSearch','Offerten finden','Suche nach Projekt oder Nummer. Mit dem Projektfilter wechselst du zwischen eigenen und weiteren Offerten.'],
    write&&['#new','Offerte erstellen','Wähle den Kunden aus und erfasse die Anlagen. Füge je Anlage Material und Arbeitszeit hinzu. Prüfe die Ausgabe in der Vorschau.'],
@@ -64,13 +58,7 @@ export function tourSteps(key,permissions,inEditor=false){
    ['.ws-tabs','Werkstattvorlagen auswählen','Wähle das Werkzeug, dessen Vorgaben du für die Firma pflegen möchtest. Hier erscheinen nur Werkzeuge mit Schreibrecht.'],
    ['.ws-context','Standard oder Firmenvorlage','Hier siehst du, welche Vorlage aktiv ist. Passe die Werte oder Unterlagen für deinen Betrieb an.'],
    ['.ws-footer','Vorlage speichern','Speichere die Firmenvorlage, damit sie für die Mitarbeitenden gilt. Prüfe die Änderungen vor dem Speichern.']
-  ],
-  documents:[['#documentSettings','Dokumente einrichten','Lege je Dokument den Aufbau der Nummern und den Startwert fest. Prüfe die Vorschau vor dem Speichern.']],
-  company:[['#profileForm','Firmendaten pflegen','Ergänze die Kontaktdaten und das Logo für deine Dokumente. Hier legst du auch fest, wie lange Änderungshinweise erscheinen.']],
-  users:[['#main h1','Zugriffe verwalten','Öffne eine Person, um ihre Rolle und die Rechte für einzelne Werkzeuge zu prüfen. Neue Konten richtet SchaltBase ein.']],
-  history:[['#main h1','Änderungen finden','Kombiniere einen Namen und eine Aktion in der Suche. Unter Ausgeführt von filterst du nach der ausführenden Person.']],
-  personal:[['#main h1','Mein Konto','Hier kannst du dein Passwort ändern. Das Fragezeichen im Dashboard startet die komplette Tour erneut.']],
-  portal:[['#portalNav','Firmenportal','Wähle einen Bereich der Verwaltung. Über das Fragezeichen im Dashboard kannst du die gesamte Tour starten.']]
+  ]
  };
  return (steps[key]||[]).filter(Boolean);
 }

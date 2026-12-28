@@ -10,7 +10,7 @@ import {demoPlan,licenseActive,permissionLabels,permissionsFor} from '../platfor
 import {demoEnd} from '../platform/pricing-admin.mjs';
 import {demoEmail} from '../platform/demo-request.mjs';
 import {setupForCompany} from '../platform/new-permissions.mjs';
-import {contextChapter,introChapters,tourPages} from '../platform/tour-model.mjs';
+import {helpContext,tourPages} from '../platform/tour-model.mjs';
 import {tourSteps} from '../platform/tour-steps.mjs';
 
 async function setup(t){
@@ -79,40 +79,57 @@ test('only the developer can assign Demo and provision people, including all too
  assert.equal((await request('admin','/api/records/cad')).status,403);
 });
 
-test('intro follows effective permissions across logins, independently per person, and skips unavailable tools',async t=>{
+test('new and returning staff get no onboarding queue, and CAD imports still require access',async t=>{
  const {db,user,request,session}=await setup(t);
  saveObject(db,'companies',{id:'one',planId:demoPlan.id,enabled:true,seats:5,startsOn:'2001-01-01',endsOn:'2099-01-01'});
  user('first','one','member',{planning:'own',wires:'read'});
  user('second','one','member',{cad:'read',customers:'none'});
- const start=async id=>(await request(id,'/api/company/workspace/tour',{})).data.chapters;
- assert.deepEqual(await start('first'),['dashboard','planning','wires','personal']);
- assert.deepEqual(await start('first'),[]);
- assert.deepEqual(await start('second'),['dashboard','cad','personal']);
+ const workspace=async()=>{
+  const {status,data}=await request('first','/api/company/workspace');
+  assert.equal(status,200);
+  assert.ok(!Object.hasOwn(data,'chapters'));
+  assert.equal((await request('first','/api/company/workspace/tour',{})).status,405);
+ };
+ await workspace();
  assert.equal((await request('first','/cad/pdfjs/pdf.min.mjs',null,'HEAD')).status,403);
  assert.equal((await request('second','/cad/pdfjs/pdf.worker.min.mjs',null,'HEAD')).status,200);
  assert.equal((await request('second','/ew/pdfjs/pdf.min.mjs',null,'HEAD')).status,403);
  assert.equal((await request('second','/cad/pdfjs/other.mjs',null,'HEAD')).status,404);
  assert.equal((await request(null,'/cad/pdfjs/pdf.min.mjs',null,'HEAD')).status,302);
  db.prepare('UPDATE users SET permissions=? WHERE id=?').run(JSON.stringify({planning:'own',rails:'write',cad:'write',customers:'none'}),'first');
- assert.deepEqual(await start('first'),[]);
- session('first','one');assert.deepEqual(await start('first'),['cad','rails','workshopTemplates']);
- session('first','one');assert.deepEqual(await start('first'),[]);
- assert.deepEqual(await start('second'),[]);
- assert.equal(db.prepare('SELECT COUNT(*) n FROM intro_tours').get().n,2);
+ session('first','one');
+ await workspace();
+ assert.equal((await request('first','/cad/pdfjs/pdf.min.mjs',null,'HEAD')).status,200);
+ assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name='intro_tours'").get(),undefined);
 });
 
-test('every permitted chapter has help and contextual help respects the active tool, panel and access level',()=>{
- const p=Object.fromEntries(Object.keys(permissionLabels).map(k=>[k,'write']));
- const keys=introChapters({user:{role:'admin'},company:{},permissions:p});
- assert.equal(keys.length,Object.keys(tourPages).length);
- for(const key of keys){
+test('help is scoped to the current permitted tool and never appears on the dashboard or account pages',()=>{
+ const permissions=Object.fromEntries(Object.keys(permissionLabels).map(k=>[k,'write']));
+ const account={user:{role:'admin'},company:{},permissions};
+ for(const key of Object.keys(permissionLabels)){
   const url=new URL(tourPages[key][1],'https://example.org/');
-  assert.equal(contextChapter(url.pathname.slice(1),url.hash,url.searchParams.get('section'),keys),key);
-  assert.ok(tourSteps(key,p).length);
+  const path=url.pathname.slice(1);
+  assert.equal(helpContext(account,path,url.hash).key,key);
+  assert.ok(tourSteps(key,permissions).length);
+  assert.equal(helpContext({...account,permissions:{}},path,url.hash),null);
  }
- assert.equal(contextChapter('technik.html','#abb',null,['wires']),null);
- assert.deepEqual(introChapters({user:{role:'member',mustChangePassword:true},permissions:p,company:{}}),[]);
+ for(const path of ['index.html','home.html','login.html','portal.html','']){
+  assert.equal(helpContext(account,path,''),null);
+ }
+ assert.equal(helpContext({...account,user:{mustChangePassword:true}},'cad.html'),null);
+ assert.equal(helpContext({...account,company:null},'cad.html'),null);
+ assert.equal(helpContext({...account,permissions:{planning:'own'}},'planung.html').key,'planning');
  assert.equal(tourSteps('cad',{cad:'read'}).length,1);
  assert.equal(tourSteps('planning',{planning:'own'}).length,1);
- assert.ok(!introChapters({user:{role:'member'},company:{},permissions:{rails:'read'}}).includes('workshopTemplates'));
+});
+
+test('help follows the live technical table and only the open writable workshop template',()=>{
+ const account={user:{role:'member'},company:{},permissions:{rails:'write',ew:'write',spacing:'read',copper:'read',uniway:'write'}};
+ assert.equal(helpContext(account,'technik.html','').key,'copper');
+ assert.equal(helpContext(account,'technik.html','#uniway').key,'uniway');
+ assert.equal(helpContext(account,'technik.html','#abb'),null);
+ assert.deepEqual(helpContext(account,'portal.html','','ew'),{key:'workshopTemplates',permissions:{ew:'write'}});
+ assert.equal(helpContext(account,'portal.html','','spacing'),null);
+ assert.equal(helpContext(account,'portal.html','','uniway'),null);
+ assert.equal(helpContext(account,'index.html','','rails'),null);
 });
