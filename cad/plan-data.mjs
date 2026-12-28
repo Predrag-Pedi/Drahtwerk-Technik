@@ -1,4 +1,5 @@
 import {sourceKey,buildAccessories,conventionalNH,singlePoleLS} from './device-facts.mjs';
+import {pdfDevices,pdfKinds} from './pdf-schema.mjs';
 import {schemaRows} from './schema-assembly.mjs?v=20261119-7';
 import {functionBmk,functionData} from './references.mjs?v=20261119-7';
 import {symbols} from './model.mjs?v=20261221';
@@ -140,6 +141,18 @@ export function planTables(doc){
    if(key&&byCable.has(key)){
     const prev=byCable.get(key);for(const i of [1,2,6])prev[i]=join([prev[i],row[i]]);
    }else{if(key)byCable.set(key,row);cables.push(row);}
+  }
+ }
+ // Imported devices have a source PDF page but no native symbol or wire.
+ if(doc.pdfSchema){
+  const imported=pdfDevices(doc.pdfSchema).devices;
+  for(const r of doc.pdfSchema.rows){
+   const device=imported.find(d=>d.tag===r.tag);
+   if(!device||legend.some(l=>l[0]===r.tag))continue;
+   const title=pdfKinds[r.kind],type=join([r.current?r.current+' A':'',r.fuseType,
+    ['ls','fi','fils'].includes(r.kind)?r.poles+'P'+(r.neutral?'+N':''):'']);
+   legend.push([r.tag,title,type,r.note&&!r.checked?'Prüfen':'',r.hint==='Manuell ergänzt'?'Manuell':'PDF '+r.page]);
+   addPart(title,type,'','',r.tag,'Stk.',split.get(sourceKey(device.source))?.length||1);
   }
  }
  // Count the actual build materials once. Generated symbol copies already have

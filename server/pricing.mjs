@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {object,saveObject,audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {catalogue,quote} from '../platform/pricing.mjs';
+import {demoPlan} from '../platform/model.mjs';
 
 export const currentPrices=db=>catalogue(object(db,'prices','public'));
 function validated(fn){
@@ -39,7 +40,7 @@ export function assignLicence(db,company,old,input){
   company.planId=old.planId;
   company.seats=old.seats;
  }else{
-  const plan=typeof input.planId==='string'&&object(db,'plans',input.planId);
+  const plan=input.planId===demoPlan.id?demoPlan:typeof input.planId==='string'&&object(db,'plans',input.planId);
   if(!plan)fail(400,'Paket wählen.');
   company.planId=plan.id;
   company.seats=input.seats??plan.seats;
@@ -52,6 +53,7 @@ export function assignLicence(db,company,old,input){
 
 export function licence(db,company){
  if(!company?.planId)return null;
+ if(company.planId===demoPlan.id)return {...demoPlan,seats:company.seats};
  if(!company.planId.startsWith('paid:'))return object(db,'plans',company.planId);
  const stored=object(db,'subscriptions',company.id);
  if(stored?.planId!==company.planId)return null;

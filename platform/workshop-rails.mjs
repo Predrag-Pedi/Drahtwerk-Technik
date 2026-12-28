@@ -9,7 +9,7 @@ try {
   const empty = () => ({width: '', height: '', depth: template.profiles.some(p => p.depth === 165) ? '165' : String(template.profiles[0].depth), qtyByProfile: {}});
   let state = empty();
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = account?.practice ? null : JSON.parse(localStorage.getItem(storageKey));
     if (saved && typeof saved === 'object') {
       state = {...state, width: saved.width ?? '', height: saved.height ?? '', depth: saved.depth || state.depth, qtyByProfile: saved.qtyByProfile || {}};
       // The old single list is now the 165 mm profile, even if another depth was typed before.
@@ -24,7 +24,7 @@ try {
   const dimensions = () => ({w: state.width, h: state.height, d: state.depth});
   const quantities = () => profile ? (state.qtyByProfile[profile.id] ||= {}) : {};
   const qty = row => railQuantity(quantities()[row.id]);
-  const persist = () => {try {localStorage.setItem(storageKey, JSON.stringify(state));} catch {}};
+  const persist = () => {if(account?.practice)return;try {localStorage.setItem(storageKey, JSON.stringify(state));} catch {}};
   const basis = row => dimensions()[row.dimension];
   const valid = row => Number(basis(row)) > 0 && railLength(row, dimensions()) > 0;
   // Filters change the screen only. Totals, validation, CSV and printing use all rows.

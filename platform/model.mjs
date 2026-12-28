@@ -12,6 +12,8 @@ export const initialPlans=[
  {id:'planung',name:'Planung',modules:['workshop','cad','reports','inventory'],seats:5},
  {id:'komplett',name:'Komplett',modules:Object.keys(modules),seats:10}
 ];
+// Reserved namespace outside the editable plan IDs and the public prices.
+export const demoPlan={id:'internal:demo',name:'Demo',modules:Object.keys(modules),seats:6};
 export const profileFields={name:'Firmenname auf Dokumenten',street:'Strasse / Nr.',postcode:'PLZ',city:'Ort',country:'Land',email:'E-Mail',phone:'Telefon',website:'Webseite',vat:'MWST-Nummer'};
 export const emptyProfile=()=>Object.fromEntries([...Object.keys(profileFields),'logo'].map(k=>[k,'']));
 export const swissDay=(date=new Date())=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(date);

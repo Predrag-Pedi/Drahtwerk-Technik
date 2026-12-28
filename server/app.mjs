@@ -24,7 +24,7 @@ import {resolve,extname,sep} from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
 import {digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
-import {modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
+import {demoPlan,modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
@@ -130,7 +130,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      if(!res.destroyed)return json(res,page);
      return;
     }
-    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data)),audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
+    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:[demoPlan,...db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data))],audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
@@ -261,8 +261,10 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
    let name=path==='/'?'home.html':path.slice(1);if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
    const sharedDocumentAsset=/^offerten\/(core|sbr|offer-document|offer-pdf|image-pdf|document-data|document-mail|mail-data)\.(mjs|css)$/.test(name);
    const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){const reason=sessions.reason(req);res.writeHead(302,{Location:s?'/portal.html':'/login.html'+(reason?'?reason='+reason:'')});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
-   // Workshop assets have no record API but obey the same licence check.
-   const file=await realpath(resolve(root,name)).catch(()=>null);if(!file||!file.startsWith(resolve(root)+sep))fail(404,'Datei nicht gefunden.');const info=await stat(file);if(!info.isFile())fail(404,'Datei nicht gefunden.');
+   // Expose just the browser builds, after the respective CAD / EW licence check.
+   const pdfAsset=/^(?:cad|ew)\/pdfjs\/(pdf(?:\.worker)?\.min\.mjs)$/.exec(name);
+   const asset=pdfAsset?'node_modules/pdfjs-dist/legacy/build/'+pdfAsset[1]:name;
+   const file=await realpath(resolve(root,asset)).catch(()=>null);if(!file||!file.startsWith(resolve(root)+sep))fail(404,'Datei nicht gefunden.');const info=await stat(file);if(!info.isFile())fail(404,'Datei nicht gefunden.');
    if(pageWithSlash||/\.(?:mjs|js)\/+$/i.test(name)){
     // Pages and relative module imports need a file URL, not a directory URL.
     // Keep section/filter parameters and bypass cached permanent redirects.

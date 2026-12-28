@@ -30,6 +30,9 @@ export function automaticTemplateId(d){
  if(d.kind==='ls'&&d.manufacturer==='schneider')return ({1:neutral?'tl-0534':'tl-0530',2:'tl-0534',3:neutral?'tl-0543':'tl-0541',4:'tl-0543'})[poles];
  if(d.kind==='ls'&&d.manufacturer==='hager')return poles===1?(neutral?'tl-0531':'tl-0530'):poles===3?(neutral?'tl-0542':'tl-0541'):poles===2?'tl-0534':poles===4?'tl-0543':undefined;
  if(d.kind==='ls')return ({'1':'tl-0530','1N':'tl-0531','2':'tl-0534','2N':'tl-0535','3':'tl-0541','3N':'tl-0542','4':'tl-0543'})[poles+(neutral?'N':'')];
+ if(d.kind==='relay')return 'tl-0715';
+ if(d.kind==='timeRelay')return 'tl-0716';
+ if(d.kind==='fi')return poles<=2?'tl-0622':'tl-0621';
  if(d.kind==='fils')return poles===1||poles===2&&neutral?'tl-0626':poles===3||poles===4?'tl-0624':undefined;
  if(d.kind==='coil'&&amp)return amp>=20&&amp<=50?'tl-0707':amp===63?'tl-0709':amp===100?'tl-0706':amp===250?'tl-0708':undefined;
  if(d.kind==='switch'&&amp)return amp<=40?'tl-0785':amp<=63?'tl-0786':amp<=125?'tl-0787':amp<=160?'tl-0788':amp<=400?'tl-0789':amp<=1000?'tl-0790':amp<=1250?'tl-0791':amp<=1600?'tl-0792':undefined;
@@ -64,7 +67,9 @@ export async function buildAutomaticDispo(doc,p,fetcher=fetch){
  const smissline=c.fieldPlan?.length?devices.some(onSmissline):c.buildSystem==='smissline';
  const ordinary=!smissline&&c.buildSystem==='standard'&&!c.reserveMeters&&devices.some(d=>d.kind==='switch')&&devices.some(d=>d.incoming)&&!devices.some(d=>d.include!==false&&(['meter','fuse','rse-fuse'].includes(d.kind)||d.measurementOwner));
  if(ordinary){const supply=commonProjectSupply(devices);if(supply)for(const d of devices)if(!d.circuitName&&!d.meterFed&&!d.smisslineFeedFrom)d.supplyKey=supply.key;}
- if(!ordinary&&!smissline&&(devices.some(d=>d.incoming)||rated>0))devices.push({kind:'terminal',incoming:true,current:rated,tag:'',name:'Einspeisblock',width:53,height:320,depth:70,source:{page:p.id,element:'incoming-supply',key:'$'}});
+ // The rating of the incoming device is not necessarily the assembly rating.
+ if(doc.pdfSchema&&!(rated>0&&rated<=160))warnings.push('PDF-Entwurf ohne automatischen Einspeisblock. Bemessungsstrom und Einspeisung prüfen (Blockvorlagen bis 160 A).');
+ else if(!ordinary&&!smissline&&(devices.some(d=>d.incoming)||rated>0))devices.push({kind:'terminal',incoming:true,current:rated,tag:'',name:'Einspeisblock',width:53,height:320,depth:70,source:{page:p.id,element:'incoming-supply',key:'$'}});
  const extra=reserveMeters(devices,c.reserveMeters,p.id);
  if(c.emptyReserveMeters>extra.length)throw Error('Nur zusätzliche Reserveplätze ohne Schemaanschluss können unausgebaut bleiben. Reserve erhöhen oder weniger unausgebaute Plätze angeben.');
  for(const d of extra.slice(0,c.emptyReserveMeters||0))d.meterState='empty';

@@ -64,7 +64,7 @@ export function configureCabinet({config,doc,page,submitLabel='Übernehmen',onAp
     const next=read(),result=onApply?await build(doc,{...page,dispoConfig:next}):null;
     if(!dialog.open)return;
     if(version!==revision){error.textContent='Konfiguration wurde während der Prüfung geändert. Bitte erneut übernehmen.';return;}
-    if(onApply)onApply(result);
+    if(onApply)await onApply(result);
     answer=result?.config||next;dialog.close();
    }catch(e){error.textContent=e.message;}
    finally{save.disabled=false;test.disabled=false;}

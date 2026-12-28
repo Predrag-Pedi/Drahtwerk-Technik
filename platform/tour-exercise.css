@@ -1,0 +1,31 @@
+/* Loaded only inside the disposable exercise. */
+html {scroll-behavior:auto!important}
+body :is(input,select,textarea,button,a,label,summary,[tabindex]) {cursor:default}
+body [data-practice-target] {
+ outline:3px solid var(--theme-link,#195ed7)!important;
+ outline-offset:2px!important;
+ box-shadow:0 0 0 7px color-mix(in srgb,var(--theme-link,#195ed7) 16%,transparent)!important;
+ scroll-margin-block:80px;
+}
+body button[data-practice-target], body select[data-practice-target] {cursor:pointer}
+body :is(input,textarea)[data-practice-target] {cursor:text}
+body [data-practice-target]:focus-visible {outline-width:4px!important}
+body :is(.sb-language,.customer-suggestions,#reportEditorStatus,#reportStatus,#customerEditorStatus,#customerStatus,#saved,#documentError,#inventoryFeedback) {display:none!important}
+body :is(.suite-sidebar,.dw-header,.suite-mobile-nav) {pointer-events:none}
+body :is(.report-workspace,.documents-workspace,.offer-main,.customer-main){padding-bottom:16px}
+body :is(#reportEditor,#customerEditor,#documentDialog,.drawer){overscroll-behavior:contain}
+body :is(#offerPreview,#documentPreview)[data-practice-target] {outline-offset:-3px!important}
+@media (max-width:700px){
+ .drawer-body [data-practice-target]{scroll-margin-block-start:39px}
+}
+@media (max-height:520px){
+ body :is(.report-editor-heading,.report-toolbar,.drawer-head,.document-dialog-head,.customer-editor-heading,.customer-editor-actions){position:static!important}
+}
+body.sb-workspace {--dw-sidebar:0px!important;--suite-header-height:0px!important}
+body.sb-workspace :is(.suite-sidebar,header.dw-header,.suite-menu-toggle,[data-storage-info]){display:none!important}
+body.sb-workspace.suite-offerten .app-shell {margin-left:0!important;grid-template-columns:minmax(0,1fr)!important}
+body.sb-workspace:not(.suite-offerten)>main {width:100%!important;margin-left:0!important}
+body.portal-page :is(.portal-sidebar,.portal-header,[data-ws-message]:not(.ws-error)){display:none!important}
+body.portal-page .portal-layout{display:block;margin:0}
+body.portal-page #main{width:100%;padding:18px}
+@media(max-height:630px){body.portal-page .ws-footer{position:static}}
