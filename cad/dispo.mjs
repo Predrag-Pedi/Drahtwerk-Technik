@@ -1,3 +1,4 @@
+import {pdfDevices} from './pdf-schema.mjs';
 import {articleForFunction} from './protection-catalog.mjs?v=20261119-7';
 import {validateCabinetSettings,cabinetOptions,cabinetField} from './cabinet-options.mjs?v=20261119-7';
 import {isCabinet,cabinetLayout} from './cabinet-layout.mjs?v=20261119-7';
@@ -49,6 +50,15 @@ export function schemaDevices(doc){
   devices.push({smisslineHK:data.smisslineHK,smisslineNeutral:data.smisslineNeutral,smisslineFeedCurrent:data.smisslineFeedCurrent,smisslineFeedFrom:data.smisslineFeedFrom,current:Number(content.match(/\b(\d+)\s*A\b/i)?.[1])||0,breakerSystemExplicit:data.breakerSystem!==undefined,fuseSystemExplicit:data.fuseSystem!==undefined,breakerSystem:data.breakerSystem||'conventional',fuseSystem:data.fuseSystem||'conventional',meterSource,meterFed,phase:phases.length===1?phases[0]:'',supplyKey:meterParent?meterParent.id:meterFed?'meter-outlet:'+e.id:'bus:'+page.id,manufacturer:data.manufacturer||'auto',lsMode:data.lsMode||'allpole',poles,neutral:/\bN\b/.test(content)||kind==='fuse'&&(e.template?.ports?.length?e.template.ports:inputs).some(pt=>pt.phase==='N'),schemaTemplateName:e.template?.name||'',...rating,incoming,meterState:'prepared',circuitName:data.circuitName||(meterFed&&!meterParent?'':circuitName(doc,{page:page.id,element:e.id})),source:{page:page.id,element:e.id,key},tag,kind,name:e.template?`${key} · ${content||e.template.name.replaceAll('_',' ')}`:e.value||e.text||kind,width,height,depth,confirmed:false,include:true,pageNumber:page.number,...(article?{current:article.current,manufacturer:article.manufacturer,protectionArticle:article}: {})});
  }
  for(const p of doc.pages.filter(p=>p.type==='schema'))for(const e of p.elements)if(e.template&&!e.template.labels?.length)warnings.push(`Blatt ${p.number}: «${e.template.name}» ohne auswertbare Gerätekennzeichen.`);
+ if(doc.pdfSchema){
+  const imported=pdfDevices(doc.pdfSchema);
+  warnings.push(...imported.warnings);
+  for(const d of imported.devices){
+   if(seen.has(d.tag)){
+    duplicates.push({tag:d.tag,source:d.source});warnings.push(d.tag+' im Schema und PDF vorhanden. Zuordnung prüfen.');
+   }else{seen.add(d.tag);devices.push(d);}
+  }
+ }
  measurementGroups(doc,devices,warnings);groupRseFuses(devices);return {devices,warnings,duplicates};
 }
 export const distributionTypes={sbr:'SBR',standing:'Standschrank',wall:'Wandschrank',field:'Feldverteiler'};

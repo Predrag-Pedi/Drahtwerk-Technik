@@ -1,4 +1,4 @@
-import {adminWriteTools,configuredPermissions,permissionLabels,planAllows,workshopTools} from './model.mjs';
+import {adminWriteTools,configuredPermissions,permissionLabels,planAllows,workshopTools,demoPlan} from './model.mjs';
 import {termsFor} from './pricing-admin.mjs';
 
 const toolKeys=Object.keys(permissionLabels);
@@ -26,6 +26,7 @@ export function setupForCompany(admin,companyId){
   for(const k of keys)values[k]=rights[k];
  }
  copy();
+ if(company?.planId===demoPlan.id)assign(keys,'write');
  // Explicit 'none' also suppresses legacy defaults when saving a new account.
  const permissions=()=>Object.fromEntries(toolKeys.map(k=>[k,values[k]??'none']));
  return {keys,plan,sources,values,assign,copy,permissions};
@@ -73,6 +74,7 @@ export function wireNewPermissions(form,admin,esc){
   root.innerHTML=`<div class="rights-heading"><h3>Werkzeugrechte</h3>
     <span class="muted small" role="status"><strong id="rightsSummary"></strong> freigegeben</span></div>
     <p class="muted small">Paket <strong translate="no">${esc(plan?.name||'–')}</strong></p>
+    ${plan?.id===demoPlan.id?'<p class="muted small">Für die Demo sind alle Werkzeuge zum Bearbeiten vorausgewählt. Du kannst den Zugriff hier einschränken.</p>':''}
     ${sources.length?`<label class="rights-copy">Rechte übernehmen von
      <select id="copyRights"><option value="" disabled selected>Person auswählen …</option>
      ${sources.map(u=>`<option translate="no" value="${esc(u.id)}">${esc(u.name)} · ${esc(u.login||u.email)}</option>`).join('')}</select></label>`:''}

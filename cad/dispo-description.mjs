@@ -32,7 +32,8 @@ export function dispositionDescription(c,title='',elements){
  lines.push('Einbauten und Verdrahtung gemäss Schema');return lines.filter(Boolean).join('\n');
 }
 export function addDispositionDescription(g,p,doc){
- const text=dispositionDescription(g.config,doc.name,g.elements),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
+ const title=doc.pdfSchema?doc.name+'\nPDF-Entwurf · Mit Originalschema abgleichen':doc.name;
+ const text=dispositionDescription(g.config,title,g.elements),lines=text.split('\n').flatMap(line=>{const rows=[];while(line.length>67){let i=line.lastIndexOf(' ',67);if(i<1)i=67;rows.push(line.slice(0,i));line=line.slice(i).trimStart();}return [...rows,line];}),width=340,f=1200/420/g.scale,cabinets=g.elements.filter(e=>e.kind==='cabinet');
  if(!cabinets.length)return;
  const left=Math.min(...cabinets.map(e=>e.x)),right=Math.max(...cabinets.map(e=>e.x+e.width*f)),top=Math.min(...cabinets.map(e=>e.y));
  // Keep model scale. Shift the assembled drawing together to make room on the

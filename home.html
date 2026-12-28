@@ -38,7 +38,7 @@
       <h1 id="hero-title">Schaltanlagenbau.<br><span>Einfach digital.</span></h1>
       <p class="lead">Von der Offerte bis zum Zuschnitt. SchaltBase verbindet Büro, Planung und Werkstatt direkt im Browser.</p>
       <div class="actions">
-        <a class="button primary" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Demo anfragen<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+        <a class="button primary" data-demo-request href="mailto:info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Demo anfragen<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
         <a class="button outline" href="#demo" data-show-demo="together"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>In Aktion ansehen</a>
       </div>
       <p class="devices">
@@ -336,7 +336,7 @@
     <div><h2 id="contact-title">SchaltBase live kennenlernen</h2>
     <p>Wir zeigen dir die Werkzeuge, die zu deinem Betrieb passen.</p></div>
     <div class="contact-buttons">
-      <a class="button primary" href="mailto:Info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Persönliche Demo anfragen</a>
+      <a class="button primary" data-demo-request href="mailto:info@schaltbase.ch?subject=Demo-Anfrage%20SchaltBase">Persönliche Demo anfragen</a>
       <a href="mailto:Info@schaltbase.ch">Info@schaltbase.ch</a>
     </div>
   </div>
@@ -345,5 +345,18 @@
 <footer class="home-footer"><a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite"><img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase</a><a href="/home.html#kontakt">Kontakt</a><a href="/login.html">Anmelden</a></footer>
 <script type="module" src="/platform/public-nav.mjs"></script>
 <script type="module" src="/platform/home-demo.mjs"></script>
+<dialog id="demoRequest" aria-labelledby="requestTitle" data-ui-text>
+  <form>
+    <div class="request-heading"><h2 id="requestTitle">Demo anfragen</h2><button type="button" aria-label="Schliessen" data-close>×</button></div>
+    <p>Teste alle Werkzeuge mit deinem Team. Wir richten die Konten ein und vereinbaren die Testdauer mit dir.</p>
+    <label>Firma<input name="company" required maxlength="100" autocomplete="organization" autofocus></label>
+    <label>E-Mail-Adresse<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+    <label>Nachricht<textarea name="message" required maxlength="700" rows="4" placeholder="Wie viele Mitarbeitende möchten SchaltBase testen?"></textarea></label>
+    <p>Dein E-Mail-Programm öffnet die Anfrage an <span translate="no">info@schaltbase.ch</span>. Sende sie dort ab.</p>
+    <div class="request-buttons"><button type="button" data-close>Abbrechen</button><button class="button primary" type="submit">E-Mail vorbereiten</button></div>
+    <p role="status" hidden>Kein E-Mail-Programm geöffnet? Kopiere die Angaben und sende sie an info@schaltbase.ch.</p>
+  </form>
+</dialog>
+<script type="module" src="/platform/demo-request.mjs"></script>
 </body>
 </html>

@@ -97,7 +97,6 @@ header.top.dw-header .brand {margin:0!important;line-height:1.2!important}
 <div class="pdf-scroll" id="pdfScroll"><div class="pdf-pages" id="pdfPages"></div></div>
 <div aria-live="polite" class="pdf-status" id="pdfStatus">PDF wird geladen …</div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script type="module">
 import {icon} from './platform/tool-icons.mjs';
 import {loadWorkshop} from './platform/workshop-client.mjs';
@@ -109,8 +108,9 @@ function drawFolders(){const q=$('search').value.trim().toLocaleLowerCase('de-CH
 function showDetail(name){const f=folders.find(x=>x.name===name);if(!f)return;selected=name;$('overview').classList.add('ew-hidden');$('detail').classList.remove('ew-hidden');$('ewname').textContent=name;topicView.show(f);$('docs').replaceChildren();const info=(f.info||'').trim();$('ewInfo').classList.toggle('ew-hidden',!info);$('ewInfoTitle').textContent='Informationen zu '+name;$('ewInfoText').textContent=info;history.replaceState(null,'','#'+encodeURIComponent(name));if(!f.files.length){const p=document.createElement('p');p.className='ew-empty';p.textContent='Noch keine PDFs hinterlegt. Ein Firmenadministrator kann diese unter Werkstattvorlagen ergänzen.';$('docs').append(p)}else{for(const file of f.files){const row=document.createElement('div');row.className='ew-doc';const b=document.createElement('button');b.textContent='📄 '+(f.fileNames?.[file]||file.split('/').pop());b.onclick=()=>openDoc(file);row.append(b);$('docs').append(row)}}}
 let pdfDocument=null,pdfPage=1,pdfScale=1,pdfRenderToken=0,pdfSearchToken=0;
 let pdfSheets=[],pdfObserver=null,pdfRenderQueue=[],pdfRendering=false,pdfScrollTimer=null;
-const pdfLib=window.pdfjsLib;
-if(pdfLib)pdfLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const pdfRoot=window.__companyMode?'/ew/pdfjs/':'./node_modules/pdfjs-dist/legacy/build/';
+const pdfLib=await import(pdfRoot+'pdf.min.mjs').catch(()=>null);
+if(pdfLib)pdfLib.GlobalWorkerOptions.workerSrc=pdfRoot+'pdf.worker.min.mjs';
 function pdfMessage(message){$('pdfStatus').textContent=message}
 function pdfResetView(){
  pdfRenderToken++;

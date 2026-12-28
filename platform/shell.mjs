@@ -13,6 +13,7 @@ if(serverMode){
   if(!account||publicPage())return;
   const dev=account.user.role==='developer';
   mountSupport();
+  if(!account.user.mustChangePassword)import('./tour.mjs').then(({mountTour})=>mountTour()).catch(()=>console.warn('Hilfe konnte nicht geladen werden.'));
   const style=document.createElement('link');style.rel='stylesheet';style.href='/platform/account.css';document.head.append(style);
   for(const header of document.querySelectorAll(location.pathname==='/index.html'?'#unused-header':'.dw-header,#editor>.editor-heading')){const link=document.createElement('a');link.href='/index.html';link.setAttribute('aria-label','Dashboard');link.title='Dashboard';
     link.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3Z"/></svg><span>Dashboard</span>';

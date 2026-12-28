@@ -278,3 +278,19 @@ h4 {font-size:24px;line-height:1.25;letter-spacing:-.6px;font-weight:600;margin:
   .preview-docs time {display:none}
   .sample-cuts {font-size:12px}
 }
+
+#demoRequest {
+  width:min(490px,94vw);max-height:92dvh;overflow:auto;box-sizing:border-box;padding:clamp(16px,4vw,28px);
+  border:1px solid var(--theme-line,#d6e0ee);border-radius:18px;background:var(--theme-panel,white);
+  color:var(--theme-text,#162f49);box-shadow:0 28px 90px #041a3d47;
+}
+#demoRequest::backdrop {background:rgb(6 17 37 / 58%)}
+#demoRequest form {display:grid;gap:16px}
+#demoRequest h2 {margin:0;font-size:25px;letter-spacing:-.03em}
+#demoRequest p {font-size:14px;color:var(--theme-muted,#526983);margin:0;line-height:1.5}
+#demoRequest label {font-size:14px;font-weight:650;display:grid;gap:6px}
+#demoRequest input,#demoRequest textarea {width:100%;box-sizing:border-box;line-height:1.45;font-family:inherit;font-size:16px;font-weight:400;padding:10px 12px;border:1px solid var(--theme-line,#c4d1df);border-radius:9px;background:var(--theme-inset,#fafcff);color:inherit;resize:vertical}
+#demoRequest [data-close] {background:none;color:inherit;padding:5px 8px;border:0;cursor:pointer;font-weight:600}
+#demoRequest .request-heading,#demoRequest .request-buttons {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#demoRequest .request-heading button {font-size:23px}
+#demoRequest .button {border:0;cursor:pointer}

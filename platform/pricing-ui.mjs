@@ -16,9 +16,10 @@ const title=p=>`<span translate="no">${escape(p.name)}</span>`;
 const cost=price=>`<span translate="no">${money(price)}</span>`;
 const features=p=>[...p.modules.map(k=>toolNames[k]),...(planAllows(p,'customers')?['Kundenstamm']:[])];
 function contact(q,trial=false){
- const request=trial?'30 Tage testen':'Offerte anfragen';
- const body=`Guten Tag SchaltBase\n\nWir möchten ${trial?'einen Testzugang für 30 Tage':'eine Offerte'} für folgendes Paket anfragen.\n\n${q.name} · ${q.users} aktive Konten · ${q.seats} Plätze\n${features(q).join(', ')}\n${q.annual?'Jährliche Vorauszahlung':'Monatliche Zahlung'} · ${money(q.total)} exkl. MWST\n\nBetrieb\nKontaktperson\n`;
- return `<a class="${trial?'price-link':'button primary'}" href="mailto:Info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+q.name)}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
+ if(trial)return '<button type="button" class="price-link" data-demo-request>Demo anfragen</button>';
+ const request='Offerte anfragen';
+ const body=`Guten Tag SchaltBase\n\nWir möchten eine Offerte für folgendes Paket anfragen.\n\n${q.name} · ${q.users} aktive Konten · ${q.seats} Plätze\n${features(q).join(', ')}\n${q.annual?'Jährliche Vorauszahlung':'Monatliche Zahlung'} · ${money(q.total)} exkl. MWST\n\nBetrieb\nKontaktperson\n`;
+ return `<a class="button primary" href="mailto:Info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+q.name)}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
 }
 function rate(q){
  return `<div class="price-rate"><strong>${cost(q.equivalent)}</strong> <span>/ Monat</span></div>
@@ -80,7 +81,7 @@ function start(c){
   }).join('')}</div>
   <div class="price-foot"><span>Du möchtest nur bestimmte Werkzeuge?</span>
    <button class="price-link" data-build type="button">${title(c.custom)} <span>zusammenstellen</span> →</button>
-   <a class="price-link" href="mailto:Info@schaltbase.ch?subject=SchaltBase%20%C2%B7%2030%20Tage%20testen">30 Tage testen</a></div>`;
+   <button class="price-link" type="button" data-demo-request>Demo anfragen</button></div>`;
  }
  function updateCustom(){
   const modules=[...chosen];

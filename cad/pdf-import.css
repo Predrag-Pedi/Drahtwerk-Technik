@@ -1,0 +1,41 @@
+.cad-start-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cad-start-actions #schemaPdf{border:1px solid var(--theme-line,#b9c9e4);background:var(--theme-panel,#fff);color:var(--theme-link,#2057b7);font:inherit;font-size:14px;font-weight:650;border-radius:9px;padding:12px 16px;cursor:pointer}
+.pdf-reading{max-width:500px}.pdf-reading progress{width:100%;accent-color:var(--theme-accent,#255bdc)}
+.pdf-summary,.pdf-settings,.pdf-footer,.pdf-row,.pdf-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px}
+.pdf-summary{background:var(--theme-raised,#f1f6ff);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:14px;line-height:1.55}
+.pdf-summary>div{flex:1 1 450px}.pdf-summary small{display:block;color:var(--theme-muted,#566480);font-size:12px}
+.pdf-summary strong{font-size:16px}
+.pdf-summary button{font-weight:650}
+.pdf-warning,.pdf-pages{color:var(--theme-text,#352712);font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.pdf-warning:not(:empty),.pdf-pages:not(:empty){border-left:3px solid #d7982d;padding-left:8px;margin:5px 0}
+.pdf-review.cad-workflow-dialog{width:min(1160px,96vw);max-width:none;max-height:93dvh;padding:20px;overflow:hidden;background:var(--theme-panel,#fff)}
+.pdf-review[open]{display:flex;flex-direction:column}
+.pdf-pages{overflow:auto;max-height:8vh;flex:none}
+.pdf-settings,.pdf-review .workflow-heading{flex:none}.pdf-settings{padding:0 0 12px}.pdf-summary label,.pdf-review label{display:grid;gap:4px;color:var(--theme-muted,#516177);font-size:12px;font-weight:600}
+.pdf-review label[hidden],.pdf-review .pdf-device[hidden]{display:none}
+.pdf-review input,.pdf-review select,.pdf-summary input{font-size:14px;color:var(--theme-text,#102649);background:var(--theme-panel,white)}
+.pdf-review label.pdf-check{display:flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+.pdf-check input[type=checkbox]{width:17px;height:17px;min-height:0;margin:0;accent-color:#3162d5}
+.pdf-settings label:first-child{flex:1 1 150px}.pdf-settings label:not(:first-child) input:not([type=checkbox]){width:130px}
+.pdf-list{min-height:0;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--theme-line,#dce4ed)}
+.pdf-device{padding:10px 14px 14px;border-left:3px solid transparent;border-bottom:1px solid var(--theme-line,#dce4ed)}
+.pdf-open{border-left-color:#d7982d;background:color-mix(in srgb,#f6b333 7%,transparent)}
+.pdf-row{font-size:14px;margin-bottom:8px}.pdf-row .hint{flex:1;margin:0;overflow-wrap:anywhere}
+.pdf-controls{align-items:end}.pdf-controls input:not([type=checkbox]){width:106px}
+.pdf-controls label:nth-child(2){flex:1 1 170px}
+.pdf-controls label:nth-child(5){align-self:center}
+.pdf-footer{flex:none;justify-content:space-between;padding-top:12px}.pdf-footer .workflow-error{flex:1;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .pdf-review.cad-workflow-dialog{padding:12px}.pdf-settings,.pdf-controls,.pdf-footer{gap:6px}
+ .pdf-review .workflow-heading{gap:6px}.pdf-review .workflow-heading h2{font-size:17px;margin:4px 0}
+ .pdf-settings label:not(:first-child) input:not([type=checkbox]),.pdf-settings label{width:100%}
+ .pdf-settings{display:grid;grid-template-columns:1fr 1fr;max-height:26dvh;overflow:auto}
+ .pdf-settings label:first-child{grid-column:1/-1}.pdf-settings label{min-width:0}
+ .pdf-device{padding:10px 6px}
+ .pdf-row .hint{min-width:100px}
+ .pdf-controls label:not(.pdf-check){flex:1 1 110px}.pdf-controls input:not([type=checkbox]){width:100%}
+ .pdf-summary{padding:10px;gap:6px}.pdf-footer .workflow-error:empty{display:none}
+ .pdf-footer{padding-top:6px}.pdf-footer button{font-size:13px;padding:9px 6px}
+ .cad-workflow-dialog.pdf-review>.pdf-footer>button{margin:0}
+}
+@media(max-height:530px){.pdf-review.cad-workflow-dialog{overflow:auto}.pdf-list{flex:none;overflow:visible}}

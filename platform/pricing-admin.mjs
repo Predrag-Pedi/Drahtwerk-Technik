@@ -1,5 +1,26 @@
 import {quote,catalogue,tools,toolNames,money} from './pricing.mjs';
 import {uiText} from '../ui/locale-text.mjs';
+import {demoPlan} from './model.mjs';
+
+// Calendar days, inclusive, independent of Swiss summer time.
+export function demoEnd(start,days){
+ const date=new Date(start+'T00:00:00Z');
+ if(!Number.isFinite(+date)||!Number.isInteger(days)||days<1||days>3650)return '';
+ date.setUTCDate(date.getUTCDate()+days-1);
+ return date.toISOString().slice(0,10);
+}
+
+function demoDuration(form,box){
+ const {startsOn,endsOn}=form.elements;
+ box.innerHTML='<label>Demodauer in Tagen<input type="number" name="trialDays" min="1" max="3650" step="1" required></label><p class="muted small">Alle Werkzeuge sind enthalten. Lege die Benutzer unter Mitarbeitende an. Am Ende der Laufzeit wird der Zugriff gesperrt. Es entsteht kein kostenpflichtiges Abo.</p>';
+ const days=form.elements.trialDays;
+ const sync=()=>{const n=(Date.parse(endsOn.value)-Date.parse(startsOn.value))/86400000+1;days.value=n>0?n:'';};
+ const apply=()=>{const end=demoEnd(startsOn.value,days.valueAsNumber);if(end)endsOn.value=end;};
+ days.oninput=apply;
+ startsOn.onchange=apply;
+ endsOn.onchange=sync;
+ sync();
+}
 
 const number=(field,label,value,max=100000,currency=false)=>`<label>${label}
  <input type="number" required name="${field}" min="${currency||field==='discount'?0:1}" max="${max}"
@@ -100,7 +121,7 @@ export function licenceOptions(admin,company){
   ...(current?[[company.planId,current.name+' · '+uiText('Bisherige Konditionen behalten')]]:[]),
   ...admin.pricing.packages.map(p=>['price:'+p.id,p.name+' · '+money(p.price)]),
   ['price:custom',admin.pricing.custom.name],
-  ...admin.plans.map(p=>[p.id,p.name+' · '+uiText('Intern')])
+  ...admin.plans.map(p=>[p.id,p.name+' · '+uiText(p.id===demoPlan.id?'Alle Werkzeuge':'Intern')])
  ];
 }
 export function wireLicence(form,admin,company,esc){
@@ -120,12 +141,23 @@ export function wireLicence(form,admin,company,esc){
   try{show(quote(c,packageId,users,annual,modules));}
   catch(error){box.querySelector('.contract-summary').textContent=error.message;}
  }
+ let nonDemoEnd=form.elements.endsOn.value,trialEnd='';
  function setup(initial){
   const retain=old&&picker.value===company.planId;
+  form.elements.startsOn.onchange=form.elements.endsOn.onchange=null;
   seats.readOnly=Boolean(retain);
   seats.parentElement.firstChild.textContent=uiText(pricing()?'Gewünschte Benutzerplätze':'Benutzerplätze');
-  box.hidden=!retain&&!pricing();
-  if(retain){
+  const demo=picker.value===demoPlan.id;
+  box.hidden=!retain&&!pricing()&&!demo;
+  const end=form.elements.endsOn;
+  if(!demo&&form.elements.trialDays){
+   trialEnd=end.value;end.value=nonDemoEnd;
+  }
+  if(demo){
+   nonDemoEnd=end.value;
+   if(!initial)end.value=trialEnd||demoEnd(form.elements.startsOn.value,30);
+   demoDuration(form,box);
+  }else if(retain){
    seats.value=old.seats;
    box.innerHTML='<div class="contract-summary"></div><p class="muted small">Für Änderungen ein neues Paket auswählen.</p>';
    show(old);

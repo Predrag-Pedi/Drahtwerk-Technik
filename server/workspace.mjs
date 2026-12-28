@@ -1,3 +1,4 @@
+import {introChapters,unseenChapters} from '../platform/tour-model.mjs';
 import {fail} from './security.mjs';
 import {mayReadTool} from '../platform/model.mjs';
 import {tools,documentTools} from '../platform/tools.mjs';
@@ -50,6 +51,17 @@ export function workspaceHandler({db,body,json,freshSession,requireArea,clock}) 
     const current=method==='GET'?s:freshSession(req,s);
     if(!current.company)fail(403,'Kein Betrieb gewählt.');
     const keys=[current.company.id,current.user.id];
+    if(method==='POST'&&path==='/api/company/workspace/tour'){
+      if(current.support)return json(res,{chapters:[]});
+      const previous=db.prepare('SELECT chapters,last_session FROM intro_tours WHERE company_id=? AND user_id=?').get(...keys);
+      if(previous?.last_session===current.hash)return json(res,{chapters:[]});
+      const available=introChapters(current);
+      const chapters=unseenChapters(available,JSON.parse(previous?.chapters||'[]'));
+      db.prepare(`INSERT INTO intro_tours(company_id,user_id,chapters,last_session) VALUES(?,?,?,?)
+        ON CONFLICT(company_id,user_id) DO UPDATE SET chapters=excluded.chapters,last_session=excluded.last_session`)
+        .run(...keys,JSON.stringify(available),current.hash);
+      return json(res,{chapters});
+    }
     const stored=get.get(...keys);
     const recent=JSON.parse(stored?.recent||'[]');
     if(method==='GET'&&path==='/api/company/workspace'){

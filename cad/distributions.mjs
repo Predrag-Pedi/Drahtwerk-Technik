@@ -1,6 +1,6 @@
 // Only one distribution is in the editor. The other schematics never participate
 // in its history, pagination, BMK lookup, calculations or drawing exports.
-const localKeys=['distribution','pages','links','schema','ratedCurrent','planning'];
+const localKeys=['distribution','pages','links','schema','ratedCurrent','planning','pdfSchema'];
 function drawing(doc){
  return Object.fromEntries(localKeys.filter(key=>doc[key]!==undefined).map(key=>[key,doc[key]]));
 }
@@ -52,7 +52,7 @@ export function validateDistributions(raw,doc,validateBook,fail){
  if(siblings.length)doc.otherDistributions=siblings.map(other=>{
   if(!other||other.otherDistributions!==undefined)fail();
   const distribution=header(other.distribution);
-  const {otherDistributions,distribution:active,planning,links,...shared}=doc;
+  const {otherDistributions,distribution:active,planning,pdfSchema,links,...shared}=doc;
   const validated=validateBook({...shared,schema:'',ratedCurrent:'',...drawing(other)});
   return drawing({...validated,distribution});
  });

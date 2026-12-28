@@ -365,3 +365,23 @@ Beim Fahrzeug sind **Nutzlast** in kg und Laderaum (Länge, Breite und Höhe) in
 Über **Fahrzeug reservieren** oder das Plus in der Fahrzeugwoche sind unabhängige Reservationen etwa für Materialabholungen und Baustellenbesuche möglich. Service, MFK und Sperren sind schraffiert. Die Belegung gilt durchgehend vom Beginn bis zum Ende, auch über Nacht. Sie erzeugt keinen Liefertermin und beansprucht keine Personalstunden. **Lieferung planen** übernimmt das Fahrzeug und den Zeitraum in einen neuen Liefertermin.
 
 Die Daten liegen in den betrieblichen Datensätzen `planningStaff`, `planningEvents` und `planningCalendar` und sind im Firmenexport sowie im SQLite-Backup enthalten. Die Seite aktualisiert geöffnete Pläne jede Minute, beim Fensterwechsel oder mit **Aktualisieren**. Während der Bearbeitung bleiben die Eingaben erhalten und der Server prüft vor dem Speichern auf zwischenzeitliche Änderungen.
+
+## Demo-Anfrage und Testbetrieb
+
+Auf der Homepage öffnet **Demo anfragen** ein Formular für Firma, E-Mail-Adresse und Nachricht. **E-Mail vorbereiten** öffnet einen Entwurf an `info@schaltbase.ch`. Der Interessent sendet ihn im eigenen Mailprogramm ab. Ohne eingerichtetes Mailprogramm kann er die Angaben aus dem Formular kopieren. Die Anfrage legt weder Konten noch einen Betrieb an.
+
+1. Als Entwickler **Betriebe & Lizenzen → Demo einrichten** wählen.
+2. Betriebsname und Firmenkürzel erfassen. Start, Demodauer und Anzahl Benutzerplätze festlegen. Voreingestellt sind 30 Kalendertage und sechs Plätze. Der Starttag zählt als erster Tag. Ein eigenes Enddatum aktualisiert die angezeigte Dauer.
+3. Den gespeicherten Betrieb öffnen und unter **Mitarbeitende** die gewünschten Konten anlegen. Für neue Demo-Konten sind alle Werkzeuge zum Bearbeiten vorausgewählt. Rechte bei Bedarf einzeln einschränken. Beim Umstellen bestehender Firmen bleiben die individuellen Rechte erhalten.
+4. Zum Verlängern **Betrieb bearbeiten** wählen. Am Ende des letzten gültigen Tages nach Schweizer Zeit erlischt der lizenzierte Werkzeugzugriff. Die Daten bleiben bestehen. Der Wechsel zu einem kostenpflichtigen Paket erfolgt ausschliesslich durch die Entwicklung.
+
+Das interne Modell `internal:demo` wird vom Server bereitgestellt. Es erscheint weder in den Preiskarten noch im öffentlichen Preisverzeichnis. Es ist von den veränderbaren internen Paketen getrennt.
+
+## Einführung und Hilfe
+
+Nach dem ersten regulären Login startet im Dashboard eine Tour über die freigeschalteten Bereiche. Ein allfälliger Wechsel des Startpassworts erfolgt vorher. Die Tour wechselt zwischen den echten Werkzeugseiten, ohne Dokumente anzulegen. Mit **Zurück** und **Weiter** oder den Pfeiltasten navigieren. **Überspringen** oder Escape beendet die Einführung.
+
+- Das Fragezeichen im Dashboard startet die ganze Tour neu. Im Werkzeug führt es durch den aktuellen Bereich. Die technischen Tabellen haben pro Reiter eine eigene Anleitung.
+- Bei persönlichem Einsatzplan ist nur die eigene Ansicht Teil der Einführung. Die Firmenvorlagen erscheinen bei Schreibrecht auf die entsprechenden Werkstattwerkzeuge.
+- Pro Benutzer und Betrieb werden beim ersten Dashboard-Aufruf einer Sitzung die angebotenen Kapitel vermerkt. Das gilt auch beim Überspringen. Beim nächsten Login mit neu freigeschalteten Werkzeugen startet die Einführung für die hinzugekommenen Kapitel. Der Stand gilt geräteübergreifend. Ein Supportzugriff löst keine automatische Tour aus.
+- Die Tabelle `intro_tours` wird beim Start der Anwendung angelegt. Für den neuen lokalen PDF-Leser in CAD und EW die Node-Abhängigkeiten vor dem Neustart mit `npm ci --omit=dev` aktualisieren. Weitere Informationen stehen im [Leitfaden zum Schemaimport](schema-pdf.md).

@@ -18,6 +18,8 @@ import {applyTerminalSide,terminalBands,terminalSideOptions} from './terminal-ma
 import {templateFit} from './template-fit.mjs?v=20261119-7';
 import {macroSidebar} from './macro-sidebar.mjs?v=20261119-9';
 import {applyMacroValues,macroAtPath,isSchemaMacro} from './macro-workflow.mjs?v=20261119-7';
+import {addDispositionDescription} from './dispo-description.mjs?v=20261222';
+import {importPdf,pdfReviewLabel} from './pdf-import-ui.mjs';
 import {openDispoVariants} from './dispo-variants-ui.mjs?v=20261222';
 import {linearPartBetween,linearPartPoint} from './dispo-linear.mjs?v=20261119-7';
 import {openDispoParts} from './dispo-parts-ui.mjs?v=20261119-7';
@@ -137,7 +139,7 @@ async function flush(){clearTimeout(saveTimer);if(doc)await enqueueSave(clone(do
 function remember(){undo.push(clone(doc));if(undo.length>60)undo.shift();redo=[];}
 function change(fn,{ordered=false}={}){remember();const before=undo.at(-1);try{fn();if(!ordered)reconcilePageOrder(doc,before);}catch(error){doc=undo.pop();throw error;}save();render();}
 function history(direction){linearStart=null;hoverPoint=null;const from=direction==='undo'?undo:redo,to=direction==='undo'?redo:undo;if(!from.length)return;const previousLanguage=doc.drawingLanguage;to.push(clone(doc));doc=from.pop();if(!current())pageId=doc.pages[0].id;selected=null;multi=[];wire=null;save();render();if(doc.drawingLanguage!==previousLanguage)refreshTemplateLanguage();}
-function home(){const q=$('projectSearch').value.toLowerCase();$('projectCount').textContent=docs.length;const shown=docs.filter(d=>`${d.name} ${d.order} ${d.address} ${projectSummary(d).names}`.toLowerCase().includes(q)).sort((a,b)=>b.updated-a.updated);$('projectList').innerHTML=shown.length?shown.map(d=>`<div class="project-row"><span class="project-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M2 5h8l2 2h10v13H2zM2 10h20M7 13v4m5-4v4m5-4v4"/></svg></span><button class="project-open" data-open="${esc(d.id)}"><strong translate="no">${esc(d.name)}</strong><small>${projectSummary(d).count} ${projectSummary(d).count===1?'Verteilung':'Verteilungen'} · ${projectSummary(d).pages} Seiten · ${esc(d.address||'Noch keine Objektadresse')}</small></button><span class="project-edited">${d.updated?new Date(d.updated).toLocaleDateString('de-CH'):''}</span><span class="project-number">${esc(d.order||'Ohne Auftragsnummer')}</span><button data-remove="${esc(d.id)}" class="danger" aria-label="${esc(d.name)} löschen">Löschen</button></div>`).join(''):'<div class="empty"><h3>Platz für deine nächste Zeichnung.</h3><p>Erstelle ein Projekt oder öffne das Beispiel, um den Editor kennenzulernen.</p></div>';}
+function home(){$('schemaPdf').hidden=!can('cad',true);const q=$('projectSearch').value.toLowerCase();$('projectCount').textContent=docs.length;const shown=docs.filter(d=>`${d.name} ${d.order} ${d.address} ${projectSummary(d).names}`.toLowerCase().includes(q)).sort((a,b)=>b.updated-a.updated);$('projectList').innerHTML=shown.length?shown.map(d=>`<div class="project-row"><span class="project-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M2 5h8l2 2h10v13H2zM2 10h20M7 13v4m5-4v4m5-4v4"/></svg></span><button class="project-open" data-open="${esc(d.id)}"><strong translate="no">${esc(d.name)}</strong><small>${projectSummary(d).count} ${projectSummary(d).count===1?'Verteilung':'Verteilungen'} · ${projectSummary(d).pages} Seiten · ${esc(d.address||'Noch keine Objektadresse')}</small></button><span class="project-edited">${d.updated?new Date(d.updated).toLocaleDateString('de-CH'):''}</span><span class="project-number">${esc(d.order||'Ohne Auftragsnummer')}</span><button data-remove="${esc(d.id)}" class="danger" aria-label="${esc(d.name)} löschen">Löschen</button></div>`).join(''):'<div class="empty"><h3>Platz für deine nächste Zeichnung.</h3><p>Erstelle ein Projekt oder öffne das Beispiel, um den Editor kennenzulernen.</p></div>';}
 function open(d){rememberDocument('cad',d.id);changeNotice($('editor').querySelector('.editor-tools'),'cad',d.id);layout.classList.remove('show-left','show-right','focus-drawing');++templateRequest;macros.clear();libraryView('browse');$('resumeMacro').hidden=true;activeTemplate=null;linearStart=null;pendingAssembly=null;placementMetadata=null;hoverPoint=null;placementRotation=0;$('saveState').textContent=savedLabel();({doc,others}=unpackProject(d));drag=null;measurePoints=[];connectionSelection=[];selectionPage=null;deviceContext='';deviceSelections.clear();if(doc.pages.some((p,i)=>i&&p.number<doc.pages[i-1].number)){reconcilePageOrder(doc,d,{repair:true});save();}pageId=(doc.pages.find(p=>/^disposition$/i.test(p.title.trim()))||doc.pages.find(p=>p.type==='dispo')||doc.pages[0]).id;selected=null;multi=[];tool='select';undo=[];redo=[];wire=null;$('cadHome').hidden=true;$('editor').hidden=false;if(!templateCatalog)$('templateCategory').value=current().type==='dispo'?'Dispo':'Makro';loadTemplates();hydrateDetails();render();requestAnimationFrame(()=>{try{libraryWidth(Number(localStorage.getItem(localScope()+'cad-library-width'))||276);}catch{libraryWidth(276);}fit();});}
 function setTool(t){linearStart=null;pendingAssembly=null;placementMetadata=null;measurePoints=[];placementDimensions=null;snapGuides=null;textClicks.reset();if(t!=='template')activeTemplate=null;placementRotation=0;$('templateScale').value='100';tool=t;wire=null;selected=null;multi=[];render();}
 function render(){if(!doc)return;
@@ -147,6 +149,7 @@ function render(){if(!doc)return;
  $('outgoings').hidden=!regularSchema||!can('cad',true);
  $('companyTemplates').hidden=!regularSchema;
  $('dispoMenu').hidden=current().type!=='dispo';
+$('importPdfHere').hidden=!can('cad',true)||current().type!=='dispo'||!blankDistribution(doc);
 $('view3D').hidden=current().type!=='dispo';if($('compareDispo'))$('compareDispo').hidden=current().type!=='dispo';if($('siteSizeSettings'))$('siteSizeSettings').hidden=current().type!=='dispo';if(selectionPage!==pageId){$('cursorPosition').textContent='X – · Y – mm';if(pendingAssembly||twoPointPart())tool='select';linearStart=null;pendingAssembly=null;placementMetadata=null;multi=[];connectionSelection=[];selectionPage=pageId;}drawingOptions();macros.update();$('projectTitle').textContent=doc.name;
  drawDesk(doc,current());
  $('placementKeys').textContent=twoPointPart()?'Punkt 1 → Punkt 2 · Esc beenden':tool==='template'?'Klick platzieren · R drehen · Esc beenden':'Mausrad: Zoom · Mitteltaste ziehen: Ansicht';$('toolCaption').textContent=tool==='template'?activeTemplate?templateCaption(activeTemplate):'':placementMetadata?.manualPart?partNames[placementMetadata.manualPart.type]+' platzieren':tool==='pan'?'Ansicht verschieben':tool==='select'?'Auswählen · Doppelklick auf BMK / Text zum Bearbeiten':tool==='wire'?'Verbindung zeichnen':tool==='terminal-strip'?'Klemmen platzieren':pendingAssembly?.kind==='assigned-contact'?'Kontakt platzieren':(symbols[tool]?.name||tool)+' platzieren';$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;for(const id of ['deleteElement','duplicateElement'])$(id).disabled=!selected;$('rotate').disabled=!symbols[tool]&&!current().elements.some(e=>e.id===selected);$('deletePage').disabled=doc.pages.length===1;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===tool));drawPaper();inspector();$('deleteElement').disabled=!selected&&!multi.length;$('duplicateElement').disabled=multi.length>1||multi.some(s=>['line','text'].includes(s.kind))||!selected;$('rotate').disabled=multi.length>1||multi.some(s=>['line','text'].includes(s.kind))||(!symbols[tool]&&!current().elements.some(e=>e.id===selected));if(twoPointPart())$('rotate').disabled=true;}
@@ -336,7 +339,8 @@ function inspector(){
  const status=document.createElement('p');status.className='hint';status.textContent=config.autoSize?'Automatische Berechnung nach Einbau- und Durchgangsmassen aktiv.':'Manuelle Rahmenmasse aktiv.';cabinet.append(status);
  inspectorButton(cabinet,'Einbaumasse / Reserve',()=>$('siteSizeSettings').click());
  inspectorButton(cabinet,'Felder zuordnen',()=>$('fieldPlan').click());
- inspectorButton(cabinet,'Varianten vergleichen',()=>$('compareDispo').click());
+ inspectorButton(cabinet,doc.pdfSchema?pdfReviewLabel(doc.pdfSchema)+' · Varianten vergleichen':'Varianten vergleichen',()=>$('compareDispo').click());
+ if(can('cad',true)&&blankDistribution(doc))inspectorButton(cabinet,'Schema-PDF einlesen',()=>$('importPdfHere').click());
  inspectorButton(cabinet,'Manuelle Eingabe',()=>editManualSettings(p,showForm,next=>{change(()=>saveDispoSettings(p,next));toast('Manuelle Masse gespeichert. Unter «Varianten vergleichen» die gewünschte Anordnung übernehmen.');}));
  field(settings,'Reserve-Zählerplätze gesamt (inkl. Schema)',config.reserveMeters,v=>set('reserveMeters',v),{type:'number',min:0,max:120});
  field(settings,'Davon unausgebaut',config.emptyReserveMeters||0,v=>set('emptyReserveMeters',v),{type:'number',min:0,max:config.reserveMeters||0});
@@ -355,6 +359,42 @@ function inspector(){
 }
 function showForm(title,fields,submit){if(fields.some(f=>f.key==='customer')){const source=title==='Neues CAD-Projekt'?{}:doc;fields=[...fields,...[['contact','Kontaktperson beim Kunden'],['customerNumber','Kundennummer'],['customerAddress','Kundenadresse'],['customerEmail','E-Mail Kunde'],['customerPhone','Telefon Kunde']].filter(([key])=>!fields.some(f=>f.key===key)).map(([key,label])=>({key,label,type:key==='customerAddress'?'textarea':'text',value:source?.[key]||''}))];}$('dialogTitle').textContent=title;$('dialogError').textContent='';$('dialogFields').replaceChildren();$('formDialog').classList.toggle('site-settings-dialog',fields.some(f=>f.layout==='site-dimension'));const data={};for(const f of fields){data[f.key]=f.value??'';const input=field($('dialogFields'),f.label,f.value,v=>data[f.key]=v,f);input.dataset.key=f.key;if(f.layout)input.closest('label').classList.add(f.layout);if(f.key==='supportSpacing185')input.closest('label').hidden=data.buildSystem!=='vertigroup185';if(f.key==='buildSystem')input.addEventListener('change',()=>{const support=$('dialogFields').querySelector('[data-key="supportSpacing185"]');if(support)support.closest('label').hidden=input.value!=='vertigroup185';});}const cabinetFields=()=>{for(const [key,kind] of [['plinthHeight','standing'],['cabinetTopHeight','standing'],['wallMount','wall']]){const input=$('dialogFields').querySelector(`[data-key="${key}"]`);if(input)input.closest('label').hidden=data.distributionType!==kind;}};cabinetFields();$('dialogFields').querySelector('[data-key="distributionType"]')?.addEventListener('change',cabinetFields);dialogSubmit=()=>{for(const input of $('dialogFields').querySelectorAll('[data-key]'))data[input.dataset.key]=input.type==='number'?Number(input.value):input.value;return submit(data);};attachCustomerPicker({customer:$('dialogFields').querySelector('[data-key=customer]'),contact:$('dialogFields').querySelector('[data-key=contact]'),apply:s=>fillCustomerFields($('dialogFields'),{customer:'[data-key=customer]',number:'[data-key=customerNumber]',contact:'[data-key=contact]',address:'[data-key=customerAddress]',email:'[data-key=customerEmail]',phone:'[data-key=customerPhone]'},s)});$('formDialog').showModal();}
 $('dialogForm').onsubmit=async e=>{e.preventDefault();try{await dialogSubmit();$('formDialog').close();}catch(e){$('dialogError').textContent=e.message;}};$('closeDialog').onclick=()=>$('formDialog').close();
+function blankDistribution(d){
+ return !d.pdfSchema&&d.pages.every(p=>p.standardType||!p.elements.length&&!p.wires.length);
+}
+let pdfTarget=null;
+$('schemaPdf').onclick=()=>{pdfTarget=null;$('schemaPdfFile').click();};
+$('importPdfHere').onclick=()=>{pdfTarget={source:doc,target:current()};$('schemaPdfFile').click();};
+$('schemaPdfFile').onchange=async e=>{
+ const file=e.target.files[0],existing=pdfTarget;
+ e.target.value='';
+ if(!file||!can('cad',true))return;
+ try{
+  const pdfSchema=await importPdf(file);if(!pdfSchema)return;
+  const draft=existing?{...existing.source,pdfSchema}:addStandardPages({...project('Dispo aus PDF',interfaceLanguage()),distribution:{id:uid(),name:'HV'},pdfSchema});
+  if(!existing)draft.pages=draft.pages.filter(p=>p.type!=='schema'||p.standardType);
+  const p=existing?.target||draft.pages.find(p=>p.type==='dispo');
+  const config=p.dispoConfig||{...defaultConfig(),autoSize:true,maxWidth:3000,maxHeight:2200};
+  openDispoVariants({doc:draft,page:{...p,dispoConfig:config},newProject:!existing,onApply:async(g,preview)=>{
+   if(!can('cad',true))throw Error('Schreibrecht für Schema & Dispo erforderlich.');
+   if(existing){
+    if(!blankDistribution(existing.source))throw Error('Die Verteilung ist bereits belegt.');
+    applyAutomaticResult(existing.source,p,g,preview);
+   }else{
+    if(!preview.name.trim())throw Error('Bitte einen Projektnamen eingeben.');
+    // The name can be edited while variants are being computed.
+    if(preview.name.trim()!=='Dispo aus PDF'){
+     g={...g,elements:clone(g.elements.filter(e=>!e.dispoDescription))};
+     addDispositionDescription(g,p,{...preview,name:preview.name.trim()});
+    }
+    const pages=preview.pages.map(q=>q===p?{...q,grid:false,elements:g.elements,scale:g.scale,dispoConfig:g.config}:q);
+    const record=validateProject({...preview,name:preview.name.trim(),pages});
+    await database('save',record);docs.push(record);open(record);
+   }
+   toast('Dispo übernommen. Geräte, Masse und Einspeisung am Original prüfen.');
+  }});
+ }catch(error){toast(error.message);}
+};
 $('newProject').onclick=()=>showForm('Neues CAD-Projekt',[{key:'name',label:'Projektname',value:''},{key:'firstBoard',label:'Erste Verteilung',value:'HV'},{key:'order',label:'Auftragsnummer'},{key:'customer',label:'Kunde'},{key:'address',label:'Objektadresse'},projectLanguageField(interfaceLanguage())],async data=>{if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');const {firstBoard,...shared}=data;const d=addStandardPages({...project(data.name),...shared,distribution:{id:uid(),name:distributionName(firstBoard)}});await database('save',d);docs.push(d);open(d);});
 $('demoProject').onclick=async()=>{try{const d=demo();await database('save',d);docs.push(d);open(d);}catch(e){toast(e.message)}};
 $('projectSettings').onclick=()=>showForm('Projektdaten',['name','order','schema','customer','address','author','date','ratedCurrent'].map((key,i)=>({key,label:['Projektname','Auftrag','Schemanummer dieser Verteilung','Kunde','Objektadresse','Gezeichnet von','Datum','Bemessungsstrom der Verteilung (z. B. 100 A)'][i],value:doc[key],type:key==='date'?'date':'text'})).concat(projectLanguageField(doc.drawingLanguage)),data=>{if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');change(()=>Object.assign(doc,data));refreshTemplateLanguage();});
@@ -625,9 +665,11 @@ function saveDispoSettings(p,config){
  if(p.dispoConfig&&!p.appliedConfig&&p.elements.some(e=>e.generatedDispo))p.appliedConfig=p.dispoConfig;
  p.dispoConfig=config;
 }
-function applyAutomaticResult(sourceDoc,target,g){
+function applyAutomaticResult(sourceDoc,target,g,preview=sourceDoc){
  if(doc!==sourceDoc||!doc.pages.includes(target))throw Error('Projekt gewechselt – Dispo nicht verändert.');
- change(()=>{for(const e of [...target.elements])if(e.generatedDispo)removeElement(target,e.id);target.elements.push(...g.elements);target.scale=g.scale;target.dispoConfig=g.config;delete target.appliedConfig;target.grid=false;selected=null;multi=[];});
+ change(()=>{
+  if(preview.pdfSchema){doc.pdfSchema=clone(preview.pdfSchema);doc.ratedCurrent=preview.ratedCurrent||'';}
+  for(const e of [...target.elements])if(e.generatedDispo)removeElement(target,e.id);target.elements.push(...g.elements);target.scale=g.scale;target.dispoConfig=g.config;delete target.appliedConfig;target.grid=false;selected=null;multi=[];});
 }
 $('fieldPlan').onclick=()=>{
  const target=current();if(target.type!=='dispo')return;
@@ -642,7 +684,7 @@ async function compareDispo(initialError=''){
  await loadDetails();sourceDoc.pages.forEach(p=>p.elements.forEach(attachDetails));
  if(doc!==sourceDoc||current()!==target)return;
  const config=target.dispoConfig??defaultConfig();
- openDispoVariants({doc:sourceDoc,page:{...target,dispoConfig:config},initialError,onApply:g=>{applyAutomaticResult(sourceDoc,target,g);toast('Variante übernommen. Mit Rückgängig zur vorherigen Dispo zurückkehren.');}});
+ openDispoVariants({doc:sourceDoc,page:{...target,dispoConfig:config},initialError,onApply:(g,preview)=>{if(!can('cad',true))throw Error('Schreibrecht für Schema & Dispo erforderlich.');applyAutomaticResult(sourceDoc,target,g,preview);toast('Variante übernommen. Mit Rückgängig zur vorherigen Dispo zurückkehren.');}});
 }
 $('view3D').onclick=()=>{try{openDispo3D(current(),id=>{selected=id;multi=[{kind:'element',id}];render();},doc.planning?.cuts);}catch(e){toast(e.message);}};
 
