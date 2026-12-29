@@ -1,3 +1,4 @@
+import {demoRequests} from './demo-requests.mjs';
 import {activityPage} from './activity.mjs';
 import {validateCompanyTemplate} from '../cad/company-templates.mjs';
 import {changeHistory,noticeDays,recordChanges,saveTrackedRecord} from './changes.mjs';
@@ -38,7 +39,7 @@ function day(value){const s=text(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!N
 function profile(value){const p=emptyProfile();for(const k of Object.keys(profileFields))p[k]=text(value?.[k]??'',k==='street'?400:200);const logo=value?.logo||'';if(logo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo)||logo.length>700000)fail(400,'Logo: PNG, JPEG oder WebP, maximal 500 KB.');if(logo){const bytes=Buffer.from(logo.split(',')[1],'base64'),kind=logo.split(';')[0];if(kind.endsWith('png')&&!bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))||kind.endsWith('jpeg')&&(bytes.length<2||bytes.readUInt16BE(0)!==0xffd8)||kind.endsWith('webp')&&!(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'))fail(400,'Ungültige Bilddatei.');}p.logo=logo;return p;}
 function plan(value,id){const name=text(value.name,80),selected=value.modules;if(!name||!Array.isArray(selected)||!selected.length||selected.some(k=>!Object.hasOwn(modules,k)))fail(400,'Paketname und gültige Module angeben.');if(!Number.isInteger(value.seats)||value.seats<1||value.seats>10000)fail(400,'Benutzeranzahl muss zwischen 1 und 10000 liegen.');return {id,name,modules:[...new Set(selected)],seats:value.seats};}
 async function body(req,limit=64*1024*1024){if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON erforderlich.');let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)fail(413,`Datei zu gross (maximal ${limit/1024/1024} MB pro Anfrage).`);chunks.push(chunk);}try{const v=JSON.parse(Buffer.concat(chunks).toString());if(!v||typeof v!=='object'||Array.isArray(v))fail(400,'Ungültige Anfrage.');return v;}catch{fail(400,'Ungültige JSON-Anfrage.');}}
-export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.startsWith('https:'),clock=()=>Date.now()}){
+export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,secure=origin.startsWith('https:'),clock=()=>Date.now()}){
  const allowed=new URL(origin);if(!secure&&!['localhost','127.0.0.1','[::1]'].includes(allowed.hostname))throw Error('Für öffentliche Adressen ist HTTPS erforderlich.');
  const seo=publicSEO(root,allowed.origin);
  const support=supportService({db,clock});
@@ -67,6 +68,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
  function requireRole(s,...roles){if(!roles.includes(s.user.role))fail(403,'Keine Berechtigung für diese Aktion.');}
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!mayReadTool(areas[area]||area,permission)||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
+ const demo=demoRequests({db,clock,sendDemo,body,json,requireRole,freshSession});
  const handleDocumentPreview=documentPreview({db,json,body,requireArea,freshSession});
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
  const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
@@ -90,6 +92,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
    if(path.startsWith('/api/')){
     if(!['GET','POST','PUT','PATCH','DELETE'].includes(method))fail(405,'Methode nicht erlaubt.');
     if(method!=='GET'&&!validRequestOrigin(req,allowed,codespaceProxyPort))fail(403,'Anfrage stammt nicht aus dieser Anwendung.');
+    if(path==='/api/demo-requests'&&method==='POST')return await demo.submit(req,res);
     if(path==='/api/pricing'&&method==='GET')return json(res,currentPrices(db));
     if(path==='/api/login'&&method==='POST'){
      const b=await body(req),e=loginIdentifier(b.identifier??b.username??b.email);rateLimit(db,'ip:'+digest(req.socket.remoteAddress||''),30);rateLimit(db,'login:'+digest(e));
@@ -115,6 +118,9 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
     if(path==='/api/session/company'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');let id=b.companyId||null;if(id){const target=object(db,'companies',id);if(!target||target.internalWorkspace&&target.ownerId!==s.user.id)fail(404,'Betrieb nicht gefunden.');if(target.internalWorkspace)id=null;}if(id!==s.company_id)support.closeSession(s.hash,s.user.id,'management_company_changed');db.prepare('UPDATE sessions SET company_id=? WHERE hash=?').run(id,s.hash);audit(db,s.user.id,id,'company.managementSelected');return json(res,{ok:true});}
+    if(path==='/api/admin/demo-requests'||path.startsWith('/api/admin/demo-requests/')){
+     return await demo.manage({req,res,s,method,path,url});
+    }
     if(path==='/api/admin/pricing'&&method==='PUT'){
      requireRole(s,'developer');
      const input=await body(req,32768);
@@ -130,7 +136,7 @@ export function createApp({db,root,origin,codespaceProxyPort=null,secure=origin.
      if(!res.destroyed)return json(res,page);
      return;
     }
-    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:[demoPlan,...db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data))],audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
+    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{...(!s.support?{pendingDemos:demo.count()}:{}),pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:[demoPlan,...db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data))],audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),

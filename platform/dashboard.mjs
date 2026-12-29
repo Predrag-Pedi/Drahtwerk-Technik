@@ -10,7 +10,7 @@ const search = document.getElementById('toolSearch');
 const available = [...office,...workshop].filter(k=>canTool(k));
 const canSearch = serverMode && documentTools.some(k=>canTool(k));
 let favourites = initialFavourites(k=>canTool(k)), recent = [], ready = false;
-let timer, pending, loadFailed = false;
+let timer, pending, loadFailed = false, pendingDemos = 0;
 function node(tag,cls,text) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -163,6 +163,12 @@ function render() {
     main.append(node('h1','','Werkstatt'),grid(shop));
     return;
   }
+  if(pendingDemos){
+    const link=node('a','workspace-button');
+    link.href='portal.html?section=demoRequests';
+    link.append(node('strong','',String(pendingDemos)),node('span','','Offene Demo-Anfragen'));
+    main.append(link);
+  }
   const head = node('div','workspace-heading');
   head.append(node('h1','','Favoriten'));
   if (ready) head.append(button('Anpassen','pen',editFavourites));
@@ -214,3 +220,9 @@ document.addEventListener('schaltbase-languagechange',()=>{
 });
 route();
 load();
+if(account?.user.role==='developer'&&!account.support&&!account.user.mustChangePassword){
+  api('/admin/demo-requests?count=1',{timeoutMs:8000}).then(({total})=>{
+    pendingDemos=total;
+    if(total&&!main.querySelector('form')&&!search.value)render();
+  }).catch(()=>{}); // Opening the portal reads the current count again.
+}
