@@ -306,10 +306,11 @@ button.button[data-demo-request]{font-family:inherit;border:0;cursor:pointer}
 
 /* A CAD example from the same model, with both door positions. */
 .about {border-top:1px solid var(--line)}
-.about-story {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:6%;align-items:center;padding-block:clamp(48px,5.1vw,80px)}
-.about-copy h2 {font-size:clamp(38px,4vw,60px);line-height:1.055;letter-spacing:-.05em}
+.about-story {display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);gap:5%;align-items:center;padding-block:clamp(42px,4vw,64px)}
+.about-copy {container-type:inline-size}
+.about-copy h2 {font-size:clamp(1.375rem,8.45cqi,3rem);line-height:1.09;letter-spacing:-.045em}
 .about-copy h2 span {color:var(--blue)}
-.about-copy>p:not(.eyebrow) {margin-top:18px;color:var(--muted);font-size:clamp(16px,1.2vw,18px);line-height:1.6;text-wrap:pretty}
+.about-copy>p:not(.eyebrow) {margin-top:16px;color:var(--muted);font-size:clamp(16px,1.2vw,17px);line-height:1.55;text-wrap:pretty}
 .about-author {display:flex;align-items:center;gap:13px;margin-top:26px;line-height:1.4}
 .about-author>span {display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:16px;font-weight:700;background:var(--theme-blue-soft,#e7efff);color:var(--blue)}
 .about-author p {color:var(--muted);font-size:14px}
