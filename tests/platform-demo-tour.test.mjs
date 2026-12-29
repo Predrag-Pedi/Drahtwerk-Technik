@@ -32,12 +32,15 @@ async function setup(t,sendDemo=null){
  }
  user('dev',null,'developer',{});
  const request=(id,path,payload,method=payload?'POST':'GET')=>new Promise((done,reject)=>{
+  const body=payload?JSON.stringify(payload):undefined;
+  // Node does not add a Content-Length header to DELETE requests automatically.
+  const length=body?{'Content-Length':Buffer.byteLength(body)}:{};
   const req=http.request({hostname:'127.0.0.1',port:app.address().port,path,method,
-   headers:{Host:'localhost',Origin:origin,'Content-Type':'application/json',...headers[id]}},res=>{
+   headers:{Host:'localhost',Origin:origin,'Content-Type':'application/json',...length,...headers[id]}},res=>{
     let raw='';res.setEncoding('utf8');res.on('data',chunk=>raw+=chunk);
     res.on('end',()=>done({status:res.statusCode,data:raw&&res.headers['content-type']?.startsWith('application/json')?JSON.parse(raw):null}));
    });
-  req.on('error',reject);req.end(payload?JSON.stringify(payload):undefined);
+  req.on('error',reject);req.end(body);
  });
  return {db,request,session,user};
 }

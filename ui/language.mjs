@@ -160,7 +160,7 @@ function addPicker(header) {
 
 // This module is first in the static page, before workspace renderers populate it.
 walk(document.documentElement, true);
-document.querySelectorAll('.home-header,.signin-header,.portal-header,.dw-header,#editor>.editor-heading').forEach(addPicker);
+document.querySelectorAll('.home-header,.footer-base,.signin-header,.portal-header,.dw-header,#editor>.editor-heading').forEach(addPicker);
 syncPickers();
 const observer = new MutationObserver(records => {
   if (language === 'de') return;

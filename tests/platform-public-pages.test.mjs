@@ -43,6 +43,30 @@ test('all sample projects, favourite tools and demo tabs lead to an existing pan
   for (const [,id] of home.matchAll(/href="(?:\/home\.html)?#([^"]+)"/g)) assert.ok(ids.includes(id),id);
 });
 
+test('the public company information is linked from every example and the login', () => {
+  const page = name => readFileSync(resolve(root,name+'.html'),'utf8');
+  const footer = html => html.match(/<footer class="home-footer">[\s\S]*?<\/footer>/)?.[0];
+  const legal = ['impressum', 'datenschutz'];
+  for (const file of [...legal, ...published.map(p => 'produkte/'+p.id)]) {
+    assert.equal(footer(page(file)),footer(home),file);
+  }
+  for (const name of legal) {
+    const link = 'href="/'+name+'.html"';
+    assert.ok(footer(home).includes(link));
+    assert.ok(page('login').includes(link));
+    assert.match(page(name),/href="mailto:info@schaltbase\.ch/);
+  }
+  for (const anchor of ['ueber-schaltbase','faq','datensicherheit']) {
+    assert.ok(footer(home).includes('href="/home.html#'+anchor+'"'));
+  }
+  const form = home.match(/<dialog id="demoRequest"[\s\S]*?<\/dialog>/)[0];
+  assert.match(form,/<a [^>]*href="\/datenschutz\.html#anfragen"[^>]*target="_blank"/);
+  for (const [,anchor] of home.matchAll(/href="\/datenschutz\.html#([^"]+)"/g)) {
+    assert.ok(page('datenschutz').includes('id="'+anchor+'"'),anchor);
+  }
+  assert.match(home,/<section class="faq"[\s\S]*?<details[\s\S]*?data-demo-request/);
+});
+
 test('published tools have anonymous example pages while their applications require a login', async t => {
   const db = openDatabase(':memory:');
   const origin = 'http://127.0.0.1:4173';
@@ -64,6 +88,13 @@ test('published tools have anonymous example pages while their applications requ
   });
   const directory = home.match(/<section [^>]*id="werkzeuge"[\s\S]*?<\/section>/)[0];
   const sitemap = await get('/sitemap.xml');
+  for (const name of ['impressum', 'datenschutz']) {
+    const page = await get('/'+name+'.html');
+    assert.equal(page.status,200);
+    assert.match(page.headers['content-type'],/^text\/html/);
+    assert.doesNotMatch(page.body,/id="schaltbase-session"/);
+    assert.match(page.headers['x-robots-tag'],/noindex/);
+  }
   for (const p of published) {
     const href = '/produkte/'+p.id+'.html';
     assert.ok(directory.includes('href="'+href+'"'),p.title);
@@ -77,7 +108,8 @@ test('published tools have anonymous example pages while their applications requ
     assert.equal(tool.status,302,p.app);
     assert.equal(tool.headers.location,'/login.html',p.app);
   }
-  for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg']) {
+  for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg',
+    '/platform/legal.css','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
     assert.equal((await get(url)).status,200,url);
   }
 });

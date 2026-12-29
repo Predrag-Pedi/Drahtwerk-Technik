@@ -25,7 +25,7 @@ const inGroup = name => {
 function entry(p) {
   return `<a href="/produkte/${p.id}.html">${icon(symbol(p))}<span>${p.title}</span>${icon('next')}</a>`;
 }
-const shortcuts = '<a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#preise">Preise</a><a href="/home.html#kontakt">Kontakt</a>';
+const shortcuts = '<a href="/home.html#demo">In Aktion</a><a href="/home.html#team">Für Firmen</a><a href="/home.html#preise">Preise</a><a href="/home.html#ueber-schaltbase">Über SchaltBase</a><a href="/home.html#kontakt">Kontakt</a>';
 const menu = `<details class="products-menu"><summary><span>Werkzeuge</span>${icon('down')}${icon('menu')}${icon('x')}</summary>
   <div class="products-dropdown">
     <div class="shortcuts">${shortcuts}</div>
@@ -37,7 +37,37 @@ const header = `<header class="home-header">
   <nav aria-label="Hauptnavigation">${menu}${shortcuts}</nav>
   <a class="login-link" href="/login.html">Anmelden${arrow}</a>
 </header>`;
-const footer = `<footer class="home-footer">${brand}<a href="/home.html#kontakt">Kontakt</a><a href="/login.html">Anmelden</a></footer>`;
+const footer = `<footer class="home-footer">
+  <div class="footer-columns">
+    <div class="footer-brand">
+      ${brand}
+      <p>Software für den Schweizer Schaltanlagenbau</p>
+      <a href="mailto:info@schaltbase.ch">info@schaltbase.ch</a>
+    </div>
+    <div>
+      <h2>Produkte</h2>
+      ${groups.map(([name,slug])=>`<a href="/home.html#${slug}">${name}</a>`).join('\n      ')}
+      <a href="/home.html#preise">Pakete &amp; Preise</a>
+    </div>
+    <div>
+      <h2>SchaltBase</h2>
+      <a href="/home.html#ueber-schaltbase">Über SchaltBase</a>
+      <a href="/home.html#faq">Häufige Fragen</a>
+      <a href="/home.html#kontakt">Kontakt &amp; Demo</a>
+      <a href="mailto:info@schaltbase.ch?subject=SchaltBase%20Support">Support</a>
+    </div>
+    <div>
+      <h2>Rechtliches</h2>
+      <a href="/impressum.html">Impressum</a>
+      <a href="/datenschutz.html">Datenschutz</a>
+      <a href="/home.html#datensicherheit">Datensicherheit</a>
+    </div>
+  </div>
+  <div class="footer-base">
+    <small translate="no">© SchaltBase</small>
+    <a href="/login.html">Anmelden${icon('up')}</a>
+  </div>
+</footer>`;
 
 function area([name,slug,image,copy]) {
   const items = inGroup(name);
@@ -112,9 +142,13 @@ function dashboard() {
     </div>
   </div>`;
 }
-let home = readFileSync('home.html','utf8')
-  .replace(/<header class="home-header">[\s\S]*?<\/header>/,header)
-  .replace(/<footer class="home-footer">[\s\S]*?<\/footer>/,footer);
+function publicPage(file) {
+  return readFileSync(file,'utf8')
+    .replace(/<header class="home-header">[\s\S]*?<\/header>/,header)
+    .replace(/<footer class="home-footer">[\s\S]*?<\/footer>/,footer);
+}
+for (const page of ['impressum.html','datenschutz.html']) writeFileSync(page,publicPage(page));
+let home = publicPage('home.html');
 for (const [name,markup] of [['areas',groups.map(area).join('\n')],['dashboard',dashboard()],['order-number',numberSegments]]) {
   const start = '<!-- '+name+':start -->', end = '<!-- '+name+':end -->';
   if (!home.includes(start) || !home.includes(end)) throw Error('Missing section '+name);

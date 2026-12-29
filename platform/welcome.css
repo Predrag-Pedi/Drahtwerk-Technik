@@ -70,3 +70,6 @@
   .signin-help {margin-top:16px}
   .signin-submit {margin-top:20px}
 }
+.signin-legal {display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;color:var(--muted);font-size:14px}
+.signin-legal a {padding-block:6px}
+.signin-legal a:hover {color:var(--blue);text-decoration:underline;text-underline-offset:4px}
