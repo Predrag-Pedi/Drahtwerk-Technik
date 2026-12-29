@@ -67,7 +67,7 @@ test('the public company information is linked from every example and the login'
   assert.match(home,/<section class="faq"[\s\S]*?<details[\s\S]*?data-demo-request/);
 });
 
-test('published tools have anonymous example pages while their applications require a login', async t => {
+test('public pages and assets are accessible while tool applications require a login', async t => {
   const db = openDatabase(':memory:');
   const origin = 'http://127.0.0.1:4173';
   const server = createApp({db,root,origin});
@@ -85,6 +85,18 @@ test('published tools have anonymous example pages while their applications requ
     });
     req.on('error',reject);
     req.end();
+  });
+  await t.test('the email signature links to a public double-resolution PNG over HTTPS', async () => {
+    const html = readFileSync(resolve(root,'docs/schaltbase-signatur.html'),'utf8');
+    const src = html.match(/<img\b[^>]*\bsrc="([^"]+)"/)?.[1];
+    assert.equal(src,'https://schaltbase.ch/platform/schaltbase-signatur.png');
+    const path = new URL(src).pathname;
+    const logo = await get(path);
+    assert.equal(logo.status,200);
+    assert.equal(logo.headers['content-type'],'image/png');
+    const png = readFileSync(resolve(root,path.slice(1)));
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[92,92]);
+    assert.match(html,/<img\b[^>]*width="46"[^>]*height="46"/);
   });
   const directory = home.match(/<section [^>]*id="werkzeuge"[\s\S]*?<\/section>/)[0];
   const sitemap = await get('/sitemap.xml');
