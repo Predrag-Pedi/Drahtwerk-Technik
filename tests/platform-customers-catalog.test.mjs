@@ -81,7 +81,7 @@ test('customers, atomic large catalogues, explicit account status and public SEO
    const sitemap=await request('/sitemap.xml','GET',undefined,'anonymous');assert.equal(sitemap.status,200);assert.match(sitemap.data,/<loc>http:\/\/localhost\/produkte\/schema.html<\/loc>/);assert.doesNotMatch(sitemap.data,/kunden.html|portal.html|index.html|api/);
    assert.match((await request('/robots.txt')).data,/Sitemap: http:\/\/localhost\/sitemap.xml/);
    const home=await request('/','GET',undefined,'anonymous');assert.equal(home.headers['x-robots-tag'],'index, follow');assert.match(home.data,/rel="canonical" href="http:\/\/localhost\/"/);
-   assert.match(home.data,/<link rel="icon" href="platform\/schaltbase-icon\.png">/);
+   assert.match(home.data,/<link rel="icon" href="platform\/schaltbase-signatur\.png">/);
    for(const method of ['GET','HEAD']){
     const icon=await request('/platform/schaltbase-icon.png',method,undefined,'anonymous');
     assert.equal(icon.status,200);assert.equal(icon.headers['content-type'],'image/png');

@@ -18,6 +18,32 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
  CREATE TABLE IF NOT EXISTS remembered_sessions(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS records(company_id TEXT NOT NULL REFERENCES companies(id),area TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,area,id));
+ CREATE TABLE IF NOT EXISTS recycle(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE, area TEXT NOT NULL, record_id TEXT NOT NULL,
+  token TEXT NOT NULL UNIQUE, title TEXT NOT NULL, data TEXT NOT NULL, revision INTEGER NOT NULL, actor TEXT NOT NULL,
+  deleted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(company_id,area,record_id));
+ CREATE INDEX IF NOT EXISTS recycle_expiry ON recycle(expires_at);
+ CREATE TABLE IF NOT EXISTS document_editions(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE, area TEXT NOT NULL,
+  version INTEGER NOT NULL, PRIMARY KEY(company_id,area));
+ CREATE TRIGGER IF NOT EXISTS edition_insert AFTER INSERT ON records
+ WHEN new.area IN ('offers','orders','reports','cad','cadTemplates','customers','heat','planningEvents')
+ BEGIN
+  INSERT INTO document_editions VALUES(new.company_id,new.area,1)
+  ON CONFLICT(company_id,area) DO UPDATE SET version=version+1;
+ END;
+ CREATE TRIGGER IF NOT EXISTS edition_update AFTER UPDATE ON records
+ WHEN new.area IN ('offers','orders','reports','cad','cadTemplates','customers','heat','planningEvents')
+ BEGIN
+  INSERT INTO document_editions VALUES(new.company_id,new.area,1)
+  ON CONFLICT(company_id,area) DO UPDATE SET version=version+1;
+ END;
+ CREATE TRIGGER IF NOT EXISTS edition_delete AFTER DELETE ON records
+ WHEN old.area IN ('offers','orders','reports','cad','cadTemplates','customers','heat','planningEvents')
+ BEGIN
+  INSERT INTO document_editions VALUES(old.company_id,old.area,1)
+  ON CONFLICT(company_id,area) DO UPDATE SET version=version+1;
+ END;
  CREATE TABLE IF NOT EXISTS document_numbers(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,number TEXT NOT NULL COLLATE NOCASE,document_id TEXT NOT NULL,PRIMARY KEY(company_id,kind,number),UNIQUE(company_id,kind,document_id));
  CREATE TABLE IF NOT EXISTS document_series(company_id TEXT NOT NULL REFERENCES companies(id),kind TEXT NOT NULL,scope TEXT NOT NULL,next INTEGER NOT NULL,PRIMARY KEY(company_id,kind,scope));
  CREATE TABLE IF NOT EXISTS number_details(company_id TEXT NOT NULL,kind TEXT NOT NULL,document_id TEXT NOT NULL,scope TEXT NOT NULL,serial INTEGER NOT NULL,leader_id TEXT,PRIMARY KEY(company_id,kind,document_id),FOREIGN KEY(company_id,kind,document_id) REFERENCES document_numbers(company_id,kind,document_id));
@@ -56,6 +82,7 @@ export function openDatabase(path){
   sending_until INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS login_attempts(key TEXT PRIMARY KEY,count INTEGER NOT NULL,until INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS workshop_templates(company_id TEXT NOT NULL REFERENCES companies(id),tool TEXT NOT NULL,data TEXT,revision INTEGER NOT NULL,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,tool));
+ CREATE TABLE IF NOT EXISTS recycle_files(token TEXT PRIMARY KEY REFERENCES recycle(token) ON DELETE CASCADE, bytes BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS workshop_files(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),tool TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL,uploaded_by TEXT NOT NULL REFERENCES users(id),uploaded_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS catalog_imports(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),user_id TEXT NOT NULL REFERENCES users(id),revision INTEGER NOT NULL,count INTEGER NOT NULL,expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS catalog_chunks(upload_id TEXT NOT NULL REFERENCES catalog_imports(id) ON DELETE CASCADE,seq INTEGER NOT NULL,data TEXT NOT NULL,bytes INTEGER NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(upload_id,seq));

@@ -1,3 +1,8 @@
+import {gzip} from 'node:zlib';
+import {promisify} from 'node:util';
+const compress=promisify(gzip);
+import {recycleService,retain,checkNotDeleted,trackOfferRemoval,purgeExpired} from './recycle.mjs';
+import {mergeOfferEdits} from './offer-edits.mjs';
 import {demoRequests} from './demo-requests.mjs';
 import {activityPage} from './activity.mjs';
 import {validateCompanyTemplate} from '../cad/company-templates.mjs';
@@ -77,7 +82,18 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  const handlePlanning=planningHandler({db,body,json,freshSession,requireArea,clock,setDeliveryDate});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
  const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea,clock});
- return http.createServer(async(req,res)=>{
+ const recycle=recycleService({db,clock,json,body,requireArea,freshSession,restoreEvent:handlePlanning.restoreEvent});
+ const cleanup=()=>{
+  if(!db.isOpen)return;
+  try{
+   if(!db.prepare('SELECT 1 FROM recycle WHERE expires_at<=? LIMIT 1').get(clock()))return;
+   db.exec('BEGIN IMMEDIATE');
+   try{purgeExpired(db,clock());db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+  }catch(e){console.error('Papierkorb konnte nicht bereinigt werden',e.message);}
+ };
+ cleanup();
+ const timer=setInterval(cleanup,60*1000);timer.unref();
+ const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Robots-Tag','noindex, nofollow');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; object-src 'none'; base-uri 'self'");if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
   try{
    if(!validRequestHost(req,allowed,codespaceProxyPort))fail(400,'Unbekannter Host.');
@@ -113,7 +129,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -216,6 +232,9 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      const roleFields=projectRole(db,current.company.id,b,u);
      db.prepare('UPDATE users SET role=?,project_leader=?,cost_center=?,leader_number=?,permissions=?,enabled=? WHERE id=?').run(...roleFields,JSON.stringify(perms),Number(b.enabled),u.id);db.prepare('DELETE FROM sessions WHERE user_id=? AND hash!=?').run(u.id,s.hash);audit(db,s.user.id,s.company.id,Boolean(u.enabled)!==b.enabled?(b.enabled?'user.activated':'user.deactivated'):'user.permissionsSaved',u.id);return json(res,publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(u.id)));
     }
+    if(path.startsWith('/api/company/recycle/')||path.startsWith('/api/company/edition/')){
+     cleanup();return await recycle({req,res,path,method,s});
+    }
     if(path==='/api/company/document-mail/pdf')return await handleDocumentPreview({req,res,method,s});
     if(/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/workshop/')||path.startsWith('/api/workshop-files/')){if(await handleWorkshop({req,res,path,method,s}))return;}
@@ -226,17 +245,26 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(record){const [,area,id]=record;if(!Object.hasOwn(areas,area))fail(404,'Unbekannter Bereich.');requireArea(s,area,method!=='GET');if(id&&id.length>200)fail(400,'Ungültige Datensatz-ID.');
      if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');
      if(method==='GET'){if(!id)return json(res,db.prepare('SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area=?').all(s.company.id,area).map(r=>({id:r.id,value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at})));const r=db.prepare('SELECT data,revision,updated_at FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);return json(res,r?{value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at}:{value:null,revision:0});}
-     if(id&&['PUT','DELETE'].includes(method)){const b=await body(req),writer=freshSession(req,s);requireArea(writer,area,true);if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');const old=db.prepare('SELECT revision,data,length(CAST(data AS BLOB)) bytes FROM records WHERE company_id=? AND area=? AND id=?').get(s.company.id,area,id);if(!Number.isInteger(b.revision)||b.revision!==(old?.revision||0))fail(409,'Ein anderer Benutzer hat diese Daten geändert. Bitte sichern und neu laden.');
-      if(method==='DELETE'){if(area==='reports'&&old&&reportIsSigned(JSON.parse(old.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');
+     if(id&&['PUT','DELETE'].includes(method)){const b=await body(req),writer=freshSession(req,s);requireArea(writer,area,true);if(area==='offers'&&id==='catalog'&&db.prepare('SELECT 1 FROM catalog_heads WHERE company_id=?').get(s.company.id))fail(409,'Der Katalog verwendet ein neues Speicherformat. Bitte die Anwendung neu laden.');const lookup=()=>db.prepare('SELECT revision,data,length(CAST(data AS BLOB)) bytes FROM records WHERE company_id=? AND area=? AND id=?').get(writer.company.id,area,id);
+      let old=lookup();
+      const checkRevision=()=>{if(!Number.isInteger(b.revision)||b.revision!==(old?.revision||0))fail(409,'Ein anderer Benutzer hat diese Daten geändert. Bitte sichern und neu laden.');};
+      if(method==='DELETE'){checkRevision();if(area==='reports'&&old&&reportIsSigned(JSON.parse(old.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');
        db.exec('BEGIN IMMEDIATE');
        try{
+        old=lookup();checkRevision();
+        if(area==='offers'&&id==='offers')fail(409,'Offerten bitte einzeln löschen.');
+        if(old&&area!=='offers')retain(db,writer,clock,area,id,old);
         db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(writer.company.id,area,id);
         if(old)recordChanges(db,writer,clock,area,id,old.data,undefined);
-        audit(db,writer.user.id,writer.company.id,'record.deleted',area+':'+id);
+        if(!old||area==='offers')audit(db,writer.user.id,writer.company.id,'record.deleted',area+':'+id);
         db.exec('COMMIT');
        }catch(error){db.exec('ROLLBACK');throw error;}
        return json(res,{ok:true,revision:0});}
+      if(b.allocation)checkRevision();
       return json(res,saveRecord(writer,area,id,b,old,()=>{
+      old=lookup();
+      if(area==='offers'&&id==='offers'&&b.offerChanges!==undefined)b.value=mergeOfferEdits(old?.data,b.offerChanges);
+      else checkRevision();
       if(b.value===undefined)fail(400,'Datensatz fehlt.');if(area==='customers')b.value=validateCustomer(b.value);
       if(area==='cadTemplates'){
        try{b.value=validateCompanyTemplate(b.value);}catch{fail(400,'Ungültige Schema-Firmenvorlage.');}
@@ -253,8 +281,13 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
         }
        });
       }
+      if(!old&&area!=='offers')checkNotDeleted(db,writer.company.id,area,id);
       checkAssignedNumbers(db,writer.company.id,area,id,b.value,old);
-      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;saveTrackedRecord(db,writer,clock,area,id,old,b.value,data,revision);audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);return {ok:true,revision};
+      if(area==='offers'&&id==='offers')trackOfferRemoval(db,writer,clock,old,b.value);
+      const data=JSON.stringify(b.value),used=companyStorageBytes(db,s.company.id);if(used-(old?.bytes||0)+Buffer.byteLength(data)>companyStorageLimit)fail(413,'Speichergrenze des Testbetriebs erreicht (500 MB).');const revision=(old?.revision||0)+1;saveTrackedRecord(db,writer,clock,area,id,old,b.value,data,revision);if(area==='offers'&&id==='offers'&&b.offerChanges){
+       for(const change of b.offerChanges)if(change.after)audit(db,s.user.id,s.company.id,'record.saved','offers:'+change.id);
+      }else audit(db,s.user.id,s.company.id,'record.saved',area+':'+id);
+      return {ok:true,revision};
       }));
      }
     }
@@ -280,8 +313,21 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    let bytes=await readFile(file),type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.pdf':'application/pdf','.webmanifest':'application/manifest+json','.txt':'text/plain'}[extname(file)]||'application/octet-stream';
    if(name.endsWith('.html')){let html=bytes.toString();if(seo.isPublic(path)){res.setHeader('X-Robots-Tag','index, follow');html=html.replace(/<head>/i,'<head>'+seo.markup(path));}html=html.replace(/if\((['"]serviceWorker['"] in navigator|['"]serviceWorker['"]in navigator)/g,'if(!globalThis.__companyMode&&($1)').replaceAll('DRAHTWERK','SchaltBase').replaceAll('Drahtwerk','SchaltBase').replaceAll('TinLine','');html=html.replace(/<head>/i,()=>'<head>'+(s&&(module||tool||privatePage)?sessionMarkup(s):'')+'<script src="/platform/runtime.js"></script>'+(module||tool||privatePage?'<script type="module" src="/platform/shell.mjs"></script>':''));bytes=Buffer.from(html);}
    // The public brand favicon must not inherit the application's noindex rule.
-   if(name==='platform/schaltbase-icon.png')res.removeHeader('X-Robots-Tag');
+   if(['platform/schaltbase-icon.png','platform/schaltbase-signatur.png'].includes(name)){
+    res.removeHeader('X-Robots-Tag');
+    res.setHeader('Cache-Control','public, max-age=86400');
+   }
+   // Never compress pages with session data. Compress the public landing
+   // pages and static scripts/styles/dictionaries on clients that support it.
+   if(bytes.length>1200&&(/\.(css|m?js|json)$/.test(name)||['home.html','impressum.html','datenschutz.html'].includes(name))){
+    res.setHeader('Vary','Accept-Encoding');
+    if(/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+     bytes=await compress(bytes,{level:4});res.setHeader('Content-Encoding','gzip');
+    }
+   }
    res.setHeader('Content-Type',type);res.setHeader('Content-Length',bytes.length);res.end(method==='HEAD'?undefined:bytes);
   }catch(error){const status=error.status||500;if(!res.headersSent)json(res,{error:status===500?'Interner Fehler. Bitte erneut versuchen.':error.message},status);else res.end();if(status===500)console.error('Request failed:',error.code||error.name);}
  });
+ server.once('close',()=>clearInterval(timer));
+ return server;
 }

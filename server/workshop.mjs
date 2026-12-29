@@ -1,3 +1,4 @@
+import {retain} from './recycle.mjs';
 import {logChange} from './changes.mjs';
 import {differences} from './change-details.mjs';
 import {readFile} from 'node:fs/promises';
@@ -156,6 +157,10 @@ export function workshopHandler({db, root, body, json, freshSession, requireArea
         atomic(db, () => {
           const template = db.prepare('SELECT data FROM workshop_templates WHERE company_id=? AND tool=?').get(current.company.id, tool);
           if (template?.data && JSON.parse(template.data).folders.some(f => f[documentKey(tool)].some(d => d.fileId === fileId))) fail(409, 'Die Datei wird verwendet. Zuerst aus der Vorlage entfernen und speichern.');
+          const file=db.prepare('SELECT name,mime,bytes FROM workshop_files WHERE id=? AND company_id=? AND tool=?').get(fileId,current.company.id,tool);
+          if(!file)fail(404,'Datei nicht gefunden.');
+          const token=retain(db,current,clock,'workshop-'+tool,fileId,{revision:1,data:JSON.stringify({kind:'file',name:file.name,mime:file.mime})});
+          db.prepare('INSERT INTO recycle_files VALUES (?,?)').run(token,file.bytes);
           const result = db.prepare('DELETE FROM workshop_files WHERE id=? AND company_id=? AND tool=?').run(fileId, current.company.id, tool);
           if (!result.changes) fail(404, 'Datei nicht gefunden.');
           audit(db, current.user.id, current.company.id, 'workshop.fileDeleted', tool + ':' + fileId);
@@ -179,6 +184,7 @@ export function workshopHandler({db, root, body, json, freshSession, requireArea
         const data = method === 'DELETE' ? null : JSON.stringify(validate(db, active.company.id, tool, b.value, standard));
         if (data && Buffer.byteLength(data) > 2 * 1024 * 1024) fail(413, 'Die Vorlage ist zu gross (maximal 2 MB).');
         checkQuota(db, active.company.id, (data ? Buffer.byteLength(data) : 0) - (old?.data ? Buffer.byteLength(old.data) : 0));
+        if(method==='DELETE'&&old?.data)retain(db,active,clock,'workshop-'+tool,randomUUID(),{...old,title:templateTools[tool]});
         // Retain the revision on reset so stale tabs cannot overwrite a later reset.
         db.prepare('INSERT INTO workshop_templates VALUES (?,?,?,?,?,?) ON CONFLICT(company_id,tool) DO UPDATE SET data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(active.company.id, tool, data, (old?.revision || 0) + 1, active.user.id, new Date().toISOString());
         const before = old?.data ? JSON.parse(old.data) : standard;

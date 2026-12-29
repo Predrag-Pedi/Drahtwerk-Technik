@@ -1,7 +1,20 @@
+// JSON is also the format used by the server. Keep an independent baseline
+// for each editor and advance it only after an acknowledged save.
+export function offerEdits(before,after){
+ const index=new Map(before.map(row=>[row.id,row])),changes=[];
+ for(const row of after){
+  const previous=index.get(row.id)??null;
+  if(JSON.stringify(row)!==JSON.stringify(previous))changes.push({id:row.id,before:previous,after:row});
+  index.delete(row.id);
+ }
+ for(const [id,row] of index)changes.push({id,before:row,after:null});
+ return changes;
+}
+
 // Offers load independently of the article catalogue. A failed/incomplete read
 // must never be treated as an empty collection that can overwrite saved work.
-export function offerCollection({read, write}) {
-  let documents = [], ready = false, loading, queue = Promise.resolve(), pending = 0;
+export function offerCollection({read, write, patch}) {
+  let saved = [], epoch = 0, failed=false, documents = [], ready = false, loading, queue = Promise.resolve(), pending = 0;
   const requireReady = () => {
     if (!ready) throw Error('Die Offerten sind noch nicht geladen. Bitte zuerst erneut laden.');
   };
@@ -20,11 +33,24 @@ export function offerCollection({read, write}) {
           throw Error('Die gespeicherten Offerten konnten nicht vollständig gelesen werden. Bestehende Daten bleiben erhalten.');
         }
         documents = next;
+        saved = structuredClone(next);
         ready = true;
         return documents;
       })();
       try { return await loading; } finally { loading = undefined; }
     },
+    async refresh(allowed = ()=>true) {
+      if(!ready||pending||failed||!allowed())return false;
+      const start=epoch;
+      const latest=(await read())??[];
+      if(!Array.isArray(latest)||pending||failed||epoch!==start||!allowed())return false;
+      if(JSON.stringify(saved)===JSON.stringify(latest))return true;
+      documents=latest;
+      saved=structuredClone(latest);
+      epoch++;
+      return true;
+    },
+    get failed(){return failed;},
     add(document) {
       requireReady();
       if (documents.some(d => d.id === document.id)) throw Error('Diese Offerte ist bereits vorhanden.');
@@ -37,8 +63,17 @@ export function offerCollection({read, write}) {
     save() {
       requireReady();
       const snapshot = structuredClone(documents);
-      pending++;
-      const saving = queue.catch(() => {}).then(() => write(snapshot));
+      epoch++; pending++;
+      const saving = queue.catch(() => {}).then(async()=>{
+        try{
+          if(patch){
+            const changes=offerEdits(saved,snapshot);
+            if(changes.length)await patch(changes);
+          }else await write(snapshot);
+          saved=snapshot;
+          failed=false;
+        }catch(e){failed=true;throw e;}
+      });
       queue = saving;
       return saving.finally(() => { pending--; });
     }

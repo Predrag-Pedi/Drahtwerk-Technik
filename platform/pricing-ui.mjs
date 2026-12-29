@@ -1,4 +1,5 @@
-import {catalogue,quote,cheapest,money,toolNames,tools,scalePosition,scaleMarks} from './pricing.mjs';
+import {uiText} from '../ui/locale-text.mjs';
+import {defaults,catalogue,quote,cheapest,money,toolNames,tools,scalePosition,scaleMarks} from './pricing.mjs';
 import {planAllows} from './model.mjs';
 import {requestJSON} from './request.mjs';
 
@@ -12,14 +13,19 @@ const icon=key=>`<svg class="sb-ic" aria-hidden="true" viewBox="0 0 24 24"><path
  check:'m5 12 5 5 9-10',tune:'M4 7h7m4 0h5M4 17h3m4 0h9M11 4v6h4V4zM7 14v6h4v-6z',
  people:'M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m-3-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0m3-4a4 4 0 0 1 0 8m2 3q4 1 4 6'
  })[key]||'M4 4h16v16H4zM8 12h8m-4-4v8'}"/></svg>`;
-const title=p=>`<span translate="no">${escape(p.name)}</span>`;
+const planName=p=>[...defaults.packages,defaults.custom].some(x=>x.name===p.name)?uiText(p.name):p.name;
+const title=p=>`<span translate="no">${escape(planName(p))}</span>`;
 const cost=price=>`<span translate="no">${money(price)}</span>`;
 const features=p=>[...p.modules.map(k=>toolNames[k]),...(planAllows(p,'customers')?['Kundenstamm']:[])];
 function contact(q,trial=false){
  if(trial)return '<button type="button" class="price-link" data-demo-request>Demo anfragen</button>';
- const request='Offerte anfragen';
- const body=`Guten Tag SchaltBase\n\nWir möchten eine Offerte für folgendes Paket anfragen.\n\n${q.name} · ${q.users} aktive Konten · ${q.seats} Plätze\n${features(q).join(', ')}\n${q.annual?'Jährliche Vorauszahlung':'Monatliche Zahlung'} · ${money(q.total)} exkl. MWST\n\nBetrieb\nKontaktperson\n`;
- return `<a class="button primary" href="mailto:info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+q.name)}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
+ const request=uiText('Offerte anfragen');
+ const body=[uiText('Guten Tag SchaltBase'),'',uiText('Wir möchten eine Offerte für folgendes Paket anfragen.'),'',
+  planName(q)+' · '+q.users+' '+uiText('aktive Konten')+' · '+q.seats+' '+uiText('Plätze'),
+  features(q).map(k=>uiText(k)).join(', '),
+  uiText(q.annual?'Jährliche Vorauszahlung':'Monatliche Zahlung')+' · '+money(q.total)+' '+uiText('exkl. MWST'),
+  '',uiText('Betrieb'),uiText('Kontaktperson'),''].join('\n');
+ return `<a class="button primary" href="mailto:info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+planName(q))}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
 }
 function rate(q){
  return `<div class="price-rate"><strong>${cost(q.equivalent)}</strong> <span>/ Monat</span></div>
@@ -148,6 +154,7 @@ function start(c){
    focus.tabIndex=-1;focus.focus({preventScroll:true});focus.scrollIntoView({block:'start'});
   }
  };
+ document.addEventListener('schaltbase-languagechange',update);
  view(false);
 }
 

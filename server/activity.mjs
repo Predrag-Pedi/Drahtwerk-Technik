@@ -25,7 +25,8 @@ function companyTarget(row,s,recordLabel){
  const {action,target}=row,type=action.split('.')[0];
  const [area,id]=String(target||'').split(':');
  const mail=action==='document.mailed'||action==='document.mailError';
- const key=mail||type==='record'||type==='workshop'?area:tools[type];
+ const access=({cadTemplates:'cad',heatTemplate:'heat',planningEvents:'planning'})[area]||area.replace(/^workshop-/,'');
+ const key=mail||type==='record'||type==='workshop'?access:tools[type];
  if(key&&!['read','write'].includes(s.permissions[key]))return undefined;
  if(type==='user'&&action!=='user.deputy')return row.subject||'–';
  if(type==='company')return s.company.name;
@@ -39,6 +40,13 @@ function companyTarget(row,s,recordLabel){
   if(action==='planning.holidays')return target.slice(5);
   if(action==='planning.schedule')return 'Einsatzplanung';
   return recordLabel(action==='planning.staff'?'planningStaff':'planningEvents',target)||'Einsatzplanung';
+ }
+ if(type==='inventory'){
+  if(action==='inventory.saved'){
+   // New entries refer to the immutable movement. Older ones only have an item ID.
+   return (id&&recordLabel('inventoryMovements',id))||recordLabel('inventoryItems',area)||'Lager';
+  }
+  return recordLabel('inventoryOrders',target)||'Lager';
  }
  if(type==='order')return recordLabel('orders',target)||target;
  return target;
@@ -72,18 +80,39 @@ export async function activityPage(db,s,params,closed=()=>false){
    FROM audit a LEFT JOIN users u ON u.id=a.actor ${platform?'':'AND u.company_id=a.company_id'}
    LEFT JOIN users subject ON a.action LIKE 'user.%' AND a.action!='user.deputy' AND subject.id=a.target AND subject.company_id=a.company_id
    WHERE ${conditions.join(' AND ')} ORDER BY a.id DESC LIMIT 512`);
- const record=platform?null:db.prepare(`SELECT coalesce(data ->> '$.number',data ->> '$.name',data ->> '$.title') AS label
+ const record=platform?null:db.prepare(`SELECT trim(concat_ws(' · ',nullif(data->>'$.number',''),nullif(data->>'$.article',''),nullif(data->>'$.name',''),
+   nullif(data->>'$.title',''),nullif(data->>'$.project',''),nullif(data->>'$.customer',''))) AS label
    FROM records WHERE company_id=? AND area=? AND id=?`);
  // A single drawing can produce many saves. Resolve repeated titles only once
  // per request and avoid parsing the same company profile for every event.
  const profiles=platform?db.prepare(`SELECT data ->> '$.name' AS name FROM companies
    WHERE id=? AND NOT coalesce(data ->> '$.internalWorkspace',0)`):null;
  const cache=new Map();
+ const deleted=platform?null:db.prepare('SELECT title FROM recycle WHERE company_id=? AND area=? AND record_id=?');
+ let offers;
+ function description(area,id){
+  if(area==='offers'){
+   if(id==='offers')return '';
+   // Read only the identifying fields, once per search.
+   offers??=new Map(db.prepare(`SELECT item.value->>'$.id' AS id, item.value->>'$.number' AS number,
+    item.value->>'$.project' AS project,item.value->>'$.customer' AS customer
+    FROM records r,json_each(r.data) item WHERE r.company_id=? AND r.area='offers' AND r.id='offers' AND item.type='object'`)
+    .all(company).map(o=>[o.id,[o.number,o.project,o.customer].filter(Boolean).join(' · ')]));
+   return offers.get(id);
+  }
+  if(area==='inventoryMovements'){
+   const movement=db.prepare("SELECT data FROM records WHERE company_id=? AND area='inventoryMovements' AND id=?").get(company,id);
+   if(!movement)return;
+   const m=JSON.parse(movement.data);
+   return [m.article,m.name,m.before+' → '+m.after+' '+m.unit].filter(Boolean).join(' · ');
+  }
+  return record.get(company,area,id)?.label;
+ }
  function label(area,id){
   const key=area+':'+id;
   if(!cache.has(key)){
    if(cache.size>=1024)cache.clear();
-   cache.set(key,platform?profiles.get(id)?.name:record.get(company,area,id)?.label);
+   cache.set(key,platform?profiles.get(id)?.name:description(area,id)||deleted.get(company,area,id)?.title);
   }
   return cache.get(key);
  }

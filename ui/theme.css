@@ -155,3 +155,66 @@ html body :is(header,.footer-base,#editor .editor-heading) .sb-theme[data-mode=s
   :root[data-theme] {color-scheme:light;background:white}
   .sb-theme,#sb-appearance {display:none!important}
 }
+
+/* Company-wide recovery and delete confirmation. */
+button.sb-recycle,.sb-bin button,button.sb-trash-action{
+ font:600 13px/1.3 Arial,sans-serif;min-height:37px;padding:8px 12px;border:1px solid var(--theme-line,#c9d6e6);
+ color:var(--theme-text,#1b3658);background:var(--theme-card,#fff);border-radius:8px;cursor:pointer;white-space:normal
+}
+button.sb-recycle:hover,.sb-bin button:hover{border-color:#5285da}
+button.sb-trash-action{color:#a32428;background:#fff3f3;border-color:#e6bfc0}
+dialog.sb-bin{color:var(--theme-text,#162d4a);background:var(--theme-card,#fff);font:14px/1.55 Arial,sans-serif;border:1px solid var(--theme-line,#c9d6e6);width:min(530px,94vw);max-height:85dvh;border-radius:16px;box-shadow:0 24px 80px #061a3b40;padding:0;box-sizing:border-box}
+dialog.sb-bin::backdrop{background:#06173275;backdrop-filter:blur(2px)}
+.sb-bin>header,.sb-bin>footer,.sb-bin article{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sb-bin>header,.sb-bin>footer{position:static;padding:16px 22px;background:transparent;border:0;color:inherit}
+.sb-bin>header{font-size:19px;border-bottom:1px solid var(--theme-line,#d5dfeb)}
+.sb-bin>footer{justify-content:flex-end;border-top:1px solid var(--theme-line,#d5dfeb)}
+.sb-bin>section{padding:20px 22px}
+.sb-bin p{margin:0;font-size:14px;color:inherit;line-height:1.55}
+.sb-bin .sb-bin-x{font-size:20px;line-height:1;padding:6px 12px}
+.sb-bin .sb-bin-title{display:block;font-size:16px;overflow-wrap:anywhere;margin-bottom:5px}
+.sb-bin-list{margin-top:16px}
+.sb-bin article{padding:15px 0;border-top:1px solid var(--theme-line,#d5dfeb)}
+.sb-bin article div{flex:1 1 220px;min-width:0}
+.sb-bin article span{overflow-wrap:anywhere}
+.sb-bin article small{display:block;font-size:13px;margin-top:3px}
+.sb-bin button.sb-bin-remove{background:#b32432;color:white;border-color:#b32432}
+.sb-bin button.sb-bin-restore{background:#1755c9;color:white;border-color:#1755c9}
+.sb-bin .sb-bin-error:not(:empty),.drawer-notice.sb-save-error:not(:empty),#notice.sb-save-error:not(:empty){
+ background:#fff0ed!important;color:#90192a!important;border-left:4px solid #c1323c;padding:12px 16px;font-weight:600;line-height:1.5
+}
+.sb-save-error button{font:inherit;background:#fff;color:#91142b;border:1px solid #ba5960;border-radius:6px;padding:5px 10px;margin:4px 8px;cursor:pointer}
+:root[data-theme=dark] .sb-bin,:root[data-theme=dark] .sb-bin button:not(.sb-bin-restore,.sb-bin-remove),:root[data-theme=dark] button.sb-recycle{background:#202b40;color:#edf4ff;border-color:#455978}
+:root[data-theme=dark] .drawer-notice.sb-save-error:not(:empty),:root[data-theme=dark] #notice.sb-save-error:not(:empty),:root[data-theme=dark] .sb-bin .sb-bin-error:not(:empty),:root[data-theme=dark] .sb-trash-action{color:#ffccd0!important;background:#48212b!important;border-color:#c1616f}
+@media print{.sb-recycle,.sb-bin,.sb-trash-action{display:none!important}}
+
+/* Text on pale workspace cards, table headers and tinted planning entries. */
+:root[data-theme=light] :is(.suite-page,.portal-page) :is(
+ .suite-kicker,#customerCompany,.customer-storage-note,.offer-table thead th,
+ [data-storage-info],.documents-stat small,.report-storage-note,.inventory-notes,
+ .suite-breadcrumb,.intro,.ew-intro,.ew-folder small,.foot,#status.hint,
+ #cadHome .home-heading p,#cadHome .empty p,#cadHome button small,.storage-info
+),:root[data-theme=light] .portal-page p.muted,
+:root[data-theme=light] :is(.suite-offerten,.suite-schienenrechner,.suite-technik) footer:not(.sb-bin footer),
+:root[data-theme=light] .suite-offerten footer .footer-light{color:#485f77!important}
+:root[data-theme=light] .week-row .bright small{color:#334b66!important}
+:root[data-theme=light] body .documents-main .documents-stat small,
+:root[data-theme=light] body.suite-offerten footer > span:first-child{color:#485f77!important}
+:root[data-theme=light] .week-row .bright .booking-top>span>span{color:#334b66!important}
+.suite-offerten #offerOverview .sb-recycle{margin-left:auto}
+:root[data-theme=light] .suite-ew #status,
+:root[data-theme=light] .suite-aufbauabstaende .folder small{color:#485f77!important}
+:root[data-theme=light] .documents-stat small{opacity:1}
+:root[data-theme=light] .week-row .bright .booking-top>span:not(.clash){color:#334b66!important}
+:root[data-theme=light] .suite-offerten :is(#saved,#orderHint,.drawer .tabs button:not(.selected)){color:#485f77!important}
+:root[data-theme=light] .suite-offerten #saved.sb-save-error{color:#991830!important}
+:root[data-theme=dark] .suite-offerten #saved.sb-save-error{color:#ffabb2!important}
+.drawer-notice.sb-save-error:not(:empty)::before,#notice.sb-save-error:not(:empty)::before{content:"⚠ ";font-size:1.12em}
+.drawer .drawer-notice.sb-save-error{max-height:40dvh;overflow:auto}
+@media(max-width:680px){
+ .suite-offerten #offerOverview .heading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .suite-offerten #offerOverview .heading>div:first-child{grid-column:1/-1}
+ .suite-offerten #offerOverview .heading>button{width:100%;margin:0;min-width:0;white-space:normal;padding:7px}
+ .suite-offerten #offerOverview .heading>#new{order:1}
+ .suite-offerten #offerOverview .heading>.sb-recycle{order:2}
+}

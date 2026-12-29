@@ -10,7 +10,7 @@ import {weekday,firstOccurrence,kinds,fieldKinds,activities,activityKind,colours
 import {esc,fmt,personLabel,orderName,times,title} from './planning-view.mjs';
 import {initRepeat,plannedText,repeatFields,shiftButtons} from './planning-repeat.mjs';
 import {calendarOf,publicEvents} from './planning-hours.mjs';
-import {confirmMessage} from '../ui/locale-text.mjs';
+import {confirmMessage,uiText} from '../ui/locale-text.mjs';
 
 function overlapping(v,state,calendar) {
   const events=isAway(v.kind)?state.events:state.events.concat(publicEvents(calendar,v.staffIds));
@@ -536,7 +536,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
     };
     if (existing) $('remove').onclick=()=>{
       const question=event.weekdays?'Die ganze Serie für alle zugeteilten Personen löschen?':event.linked?'Zuteilung, Uhrzeiten und Notizen entfernen? Der Liefertermin im Auftrag bleibt erhalten.':'Diesen Einsatz für alle zugeteilten Personen löschen?';
-      if (confirmMessage(question)) submit(dialog,async()=>{await save('events',event,null);dialog.close();});
+      if (confirmMessage(uiText(question)+' ' +uiText('30 Tage im Papierkorb der Firma.'))) submit(dialog,async()=>{await save('events',event,null);dialog.close();});
     };
   }
   form.onsubmit=e=>{

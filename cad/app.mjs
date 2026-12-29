@@ -1,3 +1,4 @@
+import {mountRecycle,confirmTrash} from '../platform/recycle.mjs';
 import {openOutgoings,openCompanyTemplates} from './outgoings-ui.mjs';
 import {embeddedBus,pageBus,alignToBus} from './busbars.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
@@ -399,7 +400,7 @@ $('newProject').onclick=()=>showForm('Neues CAD-Projekt',[{key:'name',label:'Pro
 $('demoProject').onclick=async()=>{try{const d=demo();await database('save',d);docs.push(d);open(d);}catch(e){toast(e.message)}};
 $('projectSettings').onclick=()=>showForm('Projektdaten',['name','order','schema','customer','address','author','date','ratedCurrent'].map((key,i)=>({key,label:['Projektname','Auftrag','Schemanummer dieser Verteilung','Kunde','Objektadresse','Gezeichnet von','Datum','Bemessungsstrom der Verteilung (z. B. 100 A)'][i],value:doc[key],type:key==='date'?'date':'text'})).concat(projectLanguageField(doc.drawingLanguage)),data=>{if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');change(()=>Object.assign(doc,data));refreshTemplateLanguage();});
 $('projectSearch').oninput=home;
-$('projectList').onclick=async e=>{const button=e.target.closest('button');if(!button)return;const id=button.dataset.open||button.dataset.remove,d=docs.find(d=>d.id===id);if(!d)return;if(button.dataset.open)open(d);else if(confirm(`Projekt «${d.name}» löschen?`)){try{await database('delete',id);docs=docs.filter(d=>d.id!==id);home();}catch(e){toast(e.message)}}};
+$('projectList').onclick=async e=>{const button=e.target.closest('button');if(!button)return;const id=button.dataset.open||button.dataset.remove,d=docs.find(d=>d.id===id);if(!d)return;if(button.dataset.open)open(d);else if(await confirmTrash(d.name)){try{await database('delete',id);docs=docs.filter(d=>d.id!==id);home();}catch(e){toast(e.message)}}};
 $('backHome').onclick=async()=>{await flush();doc=null;wire=null;$('editor').hidden=true;$('cadHome').hidden=false;home();};
 $('backupProject').onclick=()=>download(new Blob([JSON.stringify(packProject(doc,others))],{type:'application/json'}),`${doc.order||doc.name} - CAD.json`);
 $('importProject').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>64*1024*1024)throw Error('Projektdatei zu gross (max. 64 MB).');const d=validateProject(JSON.parse(await f.text()));d.id=uid();d.name+=' (Import)';await database('save',d);docs.push(d);open(d);}catch(e){toast(e.message)}finally{$('importProject').value=''}};
@@ -807,3 +808,5 @@ $('terminalAssistant').onclick=()=>{
  ...(outputs.length?[{key:'connect',label:'Mit unteren Anschlüssen des gewählten Geräts verbinden',value:true,type:'checkbox'}]:[])
  ],data=>{if(!data.name.trim()||!Number.isInteger(data.start)||!Number.isInteger(data.count))throw Error('Bezeichnung und ganze Klemmennummern eingeben.');startAssembly({kind:'terminal-strip',sourceId:data.connect?source.id:null,settings:{name:data.name,start:data.start,count:data.count,spacing:data.spacing*MM,labels:data.labels.split(',').map(s=>s.trim())}});});
 };
+
+mountRecycle($('newProject'),'cad',async()=>{docs=await database('list');home();});

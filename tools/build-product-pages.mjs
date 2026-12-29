@@ -9,7 +9,7 @@ import {tools, initialFavourites} from '../platform/tools.mjs';
 const promoted = products.filter(p=>p.promote!==false);
 const symbol = p => tools[p.tool][3];
 const esc = v => String(v).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const logo = '<img class="sb-icon" src="/platform/schaltbase-icon.png" width="36" height="36" alt="">SchaltBase';
+const logo = '<img class="sb-icon" src="/platform/schaltbase-signatur.png" width="36" height="36" alt="">SchaltBase';
 const brand = `<a class="home-brand" href="/home.html" aria-label="SchaltBase Startseite">${logo}</a>`;
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 const groups = [
@@ -159,7 +159,7 @@ writeFileSync('home.html',home);
 mkdirSync('produkte',{recursive:true});
 for(const p of promoted){writeFileSync(`produkte/${p.id}.html`,`<!doctype html><html lang="de-CH">
 <head><meta charset="utf-8"><script src="../ui/theme.js"></script><link rel="stylesheet" href="../ui/theme.css"><link rel="stylesheet" href="../ui/language.css">
-<script type="module" src="../ui/language.mjs"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p.title} | SchaltBase</title><meta name="description" content="${esc(p.intro)}"><link rel="icon" href="/platform/schaltbase-icon.png"><link rel="stylesheet" href="/platform/public-nav.css"><link rel="stylesheet" href="/platform/workflow-demo.css"><link rel="stylesheet" href="/platform/product.css"></head>
+<script type="module" src="../ui/language.mjs"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p.title} | SchaltBase</title><meta name="description" content="${esc(p.intro)}"><link rel="icon" href="/platform/schaltbase-signatur.png"><link rel="stylesheet" href="/platform/public-nav.css"><link rel="stylesheet" href="/platform/workflow-demo.css"><link rel="stylesheet" href="/platform/product.css"></head>
 <body class="product-page" data-product="${p.id}" style="--product-accent:${p.accent};--product-soft:${p.soft}"><a class="skip-link" href="#inhalt">Zum Inhalt</a>${header}
 <main id="inhalt">
 <section class="product-hero">

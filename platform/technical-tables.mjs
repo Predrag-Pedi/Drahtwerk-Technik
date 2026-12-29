@@ -135,6 +135,7 @@ function drawWire() {
   else if (!pick) result.textContent = 'Kein eindeutiger passender Tabellenwert vorhanden. Steuerstrom-Angaben separat prüfen.';
   else result.replaceChildren(`Kleinster tabellierter Querschnitt für ${fmt(amps)} A`,
     element('strong', pick[0] + ' mm²'), element('small', pick[type==='normal'?1:2] + ' · nur Tabellenvergleich'));
+  byId('litRows').dataset.uiText='';
   byId('litRows').innerHTML = wireRows.map(([area, normal, special], i) =>
     `<tr class="${pick===wireRows[i]?'selected':''}"><td><b>${area} mm²</b></td><td class="${normal?'':'na'}">${normal||'–'}</td><td class="${special?'':'na'}">${special||'–'}</td></tr>`).join('');
 }

@@ -949,3 +949,19 @@ test('a planner without order access can undo removing an existing assignment wi
   assert.deepEqual(undo.data.events[0].staffIds,[a.id]);
   assert.equal(undo.data.events[0].revision,2);
 });
+
+test('deleted assignments are recoverable by the team without reusing an outdated revision',async t=>{
+ const {api,add}=await setup(t);
+ const member=await add(),bin='/api/company/recycle/planningEvents';
+ const created=await api('events','POST',{value:{...booking,staffIds:[member.id]},revision:0});
+ assert.equal(created.status,201);
+ const event=created.data.events.find(e=>e.title===booking.title);
+ assert.equal((await api('events/'+event.id,'DELETE',{revision:event.revision})).status,200);
+ const trash=await api(bin);
+ assert.equal(trash.data.length,1);
+ const result=await api(bin,'POST',{token:trash.data[0].token});
+ assert.equal(result.status,200,result.data.error);
+ const restored=(await api()).data.events.find(e=>e.id===event.id);
+ assert.equal(restored.revision,event.revision+1);
+ assert.deepEqual((await api(bin)).data,[]);
+});

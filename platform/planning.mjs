@@ -1,3 +1,4 @@
+import {mountRecycle} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
 import {findStaff} from './planning-finder.mjs';
 import {openReservation} from './planning-vehicle.mjs';
@@ -446,3 +447,5 @@ document.addEventListener('schaltbase-languagechange',render);
 window.addEventListener('focus',()=>load(true));
 setInterval(()=>{if (!document.hidden) load(true);},60000);
 load();
+
+mountRecycle($('copyWeek'),'planningEvents',()=>load());
