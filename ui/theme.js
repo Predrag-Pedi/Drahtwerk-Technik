@@ -115,7 +115,10 @@
     if (!opener.getClientRects().length) return close(false);
     const box = opener.getBoundingClientRect();
     panel.style.left = Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, box.right - panel.offsetWidth)) + 'px';
-    panel.style.top = Math.max(8, Math.min(innerHeight - panel.offsetHeight - 8, box.bottom + 7)) + 'px';
+    const below = box.bottom + 7;
+    const above = box.top - panel.offsetHeight - 7;
+    const top = below + panel.offsetHeight + 8 > innerHeight && above >= 8 ? above : below;
+    panel.style.top = Math.max(8, Math.min(innerHeight - panel.offsetHeight - 8, top)) + 'px';
   }
   function show(button) {
     if (opener === button) return close(true);

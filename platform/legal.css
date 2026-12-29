@@ -1,0 +1,30 @@
+.legal-head {background:linear-gradient(110deg,var(--paper),var(--theme-blue-soft,#e8f2ff));border-bottom:1px solid var(--line);padding-block:clamp(34px,4vw,64px)}
+.legal-head h1 {font-size:clamp(32px,4.3vw,60px);hyphens:auto;letter-spacing:-.05em}
+.legal-head p:last-child {color:var(--muted);font-size:clamp(16px,1.3vw,19px);max-width:66ch;margin-top:15px;text-wrap:pretty}
+.legal-draft {background:var(--theme-raised,#fff);color:var(--muted);border:1px solid var(--line);font-size:12px;letter-spacing:0;text-transform:none;padding:2px 10px;border-radius:6px;margin-left:3px}
+.legal-layout {display:grid;grid-template-columns:minmax(190px,22%) minmax(0,760px);gap:7%;align-items:start;padding-block:clamp(36px,4vw,64px)}
+.legal-nav {position:sticky;top:calc(var(--nav-height) + 28px);display:grid;gap:4px;font-size:15px;font-weight:600}
+.legal-nav a {display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:8px;padding:12px 16px}
+.legal-nav a[aria-current],.legal-nav a:hover {background:var(--theme-blue-soft,#ebf3ff);color:var(--blue)}
+.legal-nav a[aria-current]::after {content:'';border:solid currentColor;border-width:2px 2px 0 0;width:7px;height:7px;transform:rotate(45deg)}
+.legal-copy h2 {font-size:clamp(22px,2vw,28px);margin-bottom:14px;letter-spacing:-.03em;line-height:1.22}
+.legal-copy p,.legal-copy address {font-size:clamp(16px,1.18vw,18px);line-height:1.65;color:var(--muted);text-wrap:pretty}
+.legal-copy section+section {border-top:1px solid var(--line);margin-top:30px;padding-top:30px}
+.legal-copy p+p {margin-top:12px}
+.legal-copy address {display:grid;justify-items:start;font-style:normal}
+.legal-copy address strong {color:var(--ink)}
+.legal-copy a {display:inline-block;margin-top:8px;color:var(--blue);font-weight:600;text-underline-offset:4px}
+.legal-copy a:hover {text-decoration:underline}
+.legal-page .home-footer {border-top:1px solid var(--line)}
+@media(max-width:760px) {
+  .legal-layout {grid-template-columns:minmax(0,1fr);gap:26px;padding-top:18px}
+  .legal-nav {position:static;display:flex;flex-wrap:wrap;font-size:14px}
+  .legal-nav a {padding:10px}
+  .legal-nav a[aria-current]::after {display:none}
+}
+@media print {
+  .home-header,.home-footer,.legal-nav {display:none}
+  .legal-head {padding-block:18px}
+  .legal-layout {display:block;padding-block:18px}
+  .legal-copy section {break-inside:avoid}
+}

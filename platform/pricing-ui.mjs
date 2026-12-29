@@ -19,7 +19,7 @@ function contact(q,trial=false){
  if(trial)return '<button type="button" class="price-link" data-demo-request>Demo anfragen</button>';
  const request='Offerte anfragen';
  const body=`Guten Tag SchaltBase\n\nWir möchten eine Offerte für folgendes Paket anfragen.\n\n${q.name} · ${q.users} aktive Konten · ${q.seats} Plätze\n${features(q).join(', ')}\n${q.annual?'Jährliche Vorauszahlung':'Monatliche Zahlung'} · ${money(q.total)} exkl. MWST\n\nBetrieb\nKontaktperson\n`;
- return `<a class="button primary" href="mailto:Info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+q.name)}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
+ return `<a class="button primary" href="mailto:info@schaltbase.ch?subject=${encodeURIComponent('SchaltBase · '+request+' · '+q.name)}&amp;body=${encodeURIComponent(body)}">${request}</a>`;
 }
 function rate(q){
  return `<div class="price-rate"><strong>${cost(q.equivalent)}</strong> <span>/ Monat</span></div>
@@ -157,5 +157,5 @@ requestJSON('/api/pricing',{credentials:'omit',cache:'no-store'},{timeoutMs:1000
  if(location.hash==='#preise')document.getElementById('preise').scrollIntoView();
 }).catch(()=>{
  period.hidden=true;
- calculator.innerHTML='<p>Preise konnten nicht geladen werden. <a class="price-link" href="mailto:Info@schaltbase.ch">Offerte anfragen</a></p>';
+ calculator.innerHTML='<p>Preise konnten nicht geladen werden. <a class="price-link" href="mailto:info@schaltbase.ch">Offerte anfragen</a></p>';
 });
