@@ -188,7 +188,7 @@ async function handleAction(e){const action=e.target.closest('[data-action]');if
  if(kind==='company-open'){await api('/session/company',{method:'POST',body:{companyId:id}});location.assign('/portal.html?section=users');}
  if(kind==='demo-new'||kind==='company-new'||kind==='company-edit'||kind==='company-prefix'){
   const c=admin.companies.find(c=>c.id===id)||{name:'',planId:'price:'+admin.pricing.packages[0].id,startsOn:swissDay(),endsOn:swissDay(new Date(Date.now()+30*86400000)),enabled:true,seats:admin.pricing.included};
-  if(kind==='demo-new')Object.assign(c,{planId:demoPlan.id,endsOn:demoEnd(c.startsOn,30),seats:demoPlan.seats});
+  if(kind==='demo-new')Object.assign(c,{planId:demoPlan.id,endsOn:demoEnd(c.startsOn),seats:demoPlan.seats});
   modal('Betrieb & Lizenz',`<div class="grid">${field('name','Interner Betriebsname',c.name,'text',true)}${select('planId','Abomodell',licenceOptions(admin,c),c.planId)}${field('startsOn','Gültig ab',c.startsOn,'date',true)}${field('endsOn','Gültig bis einschliesslich',c.endsOn,'date',true)}${field('seats','Benutzerplätze',c.seats,'number',true)}${check('enabled','Betrieb freigeschaltet',c.enabled)}</div><section data-ui-text id="contract"></section>${prefixFields(c,esc)}`,async f=>{await api('/admin/companies',{method:'POST',body:{...(id?{id}:{}),name:f.get('name'),...licenceData(),startsOn:f.get('startsOn'),endsOn:f.get('endsOn'),enabled:f.has('enabled'),...prefixData()}});await done('Betrieb und Lizenz gespeichert.');});
   const licenceData=wireLicence($('editForm'),admin,c,esc);
   const prefixData=wirePrefix($('editForm'),c,admin,esc);

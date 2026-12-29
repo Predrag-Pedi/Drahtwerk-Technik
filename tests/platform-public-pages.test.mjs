@@ -121,7 +121,7 @@ test('public pages and assets are accessible while tool applications require a l
     assert.equal(tool.headers.location,'/login.html',p.app);
   }
   for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg',
-    '/platform/legal.css','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
+    '/platform/legal.css','/platform/schaltbase-predrag.jpg','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
     assert.equal((await get(url)).status,200,url);
   }
 });

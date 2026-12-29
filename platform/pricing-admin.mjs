@@ -3,7 +3,7 @@ import {uiText} from '../ui/locale-text.mjs';
 import {demoPlan} from './model.mjs';
 
 // Calendar days, inclusive, independent of Swiss summer time.
-export function demoEnd(start,days){
+export function demoEnd(start,days=14){
  const date=new Date(start+'T00:00:00Z');
  if(!Number.isFinite(+date)||!Number.isInteger(days)||days<1||days>3650)return '';
  date.setUTCDate(date.getUTCDate()+days-1);
@@ -155,7 +155,7 @@ export function wireLicence(form,admin,company,esc){
   }
   if(demo){
    nonDemoEnd=end.value;
-   if(!initial)end.value=trialEnd||demoEnd(form.elements.startsOn.value,30);
+   if(!initial)end.value=trialEnd||demoEnd(form.elements.startsOn.value);
    demoDuration(form,box);
   }else if(retain){
    seats.value=old.seats;

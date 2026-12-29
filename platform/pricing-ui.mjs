@@ -18,7 +18,7 @@ const title=p=>`<span translate="no">${escape(planName(p))}</span>`;
 const cost=price=>`<span translate="no">${money(price)}</span>`;
 const features=p=>[...p.modules.map(k=>toolNames[k]),...(planAllows(p,'customers')?['Kundenstamm']:[])];
 function contact(q,trial=false){
- if(trial)return '<button type="button" class="price-link" data-demo-request>Demo anfragen</button>';
+ if(trial)return '<button type="button" class="price-link" data-demo-request>14-Tage-Demo anfragen</button>';
  const request=uiText('Offerte anfragen');
  const body=[uiText('Guten Tag SchaltBase'),'',uiText('Wir möchten eine Offerte für folgendes Paket anfragen.'),'',
   planName(q)+' · '+q.users+' '+uiText('aktive Konten')+' · '+q.seats+' '+uiText('Plätze'),
@@ -87,7 +87,7 @@ function start(c){
   }).join('')}</div>
   <div class="price-foot"><span>Du möchtest nur bestimmte Werkzeuge?</span>
    <button class="price-link" data-build type="button">${title(c.custom)} <span>zusammenstellen</span> →</button>
-   <button class="price-link" type="button" data-demo-request>Demo anfragen</button></div>`;
+   <button class="price-link" type="button" data-demo-request>14-Tage-Demo anfragen</button></div>`;
  }
  function updateCustom(){
   const modules=[...chosen];
