@@ -1,3 +1,4 @@
+import {mountRecycle,confirmTrash} from '../platform/recycle.mjs';
 import {action,dialog,el,textField,selectField} from './plan-dialog.mjs';
 import {svgPage} from './render.mjs?v=20261222';
 import {parseOutgoings,planOutgoings} from './outgoings.mjs';
@@ -150,7 +151,7 @@ export function openCompanyTemplates(doc,sheet,selection,apply){
   const bar=el('div',null,'outgoing-bar'),heading=el('strong',active.name);
   heading.translate=false;bar.append(heading);
   if(writable)bar.append(action('Löschen',async()=>{
-   if(busy||!confirmMessage(`Vorlage „${active.name}“ löschen? Bestehende Zeichnungen bleiben erhalten.`))return;
+   if(busy||!await confirmTrash(active.name))return;
    lock(true);
    try{await companyTemplates('delete',active.id);records=records.filter(r=>r.id!==active.id);render();}
    catch(e){error.textContent=e.message;}
@@ -181,6 +182,7 @@ export function openCompanyTemplates(doc,sheet,selection,apply){
  }
  left.append(status,list);
  if(writable)left.append(source.field,name.field,hint('Geräte, Leitungen und eingegebene Texte werden übernommen. Projektkopf und Verweise auf andere Blätter bleiben im Projekt.'),save);
+ mountRecycle(save,'cadTemplates',async()=>{records=await companyTemplates('list');render();});
  if(writable)footer.append(insert);
  lock(true);show();
  companyTemplates('list').then(data=>{records=data;render();}).catch(e=>{error.textContent=e.message;status.textContent='Vorlagen nicht geladen.';});

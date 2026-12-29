@@ -1,7 +1,8 @@
+import {mountRecycle,confirmTrash} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
 import {pickLeader} from './project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
-import {can,account,listRecords,writeRecord} from './client.mjs';
+import {can,account,listRecords,writeRecord,deleteRecord} from './client.mjs';
 import {customerFields,contactFields,validateCustomer} from './customers-model.mjs';
 
 const $=id=>document.getElementById(id);
@@ -76,7 +77,16 @@ function renderEditor(){
   collect();current.value.contacts.push({id:crypto.randomUUID(),name:''});renderEditor();changed();
   $('customerForm').elements.namedItem(`contact_${current.value.contacts.length-1}_name`).focus();
  };
- const archive=$('archiveCustomer');if(archive)archive.onclick=async()=>{
+ const archive=$('archiveCustomer');
+ if(archive&&writable()&&rows.some(r=>r.id===current.id)){
+  const trash=document.createElement('button');trash.type='button';trash.className='sb-trash-action';trash.textContent='Löschen';archive.after(trash);
+  trash.onclick=async()=>{
+   if(busy||!await confirmTrash([c.number,c.name].filter(Boolean).join(' · ')))return;
+   try{busy=true;await deleteRecord('customers',current.id);dirty=false;busy=false;closeCustomer();await load();}
+   catch(error){notice(error.message,true);}finally{busy=false;}
+  };
+ }
+ if(archive)archive.onclick=async()=>{
   if(busy||!writable())return;collect();
   if(!confirm(c.archived?'Diesen Kunden wieder zur Auswahl anbieten?':'Diesen Kunden archivieren? Bestehende Dokumente bleiben erhalten.'))return;
   await save({...current.value,archived:!current.value.archived});
@@ -148,3 +158,5 @@ $('customerEditor').addEventListener('cancel',event=>{event.preventDefault();clo
 $('customerSearch').oninput=list;$('customerArchived').onchange=list;$('refreshCustomers').onclick=load;
 window.addEventListener('beforeunload',event=>{if(dirty||busy){event.preventDefault();event.returnValue='';}});
 await load();
+
+mountRecycle($('refreshCustomers'),'customers',load);

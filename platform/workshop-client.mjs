@@ -19,7 +19,14 @@ export function templateNotice(tool, result, error = '', notice = document.getEl
     text.dataset.uiText = '';
     text.textContent = result.source === 'company' ? 'Eigene Firmenvorlage' :
       tool === 'smissline' ? 'ABB SMISSLINE TP · 2CCC451027C0106 · 1.1/36' : 'Gemeinsamer Standard';
-  } else text.textContent = (result.source === 'company' ? 'Firmenvorlage · ' + account.company.name : 'Gemeinsamer Standard') + ' · ' + templateTools[tool];
+  } else {
+    text.dataset.uiText='';
+    if(result.source==='company'){
+      const company=document.createElement('span');company.translate=false;company.textContent=account.company.name;
+      text.append('Firmenvorlage',' · ',company);
+    }else text.append('Gemeinsamer Standard');
+    text.append(' · ',templateTools[tool]);
+  }
   if (error) notice.setAttribute('role', 'alert');
   notice.append(text);
   if (error) {

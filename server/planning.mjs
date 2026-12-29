@@ -1,3 +1,4 @@
+import {retain} from './recycle.mjs';
 import {recordChanges,saveTrackedRecord} from './changes.mjs';
 import {bookingUndo} from './planning-undo.mjs';
 import {randomUUID} from 'node:crypto';
@@ -123,13 +124,13 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       ...(writer?{accounts:[...accounts.values()]}:{})};
   }
 
-  function save(s,area,id,value,revision,quota) {
+  function save(s,area,id,value,revision,quota,restoredId) {
     const data=JSON.stringify(value),company=s.company.id;
     const previous=revision&&db.prepare('SELECT data,length(CAST(data AS BLOB)) AS bytes FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
     const size=quota??{bytes:companyStorageBytes(db,company)};
     size.bytes+=Buffer.byteLength(data)-(previous?.bytes||0);
     if (size.bytes>companyStorageLimit) fail(413,'Speichergrenze des Betriebs erreicht.');
-    saveTrackedRecord(db,s,clock,area,id,previous,value,data,revision+1);
+    saveTrackedRecord(db,s,clock,area,id,previous,value,data,revision+1,restoredId);
   }
 
   function importAccounts(s,ids) {
@@ -225,6 +226,8 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     if (id && !previous) fail(404,'Eintrag nicht gefunden.');
     if ((previous?.revision||0)!==input.revision) stale();
     if (method==='DELETE') {
+      const stored=db.prepare('SELECT data,revision FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
+      retain(db,s,clock,area,id,stored);
       db.prepare('DELETE FROM records WHERE company_id=? AND area=? AND id=?').run(company,area,id);
       recordChanges(db,s,clock,area,id,JSON.stringify(previous),undefined);
       audit(db,s.user.id,company,'planning.deleted',id);
@@ -310,7 +313,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     return eventId;
   }
 
-  return async function handle({req,res,s,path,method}) {
+  async function handle({req,res,s,path,method}) {
     // A personal view never changes the shared schedule or the user's permissions.
     if (path===base+'/view' && method==='PUT') {
       const input=await body(req,512*1024);
@@ -359,4 +362,28 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     }
     json(res,result,method==='POST'?201:200);
   };
+
+  handle.restoreEvent=(s,row,value)=>{
+    const state=snapshot(s),calendar=calendarOf(state);
+    if(db.prepare("SELECT 1 FROM records WHERE company_id=? AND area='planningEvents' AND id=?").get(s.company.id,row.record_id))stale();
+    if(value.orderId){
+      requireArea(s,'orders');
+      const order=state.orders.find(o=>o.id===value.orderId);
+      if(!order||order.status==='cancelled'||value.plantId&&!order.plants.some(p=>p.id===value.plantId))fail(409,'Auftrag oder Anlage ist nicht verfügbar.');
+      if(value.linked){
+        if(!order.deliveryDate||state.events.some(e=>e.linked&&e.orderId===order.id&&e.revision))stale();
+        value.start=value.end=order.deliveryDate;
+      }
+    }
+    const event=validateBooking(value,state.staff,null,calendar.holidays);
+    if(event.statusId&&!state.resources.statuses.some(t=>t.id===event.statusId))fail(409,'Unbekannter Lieferstatus.');
+    if(event.vehicleId&&!state.resources.vehicles.some(v=>v.id===event.vehicleId&&!v.retired))fail(409,'Fahrzeug nicht verfügbar.');
+    const others=state.events.filter(e=>!(event.linked&&e.linked&&e.orderId===event.orderId&&!e.revision));
+    if(vehicleConflict(event,others,calendar.holidays)||plantConflict(event,others,calendar.holidays)||
+      conflicts(event,isAway(event.kind)?others:others.concat(publicEvents(calendar,event.staffIds)),calendar.holidays).length)
+      fail(409,'Doppelbelegung. Bitte die Planung prüfen.');
+    save(s,'planningEvents',row.record_id,event,row.revision,undefined,row.record_id);
+    undo.discard(s.company.id);
+  };
+  return handle;
 }

@@ -1,4 +1,6 @@
 export const actionLabels={
+ 'record.trashed':'In den Papierkorb verschoben',
+ 'record.restored':'Wiederhergestellt',
  'catalog.imported':'Artikel importiert',
  'company.managementSelected':'Betrieb in der Verwaltung ausgewählt',
  'company.profile':'Firmendaten geändert',

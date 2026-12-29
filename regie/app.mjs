@@ -1,3 +1,4 @@
+import {mountRecycle,confirmTrash,watchList} from '../platform/recycle.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
@@ -11,7 +12,7 @@ const labels={draft:'Entwurf',signed:'Unterschrieben',invoiced:'Abgerechnet'},fm
 let records=[],current=null,id=null,dirty=false,busy=false,signaturePad=null;
 const writable=()=>can('reports',true),editable=()=>writable()&&!reportIsSigned(current);
 const message=(s,error=false)=>{for(const key of ['reportStatus','reportEditorStatus']){$(key).textContent=s;$(key).classList.toggle('error',error);}};
-const newReport=()=>({version:1,status:'draft',number:'R-'+swissDay().replaceAll('-','')+'-'+crypto.randomUUID().slice(0,6).toUpperCase(),date:swissDay(),customer:'',customerAddress:'',contact:'',location:'',project:'',employee:account?.user.name||'',km:0,travelHours:0,expenses:0,completed:true,notes:'',work:[{date:swissDay(),employee:account?.user.name||'',activity:'',hours:0}],materials:[]});
+const newReport=()=>({version:1,status:'draft',number:'',date:swissDay(),customer:'',customerAddress:'',contact:'',location:'',project:'',employee:account?.user.name||'',km:0,travelHours:0,expenses:0,completed:true,notes:'',work:[{date:swissDay(),employee:account?.user.name||'',activity:'',hours:0}],materials:[]});
 let orders=[],ordersUnavailable=false;
 async function loadOrders(){
  if(!can('orders')||!writable())return;
@@ -109,9 +110,12 @@ async function fresh(order,source){
     if(!can('orders')){delete current.orderId;delete current.orderNumber;}
    }else current=order?withOrder(base,order):base;
    delete current.allocation;
-   if(result.enabled){current.number='';current.numberAssigned=true;current.allocation=result;}
-   id=newId;dirty=true;form();showEditor();
-   message(source?'Neue Kopie erstellt. Änderungen benötigen eine neue Kundenunterschrift.':'Neuer Entwurf · noch nicht gespeichert.');
+   current.number='';current.numberAssigned=true;current.allocation={...result,autoReport:true};
+   id=newId;dirty=true;
+   form();showEditor();
+   await save(validateReport(current));
+   if(order)history.replaceState(null,'',location.pathname+'?id='+encodeURIComponent(id));
+   message(source?'Neue Kopie erstellt. Änderungen benötigen eine neue Kundenunterschrift.':'Entwurf im Betrieb gespeichert.');
   });
  }catch{/* run already displays the error */}
 }
@@ -129,7 +133,7 @@ $('reportForm').addEventListener('input',e=>{if(e.target.name==='orderId')return
 $('reportForm').addEventListener('click',e=>{if(busy||!editable())return;const b=e.target.closest('button');if(!b)return;current=collect();if(b.id==='addWork')current.work.push({date:current.date,employee:current.employee,activity:'',hours:0});else if(b.id==='addMaterial')current.materials.push({article:'',description:'',quantity:1,unit:'Stk.'});else if(b.dataset.removeWork!==undefined)current.work.splice(Number(b.dataset.removeWork),1);else if(b.dataset.removeMaterial!==undefined)current.materials.splice(Number(b.dataset.removeMaterial),1);else return;dirty=true;form();});
 $('saveReport').onclick=()=>run(async()=>{await save(validateReport(collect()));}).catch(()=>{});
 $('copyReport').onclick=()=>fresh(null,structuredClone(collect()));
-$('deleteReport').onclick=()=>{if(!editable()||!confirm('Diesen Entwurf endgültig entfernen?'))return;run(async()=>{await deleteRecord('reports',id);current=null;id=null;dirty=false;records=await listRecords('reports');form();list();message('Entwurf entfernt.');}).catch(()=>{});};
+$('deleteReport').onclick=async()=>{if(!editable()||!await confirmTrash([current.number,current.project].filter(Boolean).join(' · ')))return;run(async()=>{await deleteRecord('reports',id);current=null;id=null;dirty=false;records=await listRecords('reports');form();list();message('Entwurf entfernt.');}).catch(()=>{});};
 $('invoiceReport').onclick=()=>run(()=>save({...current,status:current.status==='invoiced'?'signed':'invoiced'})).catch(()=>{});
 $('reloadReports').onclick=()=>{if(!leave())return;run(async()=>{await loadOrders();records=await listRecords('reports');if(id)current=await readRecord('reports',id);dirty=false;form();list();message('Aktueller Stand geladen.');}).catch(()=>{});};
 // Normalised vector strokes survive resizing and remain crisp in the PDF/print output.
@@ -169,3 +173,10 @@ else if(account&&can('reports')){for(const k of ['newReport','newReportEmpty'])$
  }
  if(params.has('id')||params.has('order'))history.replaceState(null,'',location.pathname);
 }catch(e){$('reportList').replaceChildren();message(e.message,true);}}
+
+async function sharedReports(){
+ if(busy||current)return false;
+ return run(async()=>{records=await listRecords('reports');list();});
+}
+mountRecycle($('reloadReports'),'reports',sharedReports);
+watchList('reports',()=>!current&&!busy,sharedReports);

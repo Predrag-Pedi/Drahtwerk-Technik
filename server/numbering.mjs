@@ -51,11 +51,23 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
  }
 
  // Caller owns the same transaction as the order, stock booking or reservation.
- function allocate(s,kind,id,leaderId,offer){
+ function allocate(s,kind,id,leaderId,offer,autoReport=false){
   const company=s.company.id,prior=reserved.get(company,kind,id);
   if(prior)return prior.number;
   const config=settings(company).value,setting=config[kind];
-  if(!setting.enabled)return null;
+  if(!setting.enabled){
+   if(kind!=='report'||!autoReport)return null;
+   // Legacy companies without a report series keep their date prefix. Allocate
+   // centrally instead of guessing a random suffix in the browser.
+   const day=swissDay(new Date(clock())).replaceAll('-','');
+   const prefix='R-'+day+'-',scope='fallback:'+day,used=usedNumbers(db,company,kind);
+   let serial=series.get(company,kind,scope)?.next||1,number;
+   do{number=prefix+String(serial++).padStart(5,'0');}
+   while(used.has(normal(number))||occupied.get(company,kind,number));
+   db.prepare('INSERT INTO document_numbers(company_id,kind,number,document_id) VALUES (?,?,?,?)').run(company,kind,number,id);
+   db.prepare('INSERT INTO document_series VALUES (?,?,?,?) ON CONFLICT(company_id,kind,scope) DO UPDATE SET next=excluded.next').run(company,kind,scope,serial);
+   return number;
+  }
   let leader=resolveLeader(db,company,setting,leaderId);
   if(setting.mode==='plain'&&leaderId&&['offer','order'].includes(kind)){
    leader=leadersFor(db,company).find(l=>l.id===leaderId);

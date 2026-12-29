@@ -1,5 +1,6 @@
+import {mountRecycle,confirmTrash} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
-import {confirmMessage as confirm} from '../ui/locale-text.mjs';
+import {uiText,confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {isBusbarTable} from './busbars.mjs';
 import {busbarEditor, newBusbar, updatePosition, checkPositions, syncCopperVisibility} from './busbar-editor.mjs';
 import {account, api} from './client.mjs';
@@ -101,6 +102,8 @@ export function mountWorkshopEditor(root) {
       <p class="muted">${esc(account.company.name)} · Anpassungen gelten für alle berechtigten Mitarbeitenden dieses Betriebs. Ohne eigene Vorlage wird der aktuelle Standard verwendet.</p>
       <p class="ws-message" data-ws-message role="status"></p><form data-ws-form ${technical ? 'novalidate' : ''}>${fields}
       <div class="ws-footer">${editable()?'<button class="primary" type="submit">Firmenvorlage speichern</button>'+btn('Auf Standard zurücksetzen','reset'): '<span>Du hast für dieses Werkzeug nur Leserechte.</span>'}${btn('Gespeicherten Stand neu laden','reload','','data-ws-view')}</div></form>`;
+    const bin=mountRecycle(root.querySelector('.ws-footer [type=submit]'),'workshop-'+tool,load,'Gelöschte anzeigen',tool);
+    if(bin)bin.addEventListener('click',event=>{if(!canLeave())event.stopImmediatePropagation();},true);
     changeNotice(root.querySelector('.ws-context'),tool);
     if (tool === 'copper') syncCopperVisibility(root, draft.rows);
     lock();
@@ -164,12 +167,12 @@ export function mountWorkshopEditor(root) {
       if(kind==='reset'){
         const question = isBusbarTable(tool) ? 'Diese Tabelle auf den gemeinsamen Standard zurücksetzen?' :
           'Eigene Vorlage für «'+templateTools[tool]+'» verwerfen und künftig wieder den gemeinsamen Standard verwenden? Hochgeladene Dateien bleiben in der Dateiverwaltung.';
-        if (!confirm(question)) return;
+        if (!confirm(uiText(question)+' '+uiText('Die eigene Vorlage bleibt 30 Tage im Papierkorb.'))) return;
         busy=true;lock();result=await api(endpoint(),{method:'DELETE',body:{revision:result.revision}});draft=cloneTemplate(result.value);dirty=false;folderIndex=0;profileIndex=0;render();message('Gemeinsamer Standard wiederhergestellt.');return;
       }
       if(kind==='file-delete'){
-        const file=files.find(f=>f.id===index);if(!file||!confirm('«'+file.name+'» endgültig aus dem Betriebsspeicher löschen?'))return;
-        busy=true;lock();await api(endpoint()+'/files/'+index,{method:'DELETE',body:{}});files=files.filter(f=>f.id!==index);if(usage)usage.usedBytes-=file.size;render();message('Datei gelöscht.');return;
+        const file=files.find(f=>f.id===index);if(!file||!await confirmTrash(file.name))return;
+        busy=true;lock();await api(endpoint()+'/files/'+index,{method:'DELETE',body:{}});files=files.filter(f=>f.id!==index);render();message('Datei gelöscht.');return;
       }
       if(kind==='profile-add'){
         const depth=Number(root.querySelector('[data-ws-new-depth]').value);

@@ -1,8 +1,9 @@
+import {mountRecycle,confirmTrash,watchList} from '../platform/recycle.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
 import {documentAction,mayMail} from './document-mail.mjs?v=20261223-2';
 import {projectView} from '../platform/project-view.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
-import {confirmMessage as confirm} from '../ui/locale-text.mjs';
+import {uiText,confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {mountMaterialActions,updateStockPreview,addCutEditor,refreshStock,stockBadge} from './materials-ui.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
 import {rememberDocument,savedLabel,serverMode,api,can} from '../platform/client.mjs';
@@ -16,24 +17,29 @@ import {isVSAS} from './vsas.mjs?v=20261110-9';
 import {workspace} from './workspace.mjs?v=20261110-1';
 import {ownArticle,articleSnapshot,validateArticle,articleMinutes} from './articles.mjs?v=20261111-6';
 import {OFFER_STATUSES,offerStatus,uid,offer,plant,part,money,number,line,totals,description,offerText,parseCSV,catalogRows,validateOffer} from './core.mjs?v=20261111-16';
-import {read,write} from './storage.mjs?v=20261125-1';
+import {read,write,patchOffers} from './storage.mjs?v=20261125-1';
 import {offerCollection} from './collection.mjs?v=20261223';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let doc,catalog=[],importedCatalog=[],ownCatalog=[],editingArticle=null,detailArticle=null,selectedPlant,selectedPart,limit=30,csvRows=null;
 const projects=projectView('offers',renderOffers);
-const offers=offerCollection({read:()=>read('offers'),write:value=>write('offers',value)});
+const offers=offerCollection({patch:patchOffers,read:()=>read('offers'),write:value=>write('offers',value)});
 let catalogLoaded=false, catalogLoading=false;
 let replacingPosition=null;
 let linkedOrders=[],orderBusy=false;
 $('catalogDrawer').addEventListener('toggle',()=>{if($('catalogDrawer').open)changeNotice($('createArticle').parentElement,'catalog');});
 const panels=workspace({onClose:()=>{if(!$('catalogDrawer').open||!$('partDrawer').open)replacingPosition=null;renderOffers();}});
-const notice=t=>panels.notify(t);
+const notice=(t,failed=false)=>panels.notify(t,failed);
 const currentPlant=()=>doc.plants.find(p=>p.id===selectedPlant),currentPart=()=>currentPlant().parts.find(p=>p.id===selectedPart);
 async function save(){
  if(!offers.ready||!can('offers',true))return false;
- renderOffers();$('saved').textContent='Speichert …';
+ renderOffers();$('saved').classList.remove('sb-save-error');$('saved').textContent='Speichert …';
  try{await offers.save();if(!offers.pending)$('saved').textContent=savedLabel();return true;}
- catch(error){$('saved').textContent='Nicht gespeichert';notice('Speichern fehlgeschlagen: '+error.message+' Bitte die Offerte über «Offerte sichern» herunterladen.');return false;}
+ catch(error){
+  $('saved').classList.add('sb-save-error');
+  $('saved').textContent='Nicht gespeichert';
+  notice(uiText('Speichern fehlgeschlagen.')+' '+uiText(error.message),true);
+  return false;
+ }
 }
 function download(name,content,type='application/json'){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 const filename=()=>[doc.number||'Offerte',doc.project||doc.customer||'Angebot'].join(' - ').replace(/[^\p{L}\p{N} ._-]/gu,'_');
@@ -48,8 +54,8 @@ function form(root,obj,fields,onchange){root.replaceChildren();for(const [key,ti
  obj[key]=input.value;
  }notice('');onchange?.();save();};l.append(input);root.append(l);}}
 function subtotal(items){try{return 'CHF '+money(items.reduce((n,i)=>n+line(i,doc).total,0));}catch{return 'Preis offen';}}
-function renderOffers(){if(!offers.ready||!$('offerList'))return;const q=$('offerSearch').value.toLowerCase();const shown=offers.documents.filter(d=>projects.matches(d.id)&&[d.number,d.customer,d.project,projects.label(d.id),OFFER_STATUSES[offerStatus(d.status)]].join(' ').toLowerCase().includes(q));$('offerCount').textContent=offers.documents.length;$('plantCount').textContent=offers.documents.reduce((n,d)=>n+d.plants.length,0);$('articleCount').textContent=catalogLoaded?catalog.length:'…';$('resultCount').textContent=shown.length;
- $('offerList').innerHTML=shown.length?'<div class="scroll"><table class="offer-table"><thead><tr><th>OFFERTEN / OBJEKT</th><th>ERSTELLT</th><th>KUNDE</th><th class="amount-cell">TOTAL EXKL. MWST</th><th class="amount-cell gross-cell">TOTAL INKL. MWST</th></tr></thead><tbody>'+shown.map(d=>{let total,gross;try{const t=totals(d);total='CHF '+money(t.total);gross='CHF '+money(t.gross);}catch{total=gross='Preis offen';}return `<tr class="offer-status-row status-${offerStatus(d.status)}"><td><button class="offer-open" data-offer="${d.id}"><span class="offer-document" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="offer-identity"><span class="offer-number">${esc(d.number||'Ohne Nummer')}</span><span class="offer-sub">${esc(d.project||'Neues Objekt')}</span>${projects.label(d.id)?'<small class="project-line" translate="no">'+esc(projects.label(d.id))+'</small>':''}</span><span class="offer-status status-${offerStatus(d.status)}">${OFFER_STATUSES[offerStatus(d.status)]}</span></button></td><td class="date-cell">${esc(/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date.split('-').reverse().join('.'):d.date)}</td><td>${esc(d.customer||'–')}</td><td class="amount-cell"><span class="table-amount">${total}</span></td><td class="amount-cell gross-cell"><span class="table-amount">${gross}</span><span class="row-arrow" aria-hidden="true">↗</span></td></tr>`;}).join('')+'</tbody></table></div>':'<div class="empty offer-empty"><div class="empty-art" aria-hidden="true"><div class="empty-sheet"><span></span><i></i><i></i><i></i><b>+</b></div></div><p class="eyebrow">'+(offers.documents.length?'SUCHE ANPASSEN':'BEREIT FÜR DEIN NÄCHSTES PROJEKT')+'</p><h3>'+(offers.documents.length?'Keine passende Offerte':'Hier beginnt deine nächste Offerte.')+'</h3><p>'+(offers.documents.length?'Versuche eine andere Nummer, einen Kunden oder ein Objekt.':'Erstelle dein Angebot, gliedere deine Anlagen und füge Artikel hinzu.')+'</p><button class="primary" id="emptyAction">'+(offers.documents.length?'Alle Offerten anzeigen':'Erste Offerte erstellen <span aria-hidden="true">→</span>')+'</button></div>';
+function renderOffers(){if(!offers.ready||!$('offerList'))return;const q=$('offerSearch').value.toLowerCase();const shown=offers.documents.filter(d=>projects.matches(d.id)&&[d.number,d.customer,d.project,projects.label(d.id),offerStatus(d.status)==='open'?uiText('Entwurf'):'',OFFER_STATUSES[offerStatus(d.status)]].join(' ').toLowerCase().includes(q));$('offerCount').textContent=offers.documents.length;$('plantCount').textContent=offers.documents.reduce((n,d)=>n+d.plants.length,0);$('articleCount').textContent=catalogLoaded?catalog.length:'…';$('resultCount').textContent=shown.length;
+ $('offerList').innerHTML=shown.length?'<div class="scroll"><table class="offer-table"><thead><tr><th>OFFERTEN / OBJEKT</th><th>ERSTELLT</th><th>KUNDE</th><th class="amount-cell">TOTAL EXKL. MWST</th><th class="amount-cell gross-cell">TOTAL INKL. MWST</th></tr></thead><tbody>'+shown.map(d=>{let total,gross;try{const t=totals(d);total='CHF '+money(t.total);gross='CHF '+money(t.gross);}catch{total=gross='Preis offen';}return `<tr class="offer-status-row status-${offerStatus(d.status)}"><td><button class="offer-open" data-offer="${esc(d.id)}"><span class="offer-document" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="offer-identity"><span class="offer-number">${esc(d.number||'Ohne Nummer')}</span><span class="offer-sub">${esc(d.project||'Neues Objekt')}</span>${projects.label(d.id)?'<small class="project-line" translate="no">'+esc(projects.label(d.id))+'</small>':''}</span><span class="offer-status status-${offerStatus(d.status)}">${offerStatus(d.status)==='open'?'Entwurf':OFFER_STATUSES[offerStatus(d.status)]}</span></button></td><td class="date-cell">${esc(/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date.split('-').reverse().join('.'):d.date)}</td><td>${esc(d.customer||'–')}</td><td class="amount-cell"><span class="table-amount">${total}</span></td><td class="amount-cell gross-cell"><span class="table-amount">${gross}</span><span class="row-arrow" aria-hidden="true">↗</span></td></tr>`;}).join('')+'</tbody></table></div>':'<div class="empty offer-empty"><div class="empty-art" aria-hidden="true"><div class="empty-sheet"><span></span><i></i><i></i><i></i><b>+</b></div></div><p class="eyebrow">'+(offers.documents.length?'SUCHE ANPASSEN':'BEREIT FÜR DEIN NÄCHSTES PROJEKT')+'</p><h3>'+(offers.documents.length?'Keine passende Offerte':'Hier beginnt deine nächste Offerte.')+'</h3><p>'+(offers.documents.length?'Versuche eine andere Nummer, einen Kunden oder ein Objekt.':'Erstelle dein Angebot, gliedere deine Anlagen und füge Artikel hinzu.')+'</p><button class="primary" id="emptyAction">'+(offers.documents.length?'Alle Offerten anzeigen':'Erste Offerte erstellen <span aria-hidden="true">→</span>')+'</button></div>';
  if($('emptyAction'))$('emptyAction').onclick=()=>{if(offers.documents.length){$('offerSearch').value='';projects.reset();renderOffers();}else $('new').click();};
  $('offerList').querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{choose(offers.documents.find(d=>d.id===b.dataset.offer));panels.tab('offerData');rememberDocument('offers',doc.id);panels.open('offerDrawer','OFFERTEN / '+(doc.number||'ENTWURF'));});
 }
@@ -88,12 +94,12 @@ function drawOrderAction(){
 $('createOrder').onclick=async()=>{
  const existing=linkedOrders.find(r=>r.value.sourceOfferId===doc.id);if(existing){location.assign('/auftraege.html?id='+encodeURIComponent(existing.id));return;}
  if(orderBusy||doc.status!=='approved'||!can('orders',true))return;orderBusy=true;drawOrderAction();
- try{if(!await save())throw Error('Offerte konnte nicht gespeichert werden. Bitte zuerst den Speicherfehler beheben.');const owner=await pickLeader('order',projects.get(doc.id));if(!owner)return;const result=await api('/company/orders',{method:'POST',body:{offerId:doc.id,leaderId:owner.leaderId,source:structuredClone(doc)}});location.assign('/auftraege.html?id='+encodeURIComponent(result.id));}catch(error){notice(error.message);}finally{orderBusy=false;drawOrderAction();}
+ try{if(!await save())throw Error('Offerte konnte nicht gespeichert werden. Bitte zuerst den Speicherfehler beheben.');const owner=await pickLeader('order',projects.get(doc.id));if(!owner)return;const result=await api('/company/orders',{method:'POST',body:{offerId:doc.id,leaderId:owner.leaderId,source:structuredClone(doc)}});location.assign('/auftraege.html?id='+encodeURIComponent(result.id));}catch(error){notice(error.message,true);}finally{orderBusy=false;drawOrderAction();}
 };
 function drawStatus(){
  const label=document.createElement('label');label.textContent='Offertenstatus';
  const select=document.createElement('select');select.id='offerStatus';select.setAttribute('aria-label','Offertenstatus');
- select.innerHTML=Object.entries(OFFER_STATUSES).map(([value,title])=>'<option value="'+value+'">'+title+'</option>').join('');
+ select.innerHTML=Object.entries(OFFER_STATUSES).map(([value,title])=>'<option value="'+value+'">'+uiText(value==='open'?'Entwurf':title)+'</option>').join('');
  select.value=offerStatus(doc.status);select.onchange=()=>{doc.status=offerStatus(select.value);drawOrderAction();save();};
  label.append(select);$('meta').prepend(label);
 }
@@ -150,7 +156,7 @@ async function loadCSV(){stopImport();const generation=importGeneration,file=$('
  if(isVSAS(headers)){vsasForm(file);return;}
  if(file.size>20*1024*1024)throw Error('Für grosse Dateien wird das VSAS-Format benötigt. Andere CSV-Listen bitte auf maximal 20 MB aufteilen.');
  const parsed=parseCSV(new TextDecoder($('encoding').value).decode(await file.arrayBuffer()),$('delimiter').value==='tab'?'\t':$('delimiter').value);if(generation!==importGeneration)return;csvRows=parsed;mapForm();
- }catch(e){notice(e.message);}}
+ }catch(e){notice(e.message,true);}}
 function vsasForm(file){
  $('mapping').innerHTML=`<h3>VSAS-Katalog erkannt</h3><p>${esc(file.name)} · ${(file.size/1024/1024).toFixed(1)} MB. Die Datei wird lokal verarbeitet. ${serverMode?'Der Katalog wird im Betrieb gespeichert.':'Der Katalog wird in diesem Browser gespeichert.'}</p><div class="grid"><label>Einheit der Spalte «Zeit»<select id="vsasTime"><option value="hours">Stunden (0.2 = 12 Minuten)</option><option value="minutes">Minuten</option></select></label><label>EUR → CHF (optional)<input id="vsasRate" type="number" min="0.000001" step="any" placeholder="Ohne Kurs: EUR-Artikel auslassen"></label></div><label class="check"><input type="checkbox" id="vsasBlank">Artikel ohne Währungsangabe als CHF übernehmen</label><p class="hint">Stückpreise je Bestelleinheit; alternativ Listenpreis ÷ PreisMenge. Zeit × 60 ergibt Minuten. Der Stundensatz wird in der Offerte festgelegt. Inaktive oder fehlerhafte Datensätze werden mit Begründung ausgelassen.</p><button id="readVSAS" class="primary">Katalog prüfen</button> <button id="cancelVSAS" hidden>Abbrechen</button><p id="vsasProgress" role="status" aria-live="polite"></p><progress id="vsasBar" max="100" value="0" hidden></progress><div id="vsasReport"></div>`;
  for(const id of ['vsasTime','vsasRate','vsasBlank'])$(id).onchange=()=>{importResult=null;$('vsasReport').replaceChildren();$('vsasProgress').textContent='Einstellungen geändert. Bitte Katalog erneut prüfen.';};
@@ -163,7 +169,7 @@ function vsasForm(file){
  importWorker.onerror=()=>{finish();$('vsasProgress').textContent='Import konnte nicht gestartet werden. Bitte Seite neu laden und erneut versuchen.';};
  importWorker.onmessage=({data})=>{if(generation!==importGeneration)return;if(data.kind==='progress'){$('vsasBar').value=data.percent;$('vsasProgress').textContent=`${data.percent} % · ${data.records.toLocaleString('de-CH')} Datensätze geprüft`;return;}finish();if(data.kind==='error'){$('vsasProgress').textContent=data.message;return;}importResult=data;showVSASReport();};
  importWorker.postMessage({file,options:{timeUnit:$('vsasTime').value,eurRate,blankCurrencyCHF:$('vsasBlank').checked,encoding:$('encoding').value}});
- }catch(e){finish();notice(e.message);}};
+ }catch(e){finish();notice(e.message,true);}};
 }
 function showVSASReport(){const {items,counts:c,issues}=importResult;
  $('vsasProgress').textContent='Prüfung abgeschlossen';
@@ -179,15 +185,27 @@ const mappings=[['article','Artikelnummer',/artikel.*(nummer|nr)|^nummer$|^art.*
 function mapForm(){const root=$('mapping');root.innerHTML='<h3>Spalten zuweisen</h3><div class="grid" id="mapFields"></div><p class="hint">Preis je 100 Stück? Die Spalte mit der Preiseinheit 100 zuweisen. Ohne Preiseinheit gilt der Preis je 1 Einheit. Montagezeiten sind Minuten je Einheit. Zuschlag und Rabatt werden erst in der Offerte angewendet. Ein neuer Katalog ersetzt nur importierte Artikel. Eigene Artikel und bestehende Offertpreise bleiben erhalten.</p><label class="check"><input type="checkbox" id="priceConfirmed">Die gewählte Preisspalte enthält CHF ohne MWST und die Preiseinheit ist korrekt.</label><div class="scroll" id="csvPreview"></div><button id="applyCatalog" class="primary">Artikel importieren</button>';
  for(const [key,label,re] of mappings){const l=document.createElement('label');l.textContent=label;const s=document.createElement('select');s.dataset.map=key;s.innerHTML='<option value="">Nicht zugewiesen</option>'+csvRows[0].map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');const idx=csvRows[0].findIndex(h=>re.test(h));if(idx>=0)s.value=String(idx);l.append(s);$('mapFields').append(l);}
  $('csvPreview').innerHTML='<p>Vorschau der ersten Zeilen:</p><table><thead><tr>'+csvRows[0].map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+csvRows.slice(1,4).map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
- $('applyCatalog').onclick=async()=>{try{if(!$('priceConfirmed').checked)throw Error('Bitte Preisbasis und Preiseinheit bestätigen.');const map=Object.fromEntries([...root.querySelectorAll('[data-map]')].map(s=>[s.dataset.map,s.value])),next=catalogRows(csvRows,map);if(importedCatalog.length&&!confirm('Importierte Produktliste durch '+next.length+' Artikel ersetzen? Eigene Artikel und Offertpreise bleiben unverändert.'))return;await write('catalog',next);importedCatalog=next;catalog=[...importedCatalog,...ownCatalog];catalogReady();renderOffers();notice(next.length+' Artikel importiert und gespeichert.');$('importer').open=false;}catch(e){notice(e.message);}};
+ $('applyCatalog').onclick=async()=>{try{if(!$('priceConfirmed').checked)throw Error('Bitte Preisbasis und Preiseinheit bestätigen.');const map=Object.fromEntries([...root.querySelectorAll('[data-map]')].map(s=>[s.dataset.map,s.value])),next=catalogRows(csvRows,map);if(importedCatalog.length&&!confirm('Importierte Produktliste durch '+next.length+' Artikel ersetzen? Eigene Artikel und Offertpreise bleiben unverändert.'))return;await write('catalog',next);importedCatalog=next;catalog=[...importedCatalog,...ownCatalog];catalogReady();renderOffers();notice(next.length+' Artikel importiert und gespeichert.');$('importer').open=false;}catch(e){notice(e.message,true);}};
 }
 function clonePlant(p){const copy=structuredClone(p);copy.id=uid();copy.name+=' (Kopie)';for(const s of copy.parts){s.id=uid();for(const i of s.items)i.id=uid();}return copy;}
 let newBusy=false;
-async function createOffer(copy=false){if(!offers.ready||newBusy||orderBusy||!can('offers',true))return;newBusy=true;try{const d=copy?validateOffer(doc):offer();d.status='open';if(copy)d.project+=' (Kopie)';if(serverMode){const owner=await pickLeader('offer');if(!owner)return;const assigned=await api('/company/offer-number',{method:'POST',body:{id:d.id,leaderId:owner.leaderId}});d.number=assigned.number;projects.remember(d.id,owner.leaderId);if(!copy){d.intro=assigned.template.intro;d.closing=assigned.template.closing;}}else d.number=copy&&doc.number?doc.number+'-Kopie':'';offers.add(d);choose(d);panels.tab('offerData');panels.open('offerDrawer','NEUE OFFERTE');if(await save())rememberDocument('offers',d.id);}catch(error){notice(error.message);}finally{newBusy=false;}}
-$('new').onclick=()=>createOffer();$('duplicate').onclick=()=>createOffer(true);$('deleteOffer').onclick=()=>{if(!confirm('Diese Offerte auf diesem Gerät löschen?'))return;offers.remove(doc.id);panels.close('offerDrawer');choose(offers.documents[0]||offer());save();};$('offers').onchange=()=>choose(offers.documents.find(d=>d.id===$('offers').value));
+async function createOffer(copy=false){if(!offers.ready||newBusy||orderBusy||!can('offers',true))return;newBusy=true;try{const d=copy?validateOffer(doc):offer();d.status='open';if(copy)d.project+=' (Kopie)';if(serverMode){const owner=await pickLeader('offer');if(!owner)return;const assigned=await api('/company/offer-number',{method:'POST',body:{id:d.id,leaderId:owner.leaderId}});d.number=assigned.number;projects.remember(d.id,owner.leaderId);if(!copy){d.intro=assigned.template.intro;d.closing=assigned.template.closing;}}else d.number=copy&&doc.number?doc.number+'-Kopie':'';offers.add(d);choose(d);panels.tab('offerData');panels.open('offerDrawer','NEUE OFFERTE');if(await save())rememberDocument('offers',d.id);}catch(error){notice(error.message,true);}finally{newBusy=false;}}
+$('new').onclick=()=>createOffer();$('duplicate').onclick=()=>createOffer(true);$('deleteOffer').onclick=async()=>{
+ if(orderBusy||newBusy||!can('offers',true))return;
+ const selected=doc;
+ if(!await confirmTrash([selected.number,selected.project].filter(Boolean).join(' · ')))return;
+ newBusy=true;
+ try{
+  await offers.whenSaved();
+  offers.remove(selected.id);
+  if(!await save()){offers.add(selected);renderOffers();return;}
+  panels.close('offerDrawer');choose(offers.documents[0]||offer());renderOffers();
+ }catch(error){notice(error.message,true);}
+ finally{newBusy=false;}
+};$('offers').onchange=()=>choose(offers.documents.find(d=>d.id===$('offers').value));
 $('addPlant').onclick=()=>{const p=plant('Neue Anlage');doc.plants.push(p);selectedPlant=p.id;selectedPart=p.parts[0].id;drawSelection();save();panels.open('plantDrawer',doc.number+' / Neue Anlage');};$('copyPlant').onclick=()=>{const p=clonePlant(currentPlant());doc.plants.push(p);selectedPlant=p.id;selectedPart=p.parts[0].id;drawSelection();save();};$('deletePlant').onclick=()=>{if(doc.plants.length===1||!confirm('Anlage mit allen Teilen und Positionen entfernen?'))return;doc.plants=doc.plants.filter(p=>p.id!==selectedPlant);choose(doc);save();panels.close('plantDrawer');};
 $('addPart').onclick=()=>{const p=part('Neuer Teil');currentPlant().parts.push(p);selectedPart=p.id;drawSelection();save();panels.open('partDrawer',currentPlant().name+' / Neuer Teil');};$('copyPart').onclick=()=>{const p=structuredClone(currentPart());p.id=uid();p.name+=' (Kopie)';p.items.forEach(i=>i.id=uid());currentPlant().parts.push(p);selectedPart=p.id;drawSelection();save();};$('movePartUp').onclick=()=>{const a=currentPlant().parts,i=a.indexOf(currentPart());if(i>0)[a[i-1],a[i]]=[a[i],a[i-1]];drawSelection();save();};$('deletePart').onclick=()=>{const p=currentPlant();if(p.parts.length===1||!confirm('Anlagenteil mit allen Positionen entfernen?'))return;p.parts=p.parts.filter(s=>s.id!==selectedPart);selectedPart=p.parts[0].id;drawSelection();save();panels.close('partDrawer');};$('manual').onclick=()=>{currentPart().items.push({id:uid(),article:'',name:'Neue Position',qty:1,unit:'Stk.',price:null,minutes:0});drawSelection();save();};
-$('backup').onclick=()=>download(filename()+'.json',JSON.stringify({format:'drahtwerk-offerte',version:1,offer:doc},null,2));$('restore').onchange=async()=>{if(!offers.ready||!can('offers',true))return;try{const file=$('restore').files[0];if(!file)return;if(file.size>10000000)throw Error('Offertendatei ist zu gross (max. 10 MB).');const raw=JSON.parse(await file.text());if(raw.format!=='drahtwerk-offerte'||raw.version!==1)throw Error('Keine unterstützte Offertendatei.');const d=validateOffer(raw.offer);d.status='open';if(serverMode){const owner=await pickLeader('offer');if(!owner)return;const assigned=await api('/company/offer-number',{method:'POST',body:{id:d.id,leaderId:owner.leaderId}});d.number=assigned.number;projects.remember(d.id,owner.leaderId);}offers.add(d);choose(d);panels.tab('offerData');panels.open('offerDrawer','OFFERTEN / '+doc.number);if(await save())rememberDocument('offers',d.id);notice('Offerte als neue Kopie geöffnet.');}catch(e){notice(e.message);}finally{$('restore').value='';}};
+$('backup').onclick=()=>download(filename()+'.json',JSON.stringify({format:'drahtwerk-offerte',version:1,offer:doc},null,2));$('restore').onchange=async()=>{if(!offers.ready||!can('offers',true))return;try{const file=$('restore').files[0];if(!file)return;if(file.size>10000000)throw Error('Offertendatei ist zu gross (max. 10 MB).');const raw=JSON.parse(await file.text());if(raw.format!=='drahtwerk-offerte'||raw.version!==1)throw Error('Keine unterstützte Offertendatei.');const d=validateOffer(raw.offer);d.status='open';if(serverMode){const owner=await pickLeader('offer');if(!owner)return;const assigned=await api('/company/offer-number',{method:'POST',body:{id:d.id,leaderId:owner.leaderId}});d.number=assigned.number;projects.remember(d.id,owner.leaderId);}offers.add(d);choose(d);panels.tab('offerData');panels.open('offerDrawer','OFFERTEN / '+doc.number);if(await save())rememberDocument('offers',d.id);if(!offers.failed)notice('Offerte als neue Kopie geöffnet.');}catch(e){notice(e.message,true);}finally{$('restore').value='';}};
 let searchTimer; $('search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{limit=30;products();},180);};$('category').onchange=()=>{limit=30;products();};$('more').onclick=()=>{limit+=30;products();};$('catalogFile').onchange=loadCSV;$('encoding').onchange=loadCSV;$('delimiter').onchange=loadCSV;
 $('exportCatalog').onclick=()=>{if(!catalog.length){notice('Noch keine Artikeldaten vorhanden.');return;}const rows=[['Artikelnummer','Bezeichnung','Preis','Einheit','Kategorie','Hersteller','Minuten','Stundensatz','Artikeltyp'],...catalog.map(p=>[p.article,p.name,p.price,p.unit,p.category,p.brand,p.minutes,p.rate??'',p.type||'Artikel'])];download('Artikel.csv','\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n'),'text/csv;charset=utf-8');};
 $('textMode').onchange=()=>{doc.outputMode=$('textMode').value;calculate();save();};
@@ -230,7 +248,7 @@ async function outputDocument(action){
   if(offers.pending)await offers.whenSaved().catch(error=>{if(action!=='pdf')throw error;});
   if(doc.id!==snapshot.id||!$('offerDrawer').open)return;
   notice(await documentAction(snapshot,mode,action));
- }catch(e){notice(e.message);}
+ }catch(e){notice(e.message,true);}
  finally{pdfBusy=false;calculate(false);}
 }
 $('downloadPdf').onclick=()=>outputDocument('pdf');
@@ -284,9 +302,20 @@ async function loadArticles(){
 async function loadOrderLinks(){
  if(!serverMode||!can('orders'))return;
  try{linkedOrders=await api('/company/orders',{timeoutMs:15000});if(doc){drawOrderAction();updateStockPreview(doc,linkedOrders.find(r=>r.value.sourceOfferId===doc.id)?.value);}}
- catch(error){notice('Auftragsverknüpfungen konnten nicht geladen werden: '+error.message);}
+ catch(error){notice('Auftragsverknüpfungen konnten nicht geladen werden: '+error.message,true);}
 }
 $('retryCatalog').onclick=loadArticles;
 // Bind all handlers first, then start independent reads. No later response may
 // replace the selected/new offer or reset the editable collection.
 loadOffers();loadArticles();loadOrderLinks();
+
+const listAvailable=()=>offers.ready&&!newBusy&&!orderBusy&&!offers.pending&&!offers.failed&&!$('offerDrawer').open;
+async function refreshSharedOffers(){
+ if(!await offers.refresh(listAvailable))return false;
+ await Promise.all([projects.load(),loadOrderLinks()]);
+ if(!listAvailable())return false;
+ renderOffers();return true;
+}
+mountRecycle($('new'),'offers',refreshSharedOffers);
+watchList('offers',listAvailable,refreshSharedOffers);
+watchList('orders',()=>can('orders')&&listAvailable(),loadOrderLinks);

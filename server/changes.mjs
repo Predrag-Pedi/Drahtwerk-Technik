@@ -30,10 +30,11 @@ export function logChange(db,s,clock,tool,key,subject,details){
   .run(s.company.id,tool,key,s.user.id,clock(),title(subject),JSON.stringify(details));
 }
 
-export function recordChanges(db,s,clock,area,id,raw,value){
+export function recordChanges(db,s,clock,area,id,raw,value,restoredId){
  const before=raw==null?undefined:JSON.parse(raw);
  const emit=(tool,key,subject,details)=>logChange(db,s,clock,tool,key,subject,details);
  function document(tool,key,subject,old,next,announceCreation=false){
+  if(restoredId)return emit(tool,key,subject,[{field:subject,action:'restored'}]);
   if(old==null&&!announceCreation)return;
   const details=next==null?[{field:subject,action:'removed'}]:old==null?[{field:subject,action:'added'}]:differences(tool,old,next);
   emit(tool,key,subject,details);
@@ -44,6 +45,7 @@ export function recordChanges(db,s,clock,area,id,raw,value){
    // and never attribute the collection's last editor to every document.
    const offers=arr=>new Map((Array.isArray(arr)?arr:[]).filter(d=>typeof d?.id==='string'&&d.id).map(d=>[d.id,d]));
    const next=offers(value);
+   if(restoredId)return document('offers',restoredId,title(next.get(restoredId)?.number)||'Offerte');
    for(const [key,old] of offers(before)){
     const current=next.get(key);
     if(isDeepStrictEqual(old,current))continue;
@@ -69,12 +71,12 @@ export function recordChanges(db,s,clock,area,id,raw,value){
 
 // Use the same writer for orders (including changes from planning or stock),
 // planning, inventory and generic records. No parallel client-side audit call.
-export function saveTrackedRecord(db,s,clock,area,id,old,value,data,revision){
+export function saveTrackedRecord(db,s,clock,area,id,old,value,data,revision,restoredId){
  db.prepare(`INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET
     data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
    .run(s.company.id,area,id,data,revision,s.user.id,new Date(clock()).toISOString());
  if(area!=='inventoryMovements'&&area!=='documentSettings')
-  recordChanges(db,s,clock,area,id,old?.data,value);
+  recordChanges(db,s,clock,area,id,old?.data,value,restoredId);
 }
 
 const pageSize=20;

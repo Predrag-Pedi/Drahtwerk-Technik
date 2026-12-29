@@ -1,3 +1,4 @@
+import {confirmTrash} from '../platform/recycle.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
 import {assertSnapshot} from './projects.mjs?v=20261119-9';
 import {exportReportPdf} from './report-pdf.mjs?v=20261119-9';
@@ -91,7 +92,7 @@ $('newProject').onclick=()=>{pendingFiles=[];$('mergeTarget').replaceChildren();
 async function loadTemplate(buffer,name){if(!globalThis.JSZip)throw Error('Excel-Bibliothek konnte nicht geladen werden.');const book=await readWorkbook(buffer,globalThis.JSZip);state.buffer=buffer;state.book=book;state.devices.forEach(suggest);plants.forEach(p=>{p.devices.forEach(suggest);p.reviewed=false;});$('reviewed').checked=false;$('towns').replaceChildren(...book.towns.map(t=>new Option(t.name,t.name)));$('pdf').disabled=false;status(`${name}: ${book.catalog.length} Referenzartikel geladen.`);drawDevices();}
 $('template').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;state.busy=true;dirty();update();try{if(file.size>15*1024*1024)throw Error('Excel-Vorlage ist zu gross (maximal 15 MB).');const buffer=await file.arrayBuffer();await loadTemplate(buffer,file.name);try{await templateStore('put',{buffer,name:file.name});}catch{status('Vorlage geladen, konnte aber nicht dauerhaft gespeichert werden.',true);}}catch(e){status(e.message,true);}finally{state.busy=false;update();}});
 $('clearOcrCache').onclick=async()=>{try{await ocrCache('clear');status('Gespeicherte PDF-Texterkennung gelöscht.');}catch{status('Texterkennungsspeicher konnte nicht gelöscht werden.',true);}};
-$('forgetTemplate').onclick=async()=>{try{await templateStore('delete');state.book=null;state.buffer=null;$('template').value='';$('pdf').disabled=true;dirty();update();status('Gespeicherte Vorlage gelöscht.');}catch(e){status(e.message,true);}};
+$('forgetTemplate').onclick=async()=>{if(state.busy||!state.book||!await confirmTrash('Excel-Vorlage'))return;try{await templateStore('delete');state.book=null;state.buffer=null;$('template').value='';$('pdf').disabled=true;dirty();update();status('Gespeicherte Vorlage gelöscht.');}catch(e){status(e.message,true);}};
 $('pdf').addEventListener('change',async e=>{
  const files=Array.from(e.target.files);if(!files.length)return;state.busy=true;$('pdf').disabled=true;update();
  const ocr=createOcrReader(message=>status(message));

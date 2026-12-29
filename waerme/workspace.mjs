@@ -1,8 +1,9 @@
+import {mountRecycle,confirmTrash} from '../platform/recycle.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {ready,calculationBusy,captureCalculation,restoreCalculation,resetCalculation} from './app.mjs?v=20261119-9';
 import {projectRepository,projectSummary} from './projects.mjs?v=20261119-9';
-import {serverMode,account} from '../platform/client.mjs';
+import {serverMode,account,deleteRecord,can} from '../platform/client.mjs';
 const $=id=>document.getElementById(id),editor=$('heatEditor');
 if(serverMode){document.querySelector('.heat-local').textContent=account?.company?.internalWorkspace?'Entwickler-Arbeitsplatz':'Deine Firma';document.querySelector('.heat-storage-note').textContent=account?.company?.internalWorkspace?'Berechnungen werden in deinem Entwickler-Arbeitsplatz gespeichert. Firmendaten bleiben getrennt. Excel-Vorlagen und Texterkennung bleiben auf diesem Gerät.':'Berechnungen werden im Betrieb gespeichert und sind für berechtigte Mitarbeitende auch auf anderen Geräten verfügbar. Excel-Vorlagen und die Texterkennung bleiben auf diesem Gerät. Excel und PDF zusätzlich separat sichern.';}
 let records=[],current=null,changed=false,working=false,applying=false;
@@ -19,7 +20,20 @@ function render(){
 }
 async function refresh(){records=await projectRepository.list();render();}
 function lock(value){working=value;document.querySelector('.heat-editor-content').inert=value;controls();}
-function show(){changeNotice(editor.querySelector('.heat-editor-content'),'heat',current?.id||null);editor.showModal();document.body.classList.add('heat-editor-open');document.querySelector('.heat-editor-content').scrollTop=0;}
+function show(){
+ let remove=$('trashHeat');
+ if(serverMode&&can('heat',true)){
+  if(!remove){
+   remove=document.createElement('button');remove.type='button';remove.id='trashHeat';remove.className='sb-trash-action';remove.textContent='Löschen';$('heatSave').before(remove);
+   remove.onclick=async()=>{
+    if(!current||working||!await confirmTrash(current.title))return;
+    try{working=true;await deleteRecord('heat',current.id);working=false;changed=false;close();await refresh();}
+    catch(error){saveState(error.message);}finally{working=false;}
+   };
+  }
+  remove.hidden=!current;
+ }
+ changeNotice(editor.querySelector('.heat-editor-content'),'heat',current?.id||null);editor.showModal();document.body.classList.add('heat-editor-open');document.querySelector('.heat-editor-content').scrollTop=0;}
 async function create(){if(working||calculationBusy())return;applying=true;try{resetCalculation();current=null;changed=true;$('heatEditorTitle').textContent='Neue Wärmeberechnung';saveState('Noch nicht gespeichert');show();}finally{applying=false;controls();}}
 async function open(id){if(working||calculationBusy())return;lock(true);applying=true;try{const record=await projectRepository.load(id);if(!record)throw Error('Diese Berechnung ist nicht mehr verfügbar.');await restoreCalculation(record.snapshot);current=record;changed=false;$('heatEditorTitle').textContent=record.title;saveState('Gespeichert am '+date(record.updatedAt));show();}catch(e){$('heatListStatus').textContent='Öffnen nicht möglich: '+e.message;}finally{applying=false;lock(false);}}
 async function save(){
@@ -49,3 +63,6 @@ controls();await ready;controls();try{
   history.replaceState(null,'',location.pathname);
  }
 }catch(e){$('heatListStatus').textContent='Speicher nicht verfügbar: '+e.message;}
+
+mountRecycle($('heatNew'),'heat',refresh);
+mountRecycle($('forgetTemplate'),'heatTemplate',()=>location.reload(),'Gelöschte Vorlage');

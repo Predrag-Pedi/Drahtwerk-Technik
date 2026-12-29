@@ -63,7 +63,7 @@ export function inventoryService({db,body,json,freshSession,requireArea,clock}){
     const previous=old?JSON.parse(old.data):null;
     if(previous&&['article','unit','kind','barLengthMm'].some(k=>previous[k]!==value[k]))fail(400,'Artikelnummer, Einheit und Lagerart bleiben für bestehende Lagerartikel erhalten.');
     const reason=String(b.reason||'').trim();if(!reason||reason.length>500)fail(400,'Grund der Lagerbuchung angeben.');
-    const saved=write(current,'inventoryItems',id,value);write(current,'inventoryMovements',randomUUID(),{itemId:id,article:value.article,name:value.name,unit:value.unit,before:previous?stockQuantity(previous):0,after:stockQuantity(value),reason,at:new Date(clock()).toISOString(),by:current.user.name});audit(db,current.user.id,c,'inventory.saved',id);return saved;
+    const saved=write(current,'inventoryItems',id,value),movementId=randomUUID();write(current,'inventoryMovements',movementId,{itemId:id,article:value.article,name:value.name,unit:value.unit,before:previous?stockQuantity(previous):0,after:stockQuantity(value),reason,at:new Date(clock()).toISOString(),by:current.user.name});audit(db,current.user.id,c,'inventory.saved',id+':'+movementId);return saved;
    }),method==='POST'?201:200);return;
   }
   fail(404,'Lagerfunktion nicht gefunden.');

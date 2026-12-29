@@ -5,7 +5,7 @@ const icons={
  history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5M12 7v5l3 2"/>',
  next:'<path d="m9 6 6 6-6 6"/>',close:'<path d="M6 6l12 12M18 6 6 18"/>'
 };
-const action={automatic:'Automatisch korrigiert',changed:'Geändert',removed:'Entfernt',added:'Hinzugefügt',reordered:'Reihenfolge geändert',reset:'Auf Standard zurückgesetzt',more:'Weitere Änderungen'};
+const action={restored:'Wiederhergestellt',automatic:'Automatisch korrigiert',changed:'Geändert',removed:'Entfernt',added:'Hinzugefügt',reordered:'Reihenfolge geändert',reset:'Auf Standard zurückgesetzt',more:'Weitere Änderungen'};
 const dates=new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const time=entry=>dates.format(new Date(entry.at));
 const element=(tag,cls,text)=>{
@@ -96,7 +96,7 @@ function render(binding){
  const text=element('span','sb-change-summary');
  const when=element('span','sb-change-by');
  const kind=latest.details[0].action;
- const verb=kind==='automatic'?'Automatisch korrigiert am':kind==='added'&&latest.details[0].field===latest.subject?'Erstellt am':
+ const verb=kind==='restored'?'Wiederhergestellt am':kind==='automatic'?'Automatisch korrigiert am':kind==='added'&&latest.details[0].field===latest.subject?'Erstellt am':
   kind==='removed'&&latest.details[0].field===latest.subject?'Entfernt am':'Geändert am';
  when.append(element('span','',verb),literal(time(latest)),element('span','','von'),literal(latest.author,'sb-history-author'));
  const first=latest.details[0];

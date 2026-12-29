@@ -53,6 +53,7 @@ export function bookingUndo({db,clock,save,setDeliveryDate,requireArea}) {
       // existing assignment. Changing its order association still needs access.
       if(current&&original.orderId&&original.orderId!==JSON.parse(current.data).orderId)requireArea(s,'orders');
       // Never rewind a revision, even when restoring a deleted appointment.
+      if(!current)db.prepare("DELETE FROM recycle WHERE company_id=? AND area='planningEvents' AND record_id=?").run(company,before.id);
       save(s,'planningEvents',before.id,original,current?.revision??before.revision);
       audit(db,s.user.id,company,'planning.undo',before.id);
     }

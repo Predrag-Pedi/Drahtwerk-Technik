@@ -39,7 +39,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   if(old||!['customers','reports'].includes(area)||!b.value||typeof b.value!=='object'||b.value.number)fail(400,'Ungültige Nummernanforderung.');
   return atomic(()=>{
    const kind=area==='reports'?'report':'customer';
-   const number=numbering.allocate(current,kind,id,b.allocation.leaderId);
+   const number=numbering.allocate(current,kind,id,b.allocation.leaderId,undefined,b.allocation.autoReport===true);
    if(!number)fail(409,'Nummernkreis wurde deaktiviert. Bitte neu öffnen.');
    b.value.number=number;
    return {...save(),number};
@@ -115,7 +115,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    requireArea(s,'orders',true);requireArea(s,'offers',true);const b=await body(req,10*1024*1024),current=freshSession(req,s);requireArea(current,'orders',true);requireArea(current,'offers',true);
    const result=atomic(()=>{
     const sourceId=text(b.offerId,100),existing=db.prepare('SELECT order_id FROM order_sources WHERE company_id=? AND offer_id=?').get(current.company.id,sourceId);
-    if(existing){const r=record(current.company.id,'orders',existing.order_id);return {id:existing.order_id,value:JSON.parse(r.data),revision:r.revision,existing:true};}
+    if(existing){const r=record(current.company.id,'orders',existing.order_id);if(!r)fail(409,'Dieser Auftrag ist im Papierkorb. Bitte zuerst wiederherstellen.');return {id:existing.order_id,value:JSON.parse(r.data),revision:r.revision,existing:true};}
     const source=read(current.company.id,'offers','offers',[]).find(d=>d.id===sourceId);
     if(!source)fail(404,'Offerte nicht gefunden. Bitte zuerst speichern.');
     if(source.status!=='approved')fail(409,'Nur eine genehmigte Offerte kann in einen Auftrag umgewandelt werden.');
@@ -123,7 +123,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     let snapshot;try{snapshot=validateOffer(source);totals(snapshot);}catch(e){fail(400,e.message);}
     if(!snapshot.customer.trim()||!snapshot.number.trim()||!snapshot.plants.some(p=>p.parts.some(t=>t.items.some(i=>i.qty>0))))fail(400,'Kunde, Offertennummer und mindestens eine Position mit Menge ausfüllen.');
     const id=randomUUID(),config=settings(current.company.id).value.order;
-    const value={...snapshot,id,documentType:'order',status:'open',number:numbering.allocate(current,'order',id,b.leaderId,source),date:swissDay(new Date(clock())),validUntil:'',sourceOfferId:sourceId,sourceOfferNumber:source.number,sourceOfferDate:source.date,sourceOfferSnapshot:structuredClone(source),companyProfile:structuredClone(current.company.profile||{}),intro:config.intro,closing:source.closing||config.closing,deliveryDate:'',reference:'',internalNotes:'',createdAt:new Date(clock()).toISOString()};
+    const value={...snapshot,id,documentType:'order',draft:true,status:'open',number:numbering.allocate(current,'order',id,b.leaderId,source),date:swissDay(new Date(clock())),validUntil:'',sourceOfferId:sourceId,sourceOfferNumber:source.number,sourceOfferDate:source.date,sourceOfferSnapshot:structuredClone(source),companyProfile:structuredClone(current.company.profile||{}),intro:config.intro,closing:source.closing||config.closing,deliveryDate:'',reference:'',internalNotes:'',createdAt:new Date(clock()).toISOString()};
     value.inventory=inventory.bookOrder(current,value);
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
@@ -131,7 +131,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   const order=path.match(/^\/api\/company\/orders\/([^/]+)$/);
   if(order&&method==='PATCH'){
    requireArea(s,'orders',true);const b=await body(req,131072),current=freshSession(req,s);requireArea(current,'orders',true);
-   json(res,atomic(()=>{const old=record(current.company.id,'orders',order[1]);if(!old)fail(404,'Auftrag nicht gefunden.');if(b.revision!==old.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');const before=JSON.parse(old.data),next=validateOrderUpdate(b.value,before);checkOrderTrips(db,current.company.id,order[1],before,next);if(b.value.received!==undefined)next.materialReceipts=receiveMaterials(before,b.value.received,current.user.name,new Date(clock()).toISOString());const saved=write(current,'orders',order[1],next);audit(db,current.user.id,current.company.id,'order.updated',order[1]);return {id:order[1],...saved};}));return;
+   json(res,atomic(()=>{const old=record(current.company.id,'orders',order[1]);if(!old)fail(404,'Auftrag nicht gefunden.');if(b.revision!==old.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');const before=JSON.parse(old.data),next=validateOrderUpdate(b.value,before);delete next.draft;checkOrderTrips(db,current.company.id,order[1],before,next);if(b.value.received!==undefined)next.materialReceipts=receiveMaterials(before,b.value.received,current.user.name,new Date(clock()).toISOString());const saved=write(current,'orders',order[1],next);audit(db,current.user.id,current.company.id,'order.updated',order[1]);return {id:order[1],...saved};}));return;
   }
   fail(405,'Methode nicht erlaubt.');
  }
