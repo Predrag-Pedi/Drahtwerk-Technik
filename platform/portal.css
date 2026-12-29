@@ -327,3 +327,11 @@
  .rights-levels:has([data-level=own]) { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row; }
 }
 .demo-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+#demoInbox{max-width:850px;overflow-wrap:anywhere}
+#demoInbox .card{margin:16px 0}
+#demoInbox .card p{white-space:pre-wrap}
+#demoInbox .card h2{margin:.5rem 0}
+#demoInbox [data-remove]{color:var(--theme-danger,#b42318)}
+#demoInbox .demo-warning{border-left:3px solid var(--theme-warning,#b75d00);padding:10px 14px;background:var(--theme-inset,#f4f7fb)}
+#demoInbox[aria-busy=true] button{opacity:.6;cursor:wait}

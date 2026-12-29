@@ -368,7 +368,21 @@ Die Daten liegen in den betrieblichen Datensätzen `planningStaff`, `planningEve
 
 ## Demo-Anfrage und Testbetrieb
 
-Auf der Homepage öffnet **Demo anfragen** ein Formular für Firma, E-Mail-Adresse und Nachricht. **E-Mail vorbereiten** öffnet einen Entwurf an `info@schaltbase.ch`. Der Interessent sendet ihn im eigenen Mailprogramm ab. Ohne eingerichtetes Mailprogramm kann er die Angaben aus dem Formular kopieren. Die Anfrage legt weder Konten noch einen Betrieb an.
+Auf der Homepage öffnet **Demo anfragen** ein Formular für Firma, E-Mail-Adresse und Nachricht. Mit **Anfrage absenden** übermittelt der Browser diese Angaben direkt an SchaltBase. Der Server bestätigt den Eingang nach dem Speichern und sendet die Nachricht an `info@schaltbase.ch`. Beim Antworten ist die Adresse des Interessenten eingetragen. Die Anfrage legt keine Konten oder Betriebe an.
+
+### E-Mail-Empfang einrichten
+
+- Im Infomaniak Manager bei der Node.js-Anwendung für SchaltBase die geschützte Umgebungsvariable `SCHALTBASE_DEMO_SMTP_PASSWORD` setzen. Verwende das SMTP-Passwort des sendenden Postfachs. Das Passwort gehört weder in Git noch in die SSH-Befehlshistorie.
+- Standardmässig sendet `info@schaltbase.ch` über `mail.infomaniak.com` mit TLS auf Port 465. Für ein separates Infomaniak-Postfach dessen vollständige Adresse als `SCHALTBASE_DEMO_SMTP_USER` setzen und dessen Passwort verwenden. Empfänger bleibt immer `info@schaltbase.ch`.
+- Nach dem Update im Projektverzeichnis `npm ci --omit=dev --include=optional` ausführen und die Node.js-Anwendung neu starten. Die Tabelle für offene Anfragen wird beim Start angelegt. Der Versand von Dokumenten bleibt unverändert.
+
+### Offene Demo-Anfragen
+
+Ist der Versand nicht eingerichtet oder schlägt er fehl, bleibt die Anfrage in der Plattformdatenbank. Nur die Entwicklung sieht die offenen Anfragen ausserhalb des Supportzugriffs. Das Dashboard zeigt beim Laden die Anzahl an. Unter **Lizenzen & Berechtigungen → Demo-Anfragen** kannst du die Angaben prüfen und nach der Einrichtung mit **An info@schaltbase.ch senden** den Versand erneut anstossen. Prüfe bei einem Verbindungsabbruch vorher den Posteingang, um doppelte E-Mails zu vermeiden.
+
+Sobald der Mailserver den Versand bestätigt, entfernt SchaltBase die Anfrage aus dem Eingang. Diese Bestätigung garantiert keine Ablage im Posteingang. Eine offene Anfrage lässt sich nach Bestätigung auch manuell löschen. Datenbanksicherungen können für die Dauer ihrer Aufbewahrung noch Kopien enthalten.
+
+### Demo einrichten
 
 1. Als Entwickler **Betriebe & Lizenzen → Demo einrichten** wählen.
 2. Betriebsname und Firmenkürzel erfassen. Start, Demodauer und Anzahl Benutzerplätze festlegen. Voreingestellt sind 30 Kalendertage und sechs Plätze. Der Starttag zählt als erster Tag. Ein eigenes Enddatum aktualisiert die angezeigte Dauer.

@@ -8,14 +8,15 @@ import {digest,token} from '../server/security.mjs';
 import {licence} from '../server/pricing.mjs';
 import {demoPlan,licenseActive,permissionLabels,permissionsFor} from '../platform/model.mjs';
 import {demoEnd} from '../platform/pricing-admin.mjs';
-import {demoEmail} from '../platform/demo-request.mjs';
+import {submitDemo} from '../platform/demo-request.mjs';
+import {demoMailer} from '../server/demo-mail.mjs';
 import {setupForCompany} from '../platform/new-permissions.mjs';
 import {helpContext,tourPages} from '../platform/tour-model.mjs';
 import {tourSteps} from '../platform/tour-steps.mjs';
 
-async function setup(t){
+async function setup(t,sendDemo=null){
  const db=openDatabase(':memory:'),origin='http://localhost',headers={};
- const app=createApp({db,origin,root:resolve(import.meta.dirname,'..')});
+ const app=createApp({db,origin,sendDemo,root:resolve(import.meta.dirname,'..')});
  await new Promise(resolve=>app.listen(0,'127.0.0.1',resolve));
  t.after(()=>{app.close();db.close();});
  function session(id,company=null){
@@ -41,16 +42,115 @@ async function setup(t){
  return {db,request,session,user};
 }
 
-test('demo dates include both ends and the prepared email cannot inject new recipients',()=>{
+test('demo dates include both ends',()=>{
  assert.equal(demoEnd('2028-02-28',2),'2028-02-29');
  assert.equal(demoEnd('2027-03-28',1),'2027-03-28');
  assert.equal(demoEnd('2026-12-31',30),'2027-01-29');
  assert.equal(demoEnd('2026-12-31',0),'');
- const url=new URL(demoEmail({company:'SchaltBase & Demo',email:'demo@example.org',message:'3 Plätze &bcc=abc\nTest'}));
- assert.equal(url.pathname,'info@schaltbase.ch');
- assert.deepEqual([...url.searchParams.keys()],['subject','body']);
- assert.equal(url.searchParams.get('body'),'Firma: SchaltBase & Demo\r\nE-Mail: demo@example.org\r\n\r\n3 Plätze &bcc=abc\nTest');
 });
+const form={company:'SchaltBase Demo',email:'test@example.org',message:'Werkstatt & Büro\n6 Personen'};
+const endpoint='/api/demo-requests',inbox='/api/admin/demo-requests';
+
+test('the public demo form only confirms an acknowledged POST and never opens a mail client',async()=>{
+ let calls=0;
+ await submitDemo({...form,company:'  '+form.company+' ',to:'other@example.org'},async (url,options)=>{
+  calls++;
+  assert.equal(url,endpoint);
+  assert.equal(options.method,'POST');
+  assert.equal(options.credentials,'omit');
+  assert.deepEqual(JSON.parse(options.body),form);
+  return {response:{ok:true},result:{ok:true}};
+ });
+ assert.equal(calls,1);
+ await assert.rejects(submitDemo(form,async()=>({response:{ok:true},result:{}})));
+ await assert.rejects(submitDemo(form,async()=>({response:{ok:false,status:429},result:{}})),{status:429});
+});
+
+test('only the configured sender and the fixed info mailbox are used for the envelope',async()=>{
+ assert.equal(demoMailer({}),null);
+ let mail,config;
+ const send=demoMailer({SCHALTBASE_DEMO_SMTP_PASSWORD:'example',SCHALTBASE_DEMO_SMTP_USER:'site@example.org'},options=>{
+  config=options;
+  return {async sendMail(data){mail=data;return {accepted:data.envelope.to};}};
+ });
+ await send({...form,message:'&bcc=wrong@example.org\n'+form.message});
+ assert.equal(config.secure,true);
+ assert.equal(config.port,465);
+ assert.equal(config.host,'mail.infomaniak.com');
+ assert.deepEqual(mail.envelope,{from:'site@example.org',to:['info@schaltbase.ch']});
+ assert.equal(mail.replyTo.address,form.email);
+ assert.equal(mail.to.address,'info@schaltbase.ch');
+ assert.ok(mail.text.includes(form.company)&&mail.text.includes(form.message));
+ assert.equal(mail.html,undefined);
+ const rejected=demoMailer({SCHALTBASE_DEMO_SMTP_PASSWORD:'example'},()=>({sendMail:async()=>({accepted:[]})}));
+ await assert.rejects(rejected(form));
+});
+
+test('a public request is saved before delivery, only once, without creating accounts or accepting recipients',async t=>{
+ const deliveries=[];
+ let release;
+ const {db,request}=await setup(t,async row=>{
+  deliveries.push(row);await new Promise(done=>{release=done;});
+ });
+ const payload={...form,to:'other@example.org',cc:'wrong@example.org'};
+ const first=await request(null,endpoint,payload);
+ assert.equal(first.status,202);
+ assert.deepEqual(first.data,{ok:true});
+ assert.equal((await request(null,endpoint,payload)).status,202);
+ assert.equal(deliveries.length,1);
+ assert.deepEqual({...deliveries[0]},form);
+ assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n,1);
+ assert.equal(db.prepare('SELECT count(*) AS n FROM companies').get().n,0);
+ const [row]=(await request('dev',inbox)).data.rows;
+ assert.equal(row.sending,1);
+ assert.equal((await request('dev',inbox+'/'+row.id,{})).status,409);
+ assert.equal((await request('dev',inbox+'/'+row.id,{},'DELETE')).status,409);
+ release();
+ await new Promise(done=>setImmediate(done));
+ assert.equal((await request('dev',inbox)).data.total,0);
+});
+
+test('mail outage keeps requests in developer scope until a successful retry',async t=>{
+ let attempts=0;
+ const {request,db,user}=await setup(t,async()=>{if(++attempts===1)throw Error('Service unavailable');});
+ saveObject(db,'companies',{id:'one',planId:demoPlan.id,enabled:true,seats:5,startsOn:'2001-01-01',endsOn:'2099-01-01'});
+ user('owner','one','admin',{});
+ user('staff','one','member',{});
+ assert.equal((await request(null,endpoint,form)).status,202);
+ assert.equal((await request(null,inbox)).status,401);
+ const {data}=await request('dev',inbox);
+ assert.equal(data.rows[0].message,form.message);
+ assert.equal(data.rows[0].sending,0);
+ const id=inbox+'/'+data.rows[0].id;
+ for(const role of ['owner','staff']){
+  assert.equal((await request(role,inbox)).status,403);
+  assert.equal((await request(role,inbox+'?count=1')).status,403);
+  assert.equal((await request(role,id,{})).status,403);
+  assert.equal((await request(role,id,{},'DELETE')).status,403);
+ }
+ assert.deepEqual((await request('dev',inbox+'?count=1')).data,{total:1});
+ assert.equal((await request('dev',id,{})).status,200);
+ assert.equal(attempts,2);
+ assert.equal((await request('dev',inbox)).data.total,0);
+});
+
+test('without SMTP credentials the developer can still process an enquiry, and spam is limited',async t=>{
+ const {request}=await setup(t);
+ for(const invalid of [{company:'  '},{message:''},{company:'x'.repeat(101)},{message:'x'.repeat(701)},
+  {email:'bad'},{email:'x@example.org\r\nCc: other@example.org'},{email:'x@example.org,other@example.org'}]){
+  assert.equal((await request(null,endpoint,{...form,...invalid})).status,400);
+ }
+ for(let i=0;i<4;i++)assert.equal((await request(null,endpoint,{...form,message:String(i)})).status,202);
+ assert.equal((await request(null,endpoint,form)).status,429);
+ const {data}=await request('dev',inbox);
+ assert.equal(data.configured,false);
+ assert.equal(data.total,4);
+ const id=inbox+'/'+data.rows[0].id;
+ assert.equal((await request('dev',id,{})).status,503);
+ assert.equal((await request('dev',id,{},'DELETE')).status,200);
+ assert.equal((await request('dev',inbox)).data.total,3);
+});
+
 test('only the developer can assign Demo and provision people, including all tools without a sale',async t=>{
  const {db,user,request}=await setup(t);
  const payload={planId:demoPlan.id,seats:2,name:'SchaltBase Demo',enabled:true,loginPrefix:'demo',startsOn:'2001-01-01',endsOn:'2099-01-01'};
