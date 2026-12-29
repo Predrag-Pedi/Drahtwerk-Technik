@@ -368,7 +368,7 @@ Die Daten liegen in den betrieblichen Datensätzen `planningStaff`, `planningEve
 
 ## Demo-Anfrage und Testbetrieb
 
-Auf der Homepage öffnet **Demo anfragen** ein Formular für Firma, E-Mail-Adresse und Nachricht. Mit **Anfrage absenden** übermittelt der Browser diese Angaben direkt an SchaltBase. Der Server bestätigt den Eingang nach dem Speichern und sendet die Nachricht an `info@schaltbase.ch`. Beim Antworten ist die Adresse des Interessenten eingetragen. Die Anfrage legt keine Konten oder Betriebe an.
+Auf der Homepage öffnet **14-Tage-Demo anfragen** ein Formular für Firma, E-Mail-Adresse und Nachricht. Mit **Anfrage absenden** übermittelt der Browser diese Angaben direkt an SchaltBase. Der Server bestätigt den Eingang nach dem Speichern und sendet die Nachricht an `info@schaltbase.ch`. Beim Antworten ist die Adresse des Interessenten eingetragen. Die Anfrage legt keine Konten oder Betriebe an.
 
 ### E-Mail-Empfang einrichten
 
@@ -385,7 +385,7 @@ Sobald der Mailserver den Versand bestätigt, entfernt SchaltBase die Anfrage au
 ### Demo einrichten
 
 1. Als Entwickler **Betriebe & Lizenzen → Demo einrichten** wählen.
-2. Betriebsname und Firmenkürzel erfassen. Start, Demodauer und Anzahl Benutzerplätze festlegen. Voreingestellt sind 30 Kalendertage und sechs Plätze. Der Starttag zählt als erster Tag. Ein eigenes Enddatum aktualisiert die angezeigte Dauer.
+2. Betriebsname und Firmenkürzel erfassen. Start, Demodauer und Anzahl Benutzerplätze festlegen. Voreingestellt sind 14 Kalendertage und sechs Plätze. Der Starttag zählt als erster Tag. Ein eigenes Enddatum aktualisiert die angezeigte Dauer.
 3. Den gespeicherten Betrieb öffnen und unter **Mitarbeitende** die gewünschten Konten anlegen. Für neue Demo-Konten sind alle Werkzeuge zum Bearbeiten vorausgewählt. Rechte bei Bedarf einzeln einschränken. Beim Umstellen bestehender Firmen bleiben die individuellen Rechte erhalten.
 4. Zum Verlängern **Betrieb bearbeiten** wählen. Am Ende des letzten gültigen Tages nach Schweizer Zeit erlischt der lizenzierte Werkzeugzugriff. Die Daten bleiben bestehen. Der Wechsel zu einem kostenpflichtigen Paket erfolgt ausschliesslich durch die Entwicklung.
 

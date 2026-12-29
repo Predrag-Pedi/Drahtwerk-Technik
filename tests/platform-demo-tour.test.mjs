@@ -46,6 +46,7 @@ async function setup(t,sendDemo=null){
 }
 
 test('demo dates include both ends',()=>{
+ assert.equal(demoEnd('2026-12-31'),'2027-01-13');
  assert.equal(demoEnd('2028-02-28',2),'2028-02-29');
  assert.equal(demoEnd('2027-03-28',1),'2027-03-28');
  assert.equal(demoEnd('2026-12-31',30),'2027-01-29');
