@@ -93,3 +93,12 @@
  .proof-tools{display:flex}
  .proof-tools>*{flex:1;padding:4px!important;font-size:.75rem!important}
 }
+
+#proofSigning:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px;padding:14px;background:var(--theme-inset,#f4f7fa);border-radius:10px;font-size:.9rem;overflow-wrap:anywhere}
+#proofSigning>div{flex:1 1 250px}
+#proofSigning p{margin:4px 0 0}
+#proofSigning a{color:var(--theme-link,#174bad)}
+#proofSigning button{min-height:42px;white-space:normal}
+@media(max-width:600px){
+ #proofSigning button{width:100%}
+}

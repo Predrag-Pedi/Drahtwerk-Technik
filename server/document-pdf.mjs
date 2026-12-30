@@ -17,16 +17,31 @@ async function graphics(){
 export async function documentPdf(doc,mode,profile){
  return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,env));
 }
-export async function proofPdf(order,plant,kind){
+export async function proofPdf(order,plant,kind,images={},print=false){
  const {renderProofPages}=await import('../platform/proof-pages.mjs');
- return renderPdf('Anlagennachweise · '+order.number,order.companyProfile||{},env=>renderProofPages(order,plant,kind,env));
+ return renderPdf('Anlagennachweise · '+order.number,order.companyProfile||{},env=>renderProofPages(order,plant,kind,{...env,images}),print);
 }
-async function renderPdf(title,profile,renderPages){
+async function renderPdf(title,profile,renderPages,print=false){
  const {createCanvas,PDFDocument,loadImage}=await (driver??=graphics());
  return renderPages({
   profile,font:bold=>bold?'SBBold, sans-serif':'SBRegular, sans-serif',createCanvas:()=>createCanvas(1,1),
   loadImage:src=>loadImage(Buffer.from(src.split(',')[1],'base64')),
   render(pages){
+   // Print signed pages as a single flattened image per sheet. The user's
+   // original template is never delivered through the order API.
+   if(print){
+    let size=0;
+    const canvas=createCanvas(1488,2105),ctx=canvas.getContext('2d');
+    ctx.scale(2.5,2.5);
+    return pages.map(page=>{
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,596,842);
+     for(const draw of page)draw(ctx);
+     const src=canvas.toDataURL('image/jpeg',.95);
+     size+=src.length;
+     if(size>24*1024*1024)throw Error('Zu viele Druckseiten.');
+     return src;
+    });
+   }
    const pdf=new PDFDocument({title,author:profile.name||'',creator:'SchaltBase',rasterDPI:216});
    for(const page of pages){
     const ctx=pdf.beginPage(...a4);

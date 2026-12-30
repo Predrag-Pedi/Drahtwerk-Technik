@@ -1,10 +1,11 @@
-import {api,can} from './client.mjs';
+import {api,can,account} from './client.mjs';
+import {canSign,signingPath} from './proof-images.mjs';
 import {confirmMessage as confirm,uiText} from '../ui/locale-text.mjs';
 import {assemblyDetails,baseStandard,blankMeasurement,checks,fieldLabels,maxLength,measurements,methodsFor,orderProofStatus,proofKinds,proofStatus,proofTitles,proofsFor,results,rowComplete} from './proof-model.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tone=s=>s.failed?'failed':s.complete?'done':'pending';
-const label=s=>s.failed?'Nicht erfüllt':s.complete?'Ausgefüllt':'Offen';
+const label=s=>s.signed?'Unterschrieben':s.failed?'Nicht erfüllt':s.complete?'Ausgefüllt':'Offen';
 const options=(items,value)=>Object.entries(items).map(([key,title])=>`<option value="${key}" ${value===key?'selected':''}>${esc(title)}</option>`).join('');
 
 export function proofBadge(order,i){
@@ -12,7 +13,7 @@ export function proofBadge(order,i){
  const s=orderProofStatus(order);
  const hint=s.missing.map(k=>uiText(proofTitles[k])).join(' · ');
  return `<br><button type="button" class="proof-flag ${s.failed?'failed':s.open?'pending':'done'}" data-proof-open="${i}" title="${esc(hint)}">
-  ${s.failed?'Mangel festgestellt':s.open?'Unterlagen offen':'Unterlagen ausgefüllt'}${s.open?` <b>${s.open}</b>`:''}</button>`;
+  ${s.failed?'<span>Mangel festgestellt</span> · ':''}<span>${s.open?'Unterlagen offen':'Unterlagen ausgefüllt'}</span>${s.open?` <b>${s.open}</b>`:''}</button>`;
 }
 
 export function mountProofs(root,order,onSave){
@@ -39,12 +40,34 @@ function editProofs(order,index,kind,onSave){
  dialog.setAttribute('aria-labelledby','proofTitle');
  document.body.append(dialog);
  const $=selector=>dialog.querySelector(selector);
- let busy=false,dirty=false,openCommon=!forms.common.productStandard,release=false;
+ let busy=false,dirty=false,openCommon=!forms.common.productStandard,release=false,templates=null;
+ const userName=account?.user?.name?.trim();
+ const touched=new Set();
+ function prefill(){
+  if(!templates?.signature||!userName||touched.has(kind)||forms[kind].person)return;
+  forms[kind].person=userName;
+  const input=$(`[data-field="${kind}.person"]`);
+  if(input)input.value=userName;
+ }
+ function switchKind(next){
+  // Opening a tab alone must not assign a colleague's unedited checks to me.
+  if(!touched.has(kind)&&!proofsFor(order,plant)[kind].person)forms[kind].person='';
+  kind=next;prefill();draw();
+ }
+ async function refreshTemplates(){
+  if(!canSign()||busy||!dialog.open)return;
+  try{
+   const result=await api(signingPath);
+   if(!dialog.open||busy)return;
+   templates=result;prefill();statuses();
+  }catch(error){if(dialog.open)feedback(error.message,true);}
+ }
  const guard=e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}};
  window.addEventListener('beforeunload',guard);
  function close(){
   if(busy||dirty&&!confirm('Ungespeicherte Änderungen an den Nachweisen verwerfen?'))return;
   window.removeEventListener('beforeunload',guard);
+  window.removeEventListener('focus',refreshTemplates);
   dialog.close();dialog.remove();
  }
  dialog.oncancel=e=>{e.preventDefault();close();};
@@ -111,9 +134,28 @@ function editProofs(order,index,kind,onSave){
    </div>
    ${declaration?`<label class="proof-release"><input type="checkbox" data-field="declaration.confirmed" ${forms.declaration.confirmed?'checked':''}>
     <span>Ich habe die Unterlagen geprüft und gebe die Erklärung zur Unterschrift frei.</span></label>
-    <p>Beide Nachweise müssen vollständig sein. Jede Änderung hebt die Freigabe auf. Das ausgedruckte Dokument von Hand unterschreiben.</p>`:
-    '<p>Prüfberichte und Berechnungen separat beilegen. Das ausgedruckte Dokument von Hand unterschreiben.</p>'}
+    <p>Beide Nachweise müssen vollständig sein. Jede Änderung hebt die Freigabe auf.</p>`:
+    '<p>Prüfberichte und Berechnungen separat beilegen.</p>'}
+   <div id="proofSigning"></div>
   </section>`;
+ }
+ function signing(s){
+  const block=$('#proofSigning'),signed=forms[kind].signed;
+  let content='';
+  if(signed){
+   const when=new Date(signed.at).toLocaleString('de-CH',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'});
+   content=`<div><strong>Unterschrieben</strong><p translate="no">${esc(signed.name)} · ${esc(when)}</p>
+    ${signed.stamped?'<span>Mit Firmenstempel</span>':''}</div>`;
+  }else if(templates?.signature){
+   const own=forms[kind].person.trim()===userName;
+   content=`<div><strong>Meine Unterschrift</strong><p translate="no">${esc(userName)}</p>
+    <p>${own?(templates.stamp?'Deine Unterschrift und der Firmenstempel werden eingesetzt.':'Deine Unterschrift wird ohne Firmenstempel eingesetzt.'):'Du kannst nur mit deinem eigenen Namen unterschreiben.'}</p></div>
+    <button type="button" class="document-primary" data-act="sign" ${own&&s.complete?'':'disabled'}>Speichern &amp; unterschreiben</button>`;
+  }else if(templates){
+   content='<span>Auf Papier unterschreiben oder eine eigene Unterschrift hinterlegen.</span><a href="/portal.html?section=personal" target="_blank" rel="noopener">Unterschrift hinterlegen</a>';
+  }
+  if(block.dataset.content!==content){block.innerHTML=content;block.dataset.content=content;}
+  block.hidden=!content;
  }
  function statuses(){
   const state=proofStatus(forms,plant),s=state[kind];
@@ -129,7 +171,8 @@ function editProofs(order,index,kind,onSave){
   const issues=$('#proofIssues');
   issues.hidden=s.complete;
   issues.querySelector('ul').innerHTML=s.issues.map(v=>`<li>${esc(v)}</li>`).join('');
-  $('#proofHint').textContent=s.failed?'Mangel festgestellt':s.complete?'Bereit zur Unterschrift':'Als Entwurf gekennzeichnet';
+  signing(s);
+  $('#proofHint').textContent=s.signed?'Unterschrieben':s.failed?'Mangel festgestellt':s.complete?'Bereit zur Unterschrift':'Als Entwurf gekennzeichnet';
   $('#proofHint').className='proof-state '+tone(s);
  }
  function draw(){
@@ -157,7 +200,9 @@ function editProofs(order,index,kind,onSave){
   const out=$('#proofFeedback');
   out.textContent=text;out.classList.toggle('failed',error);
  }
- function modified(confirmed=false){
+ function modified(confirmed=false,shared=false){
+  touched.add(kind);
+  for(const k of proofKinds)if(shared||k===kind||k==='declaration')delete forms[k].signed;
   const revoked=forms.declaration.confirmed&&!confirmed;
   dirty=true;
   if(!confirmed){
@@ -170,20 +215,21 @@ function editProofs(order,index,kind,onSave){
  dialog.oninput=e=>{
   const el=e.target,path=el.dataset.field;
   if(el.matches('.proof-mobile-choice')){
-   openCommon=$('#proofCommon').open;kind=el.value;draw();$('.proof-mobile-choice').focus({preventScroll:true});return;
+   openCommon=$('#proofCommon').open;switchKind(el.value);$('.proof-mobile-choice').focus({preventScroll:true});return;
   }
   if(!editable||!path)return;
   const parts=path.split('.'),key=parts.pop();
   const obj=parts.reduce((o,k)=>o[k],forms);
   obj[key]=el.type==='checkbox'?el.checked:el.value;
   if(key==='confirmed')release=el.checked;
-  modified(key==='confirmed');
+  modified(key==='confirmed',parts[0]==='common');
  };
- async function save(){
-  const result=await api(url,{method:'PATCH',body:{revision:order._revision,plantId:plant.id,value:forms,release}});
+ async function save(sign,invalidate){
+  const result=await api(url,{method:'PATCH',body:{revision:order._revision,plantId:plant.id,value:forms,release,sign,invalidate}});
   order={...result.value,_revision:result.revision};
   Object.assign(forms,structuredClone(proofsFor(order,plant)));dirty=false;release=false;
-  onSave(order);statuses();feedback('Anlagennachweise gespeichert.');
+  touched.clear();
+  onSave(order);statuses();feedback(sign?'Dokument unterschrieben.':'Anlagennachweise gespeichert.');
  }
  dialog.onclick=async e=>{
   const button=e.target.closest('button');
@@ -192,7 +238,7 @@ function editProofs(order,index,kind,onSave){
   openCommon=$('#proofCommon').open;
   if(act==='close')return close();
   if(next){
-   kind=next;draw();$(`[data-kind="${kind}"]`).focus({preventScroll:true});return;
+   switchKind(next);$(`[data-kind="${kind}"]`).focus({preventScroll:true});return;
   }
   if(editable&&button.dataset.law){
    const box=$('[data-field="declaration.legislation"]');
@@ -213,12 +259,22 @@ function editProofs(order,index,kind,onSave){
    const focus=act==='add'?$(`[data-field="routine.measurements.${list.length-1}.circuit"]`):$('[data-act="add"]');
    focus?.focus();return;
   }
-  if(!['pdf','print','save'].includes(act))return;
-  if(dirty&&act!=='save'&&!confirm('Änderungen vor der Ausgabe speichern?'))return;
+  if(!['pdf','print','save','sign'].includes(act))return;
+  const output=act==='pdf'||act==='print';
+  const prior=proofsFor(order,plant);
+  const pending=dirty||forms[kind].person!==prior[kind].person;
+  if(pending&&output&&!confirm('Änderungen vor der Ausgabe speichern?'))return;
+  const invalidate=proofKinds.some(k=>prior[k].signed&&!forms[k].signed);
+  if(invalidate&&!confirm('Die Änderungen entfernen die betroffenen Unterschriften und Stempel. Änderungen speichern?'))return;
+  let sign;
+  if(act==='sign'){
+   if(!templates?.signature||!confirm('Dieses Dokument mit meiner hinterlegten Unterschrift bestätigen?'))return;
+   sign={kind,...templates};
+  }
   busy=true;dialog.inert=true;
   try{
-   if(editable&&(dirty||act==='save'))await save();
-   if(act==='save')return;
+   if(editable&&(pending||!output))await save(sign,invalidate);
+   if(!output)return;
    feedback('PDF wird erstellt …');
    const {outputProofs}=await import('./proof-output.mjs');
    await outputProofs(order,plant,$('#proofSelection').value==='all'?'all':kind,act);
@@ -227,4 +283,5 @@ function editProofs(order,index,kind,onSave){
   finally{busy=false;dialog.inert=false;}
  };
  draw();dialog.showModal();
+ window.addEventListener('focus',refreshTemplates);refreshTemplates();
 }

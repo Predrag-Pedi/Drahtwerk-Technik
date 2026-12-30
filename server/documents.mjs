@@ -1,3 +1,4 @@
+import {applySignatures,imageRequest,proofImages} from './proof-signing.mjs';
 import {saveTrackedRecord} from './changes.mjs';
 import {checkOrderTrips} from './planning-orders.mjs';
 import {receiveMaterials} from '../platform/material-model.mjs';
@@ -131,6 +132,8 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
   }
+  const signing=path.match(/^\/api\/company\/orders\/signing(?:\/(signature|stamp))?$/);
+  if(signing)return json(res,await imageRequest({db,s,req,method,kind:signing[1],body,freshSession,requireArea,atomic}));
   const proofs=path.match(/^\/api\/company\/orders\/([^/]+)\/proofs(\/preview)?$/);
   if(proofs){
    const [,id,preview]=proofs;
@@ -157,25 +160,25 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     const {order,plant}=stored();
     if(![...proofKinds,'all'].includes(b.kind))fail(400,'Unbekannter Nachweis.');
     rateLimit(db,'doc-preview:'+current.user.id,90);
-    let pdf;
+    const images=proofImages(db,current.company.id,order,plant);
+    let output;
     try{
      const {proofPdf}=await import('./document-pdf.mjs');
-     pdf=await proofPdf(order,plant,b.kind);
+     output=await proofPdf(order,plant,b.kind,images,b.print===true);
     }catch(error){
      if(['ERR_MODULE_NOT_FOUND','MODULE_NOT_FOUND','ERR_DLOPEN_FAILED'].includes(error.code)||error.message?.includes('native binding'))
       fail(503,'PDF-Dienst nicht installiert. Bitte die Serverinstallation prüfen.');
      fail(422,'PDF konnte nicht erstellt werden. Bitte Firmenlogo und Dokumentumfang prüfen.');
     }
-    if(pdf.length>10*1024*1024)fail(413,'Das PDF ist grösser als 10 MB.');
+    if(output.length>10*1024*1024&&b.print!==true)fail(413,'Das PDF ist grösser als 10 MB.');
     requireArea(freshSession(req,current),'orders');
     stored(); // Never return a superseded declaration after an asynchronous render.
-    return json(res,{pdf:pdf.toString('base64')});
+    return json(res,b.print===true?{pages:output}:{pdf:output.toString('base64')});
    }
    return json(res,atomic(()=>{
     const {order,plant}=stored(),prior=proofsFor(order,plant);
     const value=validateProofs(b.value,plant,swissDay(new Date(clock())));
-    if(value.declaration.confirmed&&!isDeepStrictEqual(prior,value)&&b.release!==true)
-     fail(409,'Die Konformitätserklärung muss nach Änderungen erneut freigegeben werden.');
+    applySignatures(db,current,clock,order,plant,prior,value,b);
     order.plantProofs=order.plants.map(p=>p.id===plant.id?value:proofsFor(order,p));
     const saved=write(current,'orders',id,order);
     audit(db,current.user.id,current.company.id,'order.proofsSaved',id);

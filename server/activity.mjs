@@ -4,10 +4,10 @@ import {actionLabels} from '../platform/activity-labels.mjs';
 import {permissionLabels} from '../platform/model.mjs';
 import {fail} from './security.mjs';
 
-const companyActions=`(a.action LIKE 'user.%' OR a.action LIKE 'company.%' OR a.action LIKE 'order.%' OR a.action LIKE 'document.%'
+const companyActions=`(a.action LIKE 'user.%' OR a.action LIKE 'company.%' OR a.action LIKE 'order.%' OR a.action LIKE 'proof.%' OR a.action LIKE 'document.%'
  OR a.action LIKE 'record.%' OR a.action LIKE 'inventory.%' OR a.action LIKE 'planning.%' OR a.action LIKE 'workshop.%'
  OR a.action IN ('catalog.imported','offers.leader','orders.leader','profile.saved'))`;
-const tools={catalog:'offers',offers:'offers',order:'orders',orders:'orders',inventory:'inventory',planning:'planning'};
+const tools={catalog:'offers',offers:'offers',order:'orders',orders:'orders',proof:'orders',inventory:'inventory',planning:'planning'};
 const fold=value=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
 const translations=new Map();
 function translatedActions(language){

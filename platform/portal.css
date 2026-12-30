@@ -347,3 +347,11 @@
 #demoInbox .demo-pending {color:var(--theme-warning,#8a4d08)}
 #demoInbox [data-row]>p[translate] {background:var(--theme-inset,#f5f8fc);padding:12px;border-radius:8px}
 #demoInbox [role=alert] {color:var(--theme-danger,#b42318)}
+
+.portal-page .proof-template { align-self:start; }
+.portal-page section > .proof-template { margin-top:20px; }
+.portal-page .proof-template img { width:100%; max-width:340px; height:112px; object-fit:contain; background:white; border:1px solid var(--theme-line,#d6e2ef); padding:8px; border-radius:8px; margin-bottom:12px; }
+.portal-page .proof-template input { display:block; max-width:100%; margin-top:6px; }
+.portal-page .proof-template div { display:flex; flex-wrap:wrap; gap:8px; }
+.portal-page .proof-template [hidden], .portal-page .proof-template [role=status]:empty { display:none; }
+.portal-page .proof-template [role=status] { font-size:.9rem; margin-bottom:0; }

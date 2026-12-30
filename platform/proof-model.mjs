@@ -157,7 +157,7 @@ export function proofStatus(forms,plant){
   }
   const ready=issues.length===0;
   if(kind==='declaration'&&!part.confirmed)issues.push('Freigabe zur Unterschrift');
-  state[kind]={failed,ready,complete:issues.length===0,issues};
+  state[kind]={failed,ready,complete:issues.length===0,signed:!issues.length&&Boolean(part.signed),issues};
  }
  return state;
 }

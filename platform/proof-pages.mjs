@@ -16,6 +16,15 @@ export async function renderProofPages(order,plant,selection,env={}){
  const logo=!src?null:await (env.loadImage?env.loadImage(src):new Promise((resolve,reject)=>{
   const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Firmenlogo konnte nicht geladen werden.'));img.src=src;
  }));
+ const selected=selection==='all'?proofKinds:[selection],marks={};
+ for(const key of selected){
+  const signed=forms[key].signed;
+  if(!signed)continue;
+  const source=env.images?.[key];
+  if(!state[key].complete||!safeLogo(source?.signature)||signed.stamped&&!safeLogo(source.stamp))
+   throw Error('Unterschrift oder Firmenstempel konnte nicht geladen werden.');
+  marks[key]={signature:await env.loadImage(source.signature),stamp:signed.stamped?await env.loadImage(source.stamp):null};
+ }
  let page,y,kind,first;
  function wrap(input,w,size,bold=false){
   const lines=[];
@@ -63,7 +72,7 @@ export async function renderProofPages(order,plant,selection,env={}){
   text(proofTitles[kind],L,y+12,19,true);
   const {complete,failed}=state[kind];
   box(R-140,y+12,140,22,complete?tint:'#fdf0eb');
-  text(complete?'ZUR UNTERSCHRIFT':failed?'NICHT ERFÜLLT':'ENTWURF',R-130,y+18,8.6,true,complete?blue:red);
+  text(complete?(marks[kind]?'UNTERSCHRIEBEN':'ZUR UNTERSCHRIFT'):failed?'NICHT ERFÜLLT':'ENTWURF',R-130,y+18,8.6,true,complete?blue:red);
   y+=43;
   if(pages.length>first+1){
    const name=wrap(plant.name,W,9,true);
@@ -94,24 +103,24 @@ export async function renderProofPages(order,plant,selection,env={}){
    heads.forEach((label,i)=>{text(label,x+5,y+4.5,8,true,'#ffffff');x+=widths[i];});
    y+=19;
   }
-  const leading=size*1.31;
+  const leading=size*1.31,padding=kind==='declaration'?8:6;
   rows.forEach((row,n)=>{
    const cells=row.map((v,i)=>wrap(v,widths[i]-10,size,i===0||accentLast&&i===row.length-1));
    const count=Math.max(...cells.map(c=>c.length));
-   const height=count*leading+8;
+   const height=count*leading+padding;
    if(!n){ensure((title?23:0)+(heads?19:0)+Math.min(height,310));head();}
    else if(y+Math.min(height,310)>bottom){start();head();}
    for(let offset=0;offset<count;){
-    const lines=Math.min(count-offset,Math.floor((bottom-y-8)/leading));
+    const lines=Math.min(count-offset,Math.floor((bottom-y-padding)/leading));
     if(lines<1){start();head();continue;}
-    const h=lines*leading+8;
+    const h=lines*leading+padding;
     if(n%2===0)box(L,y,W,h,tint);
     box(L,y+h-.55,W,.55,line);
     let x=L;
     cells.forEach((values,i)=>{
      const last=accentLast&&i===cells.length-1;
      const color=last&&row[i]===results.fail?red:i===0?muted:ink;
-     values.slice(offset,offset+lines).forEach((v,j)=>text(v,x+5,y+4+leading*j,size,i===0||last,color));
+     values.slice(offset,offset+lines).forEach((v,j)=>text(v,x+5,y+padding/2+leading*j,size,i===0||last,color));
      x+=widths[i];
     });
     y+=h;offset+=lines;
@@ -133,14 +142,31 @@ export async function renderProofPages(order,plant,selection,env={}){
   ]);
  }
  function sign(form){
-  if(form.notes){heading('Bemerkungen und Beilagen');paragraph(form.notes);}
+  const mark=marks[kind],height=mark?80:57;
+  const detailHeight=kind==='declaration'?98:47;
+  if(form.notes){
+   const noteHeight=wrap(form.notes,W,9).length*9*1.42+6;
+   heading('Bemerkungen und Beilagen',noteHeight<180?noteHeight+detailHeight+height:30);
+   paragraph(form.notes);
+  }
   if(kind==='declaration'){
-   heading('Für den Hersteller',134);
+   heading('Für den Hersteller',73+height);
    facts([['Name / Funktion',join(form.person,form.role)],['Geschäftsadresse',form.signAddress||c.address],['Ort / Datum',join(form.place,date(form.date))]]);
   }else{
-   ensure(118);facts([['Prüfperson',form.person],['Ort / Datum',join(form.place,date(form.date))]]);
+   ensure(detailHeight+height);facts([['Prüfperson',form.person],['Ort / Datum',join(form.place,date(form.date))]]);
   }
-  ensure(57);
+  ensure(height);
+  if(mark){
+   for(const [img,x] of [[mark.signature,L],[mark.stamp,L+275]]){
+    if(!img)continue;
+    const scale=Math.min(230/img.width,48/img.height),w=img.width*scale,h=img.height*scale;
+    const top=y+3+(48-h)/2;
+    page.push(ctx=>ctx.drawImage(img,x,top,w,h));
+   }
+   y+=21;
+   const when=new Date(form.signed.at).toLocaleString('de-CH',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'});
+   text('Bestätigt am '+when+' (Schweiz)',L,y+52,8,false,muted);
+  }
   box(L,y+33,247,.8,muted);box(L+275,y+33,W-275,.8,muted);
   text(kind==='declaration'?'Unterschrift der berechtigten Person':'Unterschrift der Prüfperson',L,y+39,8.5,false,muted);
   text('Firmenstempel',L+275,y+39,8.5,false,muted);y+=55;
@@ -158,7 +184,7 @@ export async function renderProofPages(order,plant,selection,env={}){
   }
   sign(form);
  }
- for(kind of selection==='all'?proofKinds:[selection]){
+ for(kind of selected){
   first=pages.length;
   const form=forms[kind];
   start();info();

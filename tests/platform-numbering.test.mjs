@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import {createCanvas} from '@napi-rs/canvas';
+import {checks,methodsFor,proofKinds} from '../platform/proof-model.mjs';
 import {resolve} from 'node:path';
 import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
@@ -464,4 +466,93 @@ test('Proofs use order rights, isolate plants, block stale data and leave commer
  const deletion={id,revision:updated.data.revision};
  const denied=await request('/api/company/recycle/orders','DELETE',deletion,'writer',{'Content-Length':Buffer.byteLength(JSON.stringify(deletion))});
  assert.equal(denied.status,409);assert.match(denied.data.error,/Mängel/);
+});
+
+const signing='/api/company/orders/signing';
+function mark(colour='#000'){
+ const image=createCanvas(60,40),ctx=image.getContext('2d');
+ ctx.fillStyle=colour;ctx.fillRect(0,0,20,10);
+ return image.toDataURL('image/png');
+}
+test('Signatures belong to the current writer, stamps to the company, updates require the latest version',async t=>{
+ const {request}=await setup(t),path=signing+'/signature',stamp=signing+'/stamp';
+ const upload={id:null,image:mark()};
+ assert.equal((await request(path,'GET',undefined,'reader')).status,403);
+ assert.equal((await request(path,'PUT',upload,'reader')).status,403);
+ assert.equal((await request(stamp,'PUT',upload)).status,403);
+ assert.equal((await request(path,'PUT',{id:null,image:mark('white')})).status,400);
+ assert.equal((await request(path,'PUT',{id:null,image:'data:image/png;base64,AAAA'})).status,400);
+ const own=await request(path,'PUT',upload),company=await request(stamp,'PUT',upload,'admin');
+ assert.equal(own.status,200);assert.equal(company.status,200);
+ assert.equal((await request(path,'PUT',upload)).status,409);
+ assert.deepEqual((await request(path,'GET',undefined,'admin')).data,{id:null,image:null});
+ assert.deepEqual((await request(signing)).data,{signature:own.data.id,stamp:company.data.id});
+ assert.deepEqual((await request(signing,'GET',undefined,'other')).data,{signature:null,stamp:null});
+ assert.equal((await request(path,'PUT',{id:own.data.id,image:null})).status,200);
+ assert.deepEqual((await request(signing)).data,{signature:null,stamp:company.data.id});
+});
+
+test('Only the named person can sign verified documents. Replacing templates retains the originals until changes invalidate them',async t=>{
+ const {request,db,configure,order}=await setup(t);
+ await configure({plant:{enabled:true}});
+ const {id,revision,value:{plantProofs:[value]}}=(await order(undefined,'')).data;
+ const path='/api/company/orders/'+id+'/proofs',plantId=value.plantId;
+ const upload={id:null,image:mark()};
+ await request(signing+'/signature','PUT',upload);
+ await request(signing+'/stamp','PUT',upload,'admin');
+ const versions=(await request(signing)).data,sign={kind:'routine',...versions};
+ const body={value,plantId,revision,sign};
+ assert.equal((await request(path,'PATCH',body)).status,400);
+ Object.assign(value.common,{manufactured:'2026-01-02',productStandard:'SN EN IEC 61439-2:2021',ratedCurrent:'100',voltage:'400',frequency:'50',ip:'IP54',address:'Musterweg',description:'HV'});
+ for(const kind of proofKinds){
+  Object.assign(value[kind],{person:'writer',place:'Baden',date:'2026-01-03'});
+  value[kind].rows?.forEach((row,i)=>{
+   row.result='pass';row.reference='Beleg';
+   if(kind==='design')row.method=Object.keys(methodsFor(checks.design[i][0]))[0];
+  });
+ }
+ value.routine.protocol='Protokoll';
+ Object.assign(value.declaration,{legislation:'NEV',role:'Prüfung',confirmed:true});
+ body.release=true;
+ assert.equal((await request(path,'PATCH',body,'reader')).status,403);
+ assert.equal((await request(path,'PATCH',body,'admin')).status,403);
+ assert.equal((await request(path,'PATCH',{...body,sign:{...sign,stamp:null}})).status,409);
+ value.design.signed={userId:'admin'};
+ for(const kind of proofKinds){
+  sign.kind=kind;
+  const result=await request(path,'PATCH',body);
+  assert.equal(result.status,200,result.data.error);
+  const forms=result.data.value.plantProofs[0];
+  assert.equal(forms[kind].signed.userId,'writer');
+  assert.equal(forms[kind].signed.stamped,true);
+  if(kind==='routine')assert.equal(forms.design.signed,undefined);
+  assert.doesNotMatch(JSON.stringify(result.data),/data:image/);
+  body.revision=result.data.revision;
+ }
+ const preview={plantId,revision:body.revision,kind:'all'};
+ const print=()=>request(path+'/preview','POST',{...preview,print:true},'reader');
+ const sheets=await print();
+ assert.equal(sheets.status,200);assert.equal(sheets.data.pages.length,3);
+ assert.match(sheets.data.pages[0],/^data:image\/jpeg/);
+ await request(signing+'/signature','PUT',{id:versions.signature,image:mark('blue')});
+ await request(signing+'/stamp','PUT',{id:versions.stamp,image:null},'admin');
+ assert.ok((await print()).data.pages.every((page,i)=>page===sheets.data.pages[i]));
+ const pdf=await request(path+'/preview','POST',preview,'reader');
+ assert.equal(pdf.status,200);
+ assert.equal(Buffer.from(pdf.data.pdf,'base64').subarray(0,4).toString(),'%PDF');
+ assert.doesNotMatch(JSON.stringify(db.prepare("SELECT details FROM tool_changes WHERE tool='orders'").all()),/data:image/);
+ value.routine.notes='Neue Messung';value.declaration.confirmed=false;
+ delete body.sign;delete body.release;
+ assert.equal((await request(path,'PATCH',body)).status,409);
+ body.invalidate=true;
+ const changed=await request(path,'PATCH',body);
+ assert.equal(changed.status,200);
+ const forms=changed.data.value.plantProofs[0];
+ assert.ok(forms.design.signed);assert.ok(!forms.routine.signed&&!forms.declaration.signed);
+ body.revision=changed.data.revision;
+ value.common.voltage='415';
+ assert.equal((await request(path,'PATCH',body)).status,200);
+ assert.equal(db.prepare('SELECT count(*) n FROM proof_seals').get().n,0);
+ assert.equal(db.prepare('SELECT count(*) n FROM proof_images WHERE slot IS NULL').get().n,0);
+ assert.equal((await print()).status,409);
 });
