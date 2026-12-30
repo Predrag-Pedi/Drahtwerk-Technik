@@ -140,8 +140,15 @@ test('OAuth selects a subfolder, binds only to originating session and company, 
   if(url.endsWith('/root'))return json({id:'root',parentReference:{driveId:'drive'}});
   return json({value:[folder]});
  });
- for(const provider of ['microsoft','sharepoint','google']){
+ const scopes={
+  microsoft:'offline_access Files.ReadWrite',
+  sharepoint:'offline_access Files.ReadWrite.All Sites.Read.All',
+  google:'https://www.googleapis.com/auth/drive'
+ };
+ for(const provider of Object.keys(scopes)){
   const url=new URL(broker.begin(s,provider,'https://demo.sharepoint.com/sites/demo').url);
+  assert.equal(url.searchParams.get('scope'),scopes[provider]);
+  assert.equal(url.searchParams.get('response_type'),'code');
   const state=url.searchParams.get('state');
   assert.equal(url.searchParams.get('redirect_uri'),'https://example.org/api/filing-return');
   const callback=new URL('https://example.org/api/filing-return?code=test&state='+state);

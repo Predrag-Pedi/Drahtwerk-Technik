@@ -51,6 +51,8 @@ Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt
 
 ## Einrichtung für den SchaltBase-Betreiber
 
+Die [Schritt-für-Schritt-Anleitung zur Cloud-Anmeldung](CLOUD-ANMELDUNG.md) enthält die Registrierung bei Microsoft und Google, die Einrichtung auf Infomaniak und den ersten Dateitest.
+
 Die Cloud-Anmeldung benötigt pro Anbieter einmalig einen OAuth-Webclient. Für den Ordnerdienst entfällt dieser Schritt. Die vorhandene Node.js-Startkonfiguration über die geschützte Serverumgebung ergänzen. Zugangsdaten gehören weder in die Git-Dateien noch in Browsercode, Kommandozeilenargumente oder Logs.
 
 - `APP_ORIGIN=https://schaltbase.ch`. Den Rücksprung exakt als `https://schaltbase.ch/api/filing-return` registrieren. Bei einer Testinstallation die eigene HTTPS-Domain verwenden.
