@@ -1,0 +1,34 @@
+@media screen {
+ .suite-cad #formDialog:has(.cad-order-picker){max-width:650px;padding:22px 26px}
+ #dialogForm:has(.cad-order-picker){display:flex;flex-direction:column;max-height:calc(90dvh - 48px)}
+ #dialogForm:has(.cad-order-picker)>:not(#dialogFields){flex:none}
+ #dialogForm:has(.cad-order-picker) #dialogError:empty{margin:8px}
+ .suite-cad #formDialog:has(.cad-order-picker) .dialog-heading h2{margin:2px 0 16px}
+ #dialogFields:has(.cad-order-picker){overflow:auto;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:13px;padding:3px 8px 4px 3px}
+ #dialogFields:has(.cad-order-picker)>.field{min-width:0;margin:0;font-size:12px}
+ #dialogFields:has(.cad-order-picker)>.field:has(textarea){grid-column:1/-1}
+ #dialogFields:has(.cad-order-picker) .field :is(input,textarea,select){font-size:14px;margin-top:5px}
+ #dialogFields .field[hidden],.board-edit .plan-field[hidden],#editor .project-commands [hidden]{display:none}
+ .cad-order-picker{
+  grid-column:1/-1;display:grid;gap:10px;min-width:0;
+  padding:14px 16px;border:1px solid var(--theme-line,#d6e1f0);border-radius:10px;
+  background:var(--theme-raised,#f3f7fe);color:var(--theme-text,#163250)
+ }
+ .cad-order-picker .plan-field{display:grid;gap:6px;min-width:0;font-size:12px}
+ .cad-order-picker select{display:block;width:100%;max-width:100%;min-width:0;text-overflow:ellipsis;font-size:14px;font-weight:400}
+ .cad-order-picker small{color:var(--theme-muted,#465e7a);font-size:12px;line-height:1.45}
+ .pdf-summary .cad-order-picker{flex:1 1 100%;grid-template-columns:repeat(2,minmax(0,1fr));border:0;padding:0}
+ .pdf-summary .cad-order-picker small{grid-column:1/-1}
+ .pdf-summary .cad-order-picker small:empty{display:none}
+ .cad-assignments{display:grid;gap:9px}
+ .cad-assignments:empty{display:none}
+ .cad-assignments span{overflow-wrap:anywhere}
+ .cad-order-picker .plan-field>span{color:var(--theme-link,#164eaa)}
+ .suite-cad .board-edit:has([name=plantId]){flex-wrap:wrap}
+ .suite-cad .board-edit:has([name=plantId]) .plan-field{flex:1 1 200px}
+ @media(max-width:560px){
+  .suite-cad #formDialog:has(.cad-order-picker){padding:15px;width:calc(100% - 18px)}
+  #dialogFields:has(.cad-order-picker),.pdf-summary .cad-order-picker{grid-template-columns:minmax(0,1fr)}
+  .cad-order-picker{padding:12px}
+ }
+}

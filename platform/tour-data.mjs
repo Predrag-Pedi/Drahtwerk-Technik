@@ -104,7 +104,7 @@ export function memoryClient(data){
    if(path==='/company/catalog')return {revision:1,count:0,chunks:0};
    if(path==='/company/inventory/availability')return [];
    if(path==='/company/orders')return can('orders')&&data.tool==='orders'?[{id:data.order.id,value:structuredClone(data.order),revision:1}]:[];
-   if(path==='/company/orders/choices'&&can('orders'))return [{...structuredClone(data.order),location:data.order.address}];
+   if(['/company/orders/choices','/company/orders/cad-choices'].includes(path)&&can('orders'))return [{...structuredClone(data.order),location:data.order.address}];
    if(path==='/company/orders/'+data.order.id+'/links')return {};
   }
   if(method==='POST'&&path==='/company/planning/events'&&can('planning',true)){

@@ -30,12 +30,18 @@ export function selectField(title,options,value){
  for(const [key,name] of options)input.add(new Option(name,key));
  input.value=value;field.append(el('span',title),input);return {field,input};
 }
-export function boardDialog(doc,others,{choose,create,rename,remove}){
+export function boardDialog(doc,others,{choose,create,rename,remove,plantChoices}){
  const {box,body,error,show}=dialog('Verteilungen',doc.name,'plan-boards');
- body.append(el('p','Jede Verteilung hat eigene Schemas, Dispos und Planunterlagen. Auftrag und Kundendaten gelten für das ganze Projekt.','plan-hint'));
+ const hint=el('p','Jede Verteilung hat eigene Schemas, Dispos und Planunterlagen. Auftrag und Kundendaten gelten für das ganze Projekt.','plan-hint');
+ hint.dataset.uiText='';body.append(hint);
  const list=el('div',null,'board-list');
  const form=el('form',null,'board-edit');
  const {field,input}=textField('Neue Verteilung','',64);
+ const plant=plantChoices&&selectField('Anlage',plantChoices,plantChoices[0][0]);
+ if(plant){
+  plant.input.name='plantId';plant.input.required=true;
+  for(const option of plant.input.options)if(option.value)option.translate=false;
+ }
  input.placeholder='z. B. UV Garage';input.required=true;
  const submit=el('button','+ Anlegen','primary');submit.type='submit';
  const cancel=action('Abbrechen',()=>setEdit(false));cancel.hidden=true;
@@ -44,6 +50,8 @@ export function boardDialog(doc,others,{choose,create,rename,remove}){
   editing=value;input.value=value?doc.distribution.name:'';
   field.firstChild.textContent=value?'Verteilung umbenennen':'Neue Verteilung';
   cancel.hidden=!value;submit.textContent=value?'Umbenennen':'+ Anlegen';
+  if(plant){plant.field.hidden=value;plant.input.disabled=value;}
+  submit.disabled=!editing&&!!doc.orderId&&!plant;
   error.textContent='';input.focus();input.select();
  }
  for(const book of [doc,...others].sort((a,b)=>a.distribution.name.localeCompare(b.distribution.name,'de',{numeric:true}))){
@@ -60,12 +68,16 @@ export function boardDialog(doc,others,{choose,create,rename,remove}){
     if(confirm(`Verteilung «${name}» mit allen zugehörigen Blättern dauerhaft löschen?`)){box.close();remove(id);}
    },'plan-remove');
    del.setAttribute('aria-label',name+' löschen');row.append(action('Öffnen',()=>btn.click()),del);
+   del.disabled=!!doc.orderId&&!plant;
   }
   list.append(row);
  }
- form.append(field,cancel,submit);form.onsubmit=e=>{
+ form.append(field);
+ if(plant)form.append(plant.field);
+ submit.disabled=!!doc.orderId&&!plant;
+ form.append(cancel,submit);form.onsubmit=e=>{
   e.preventDefault();
-  try{(editing?rename:create)(input.value);box.close();}catch(ex){error.textContent=ex.message;}
+  try{if(editing)rename(input.value);else create(input.value,plant?.input.value);box.close();}catch(ex){error.textContent=ex.message;}
  };
  body.append(list,form);show();
 }

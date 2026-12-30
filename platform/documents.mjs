@@ -8,7 +8,7 @@ import {projectView} from './project-view.mjs';
 import {confirmMessage as confirm,uiText} from '../ui/locale-text.mjs';
 import {materialStatus,materialLabel} from './material-model.mjs';
 import {inventoryLines} from './inventory-view.mjs';
-import {rememberDocument,api,can,mayMail,companyProfile,serverMode} from './client.mjs';
+import {rememberDocument,api,can,mayMail,companyProfile,serverMode,account} from './client.mjs';
 import {orderStatuses,summaryCSV,positionsCSV} from './document-model.mjs';
 import {totals,money} from '../offerten/core.mjs';
 
@@ -60,7 +60,8 @@ async function showLinks(d){
  const item=(path,id,title,detail)=>`<a href="/${path}.html?id=${encodeURIComponent(id)}"><span><b>${title}</b><small translate="no">${esc(detail)}</small></span></a>`;
  const offer=can('offers')&&d.sourceOfferId?item('offerten',d.sourceOfferId,'Offerte',d.sourceOfferNumber):'';
  const planning=can('planning')?`<a data-ui-text href="/planung.html?order=${encodeURIComponent(d.id)}"><span><b>Einsatzplanung</b><small>Team und Liefertermine</small></span></a>`:'';
- const create=can('reports',true)?`<a data-ui-text class="order-new-report" href="/regierapport.html?order=${encodeURIComponent(d.id)}">+ Regierapport erstellen</a>`:'';
+ const create=(can('reports',true)?`<a data-ui-text class="order-new-report" href="/regierapport.html?order=${encodeURIComponent(d.id)}">+ Regierapport erstellen</a>`:'')+
+  (can('cad',true)&&!account?.support&&d.status!=='cancelled'?`<a data-ui-text class="order-new-report" href="/cad.html?order=${encodeURIComponent(d.id)}">+ Schema &amp; Dispo erstellen</a>`:'');
  list.innerHTML=planning+offer+create;
  try{
   const links=await api('/company/orders/'+encodeURIComponent(d.id)+'/links',{timeoutMs:15000});
@@ -70,7 +71,7 @@ async function showLinks(d){
    ...(links.cad||[]).map(r=>item('cad',r.id,'Schema &amp; Dispo',r.title)),
    ...(links.heat||[]).map(r=>item('waermeberechnung',r.id,'Wärmeberechnung',r.title))
   ];
-  const hint=links.cad||links.heat?'<p data-ui-text>Planungsprojekte mit gleicher Auftragsnummer erscheinen hier.</p>':'';
+  const hint=links.cad||links.heat?'<p data-ui-text>Hier erscheinen die verknüpften Planungsprojekte.</p>':'';
   list.innerHTML='<div class="order-links-list" data-ui-text>'+planning+offer+projects.join('')+reports.join('')+'</div>'+hint+create;
   panel.hidden=!list.textContent.trim();
  }catch{

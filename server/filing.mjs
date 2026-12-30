@@ -40,7 +40,10 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
   try{
    const config=settings(c);
    if(!config?.provider||!db.prepare('SELECT 1 FROM filing_jobs WHERE company_id=? AND ticket=?').get(c,ticket))return;
-   await syncProject(db,config,await tree(config),area,ref);
+   const check=()=>{
+    if(area==='cad'&&!db.prepare('SELECT 1 FROM filing_jobs WHERE company_id=? AND ticket=?').get(c,ticket))changed();
+   };
+   await syncProject(db,config,await tree(config),area,ref,check);
    if(!stopped)db.prepare('UPDATE filing_jobs SET scheduled=NULL,error=NULL,updated=? WHERE company_id=? AND ticket=?').run(Date.now(),c,ticket);
   }catch(e){
    if(stopped)return;
@@ -82,7 +85,9 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
    ...db.prepare('SELECT COUNT(*) AS waiting,COUNT(error) AS failed FROM filing_jobs WHERE company_id=? AND (scheduled IS NOT NULL OR error IS NOT NULL)').get(c)};
  }
  function authorize(s,area,write){
-  if(!actions.includes(area)||s.support)forbidden();
+  if(s.support)forbidden();
+  if(area==='cad')requireArea(s,'orders');
+  else if(!actions.includes(area))forbidden();
   requireArea(s,area,write);
  }
  function groupAllowed(s,area,kind,write,order){
@@ -106,7 +111,11 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
   }
   const getPlan=()=>projectFor(db,config,area,id);
   const plan=getPlan();
-  const allowed=(f,writing=false)=>groupAllowed(s,area,f.kind,writing,plan.order);
+  const allowed=(f,writing=false)=>{
+   if(area==='cad')return ['schema','dispo'].includes(f.kind)&&Object.values(plan.source.plantIds).includes(f.plant)
+    &&(!writing||s.permissions.orders==='write');
+   return groupAllowed(s,area,f.kind,writing,plan.order);
+  };
   if(action==='retry'){
    scheduleFiling(db,c,area,id);return {pending:true};
   }
@@ -127,6 +136,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
    check();
    const current=getPlan();
    if(!allowed(f,write)||plan.stage!==current.stage||plan.link.remote_id!==current.link?.remote_id||
+     area==='cad'&&(current.orderId!==plan.orderId||!Object.values(current.source.plantIds).includes(f.plant))||
      !current.folders.some(x=>x.kind===f.kind&&x.plant===f.plant&&x.path===f.path))changed();
   };
   again();

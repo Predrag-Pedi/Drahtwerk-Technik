@@ -8,7 +8,7 @@ import {extent,fitRegion,offsetMm,unitsPerMm} from './precision.mjs';
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {libraryCaption,drawingPageTitle,languages,validLanguage} from './template-language.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
-import {can,rememberDocument,savedLabel,localScope} from '../platform/client.mjs';
+import {can,rememberDocument,savedLabel,localScope,account,serverMode} from '../platform/client.mjs';
 import {protectionPicker} from './protection-picker.mjs?v=20261119-8';
 import {protectionFields} from './protection-fields.mjs?v=20261119-7';
 import {articleForFunction} from './protection-catalog.mjs?v=20261119-7';
@@ -61,6 +61,8 @@ import {pdf,download} from './export.mjs?v=20261222';
 const $=id=>document.getElementById(id);
 import {packProject,unpackProject,addDistribution,switchDistribution,distributionName,projectSummary} from './distributions.mjs';
 import {boardDialog} from './plan-dialog.mjs';
+import {loadCadOrders,mayAssign,mountOrderPicker,plantOptions} from './order-link.mjs';
+import {openFiles} from '../platform/filing-files.mjs';
 import {cableFields} from './plan-settings.mjs';
 import {openComparison,openPlanning} from './planning-ui.mjs?v=20261222';
 import {printBook} from './planning-sheets.mjs';
@@ -145,6 +147,8 @@ function open(d){rememberDocument('cad',d.id);changeNotice($('editor').querySele
 function setTool(t){linearStart=null;pendingAssembly=null;placementMetadata=null;measurePoints=[];placementDimensions=null;snapGuides=null;textClicks.reset();if(t!=='template')activeTemplate=null;placementRotation=0;$('templateScale').value='100';tool=t;wire=null;selected=null;multi=[];render();}
 function render(){if(!doc)return;
  $('activeBoard').textContent=doc.distribution.name;
+ $('linkedOrder').hidden=!serverMode||!doc.orderId||!can('orders');
+ $('cadFiles').hidden=$('linkedOrder').hidden||!!account?.support;
  $('switchBoard').title=doc.distribution.name+' · Verteilungen verwalten';
  const regularSchema=current().type==='schema'&&!current().standardType;
  $('outgoings').hidden=!regularSchema||!can('cad',true);
@@ -390,15 +394,60 @@ $('schemaPdfFile').onchange=async e=>{
     }
     const pages=preview.pages.map(q=>q===p?{...q,grid:false,elements:g.elements,scale:g.scale,dispoConfig:g.config}:q);
     const record=validateProject({...preview,name:preview.name.trim(),pages});
+    // Only retain an assignment made in this dialog, never one from a JSON import.
+    if(preview.orderId)Object.assign(record,{orderId:preview.orderId,plantIds:preview.plantIds});
     await database('save',record);docs.push(record);open(record);
    }
    toast('Dispo übernommen. Geräte, Masse und Einspeisung am Original prüfen.');
   }});
  }catch(error){toast(error.message);}
 };
-$('newProject').onclick=()=>showForm('Neues CAD-Projekt',[{key:'name',label:'Projektname',value:''},{key:'firstBoard',label:'Erste Verteilung',value:'HV'},{key:'order',label:'Auftragsnummer'},{key:'customer',label:'Kunde'},{key:'address',label:'Objektadresse'},projectLanguageField(interfaceLanguage())],async data=>{if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');const {firstBoard,...shared}=data;const d=addStandardPages({...project(data.name),...shared,distribution:{id:uid(),name:distributionName(firstBoard)}});await database('save',d);docs.push(d);open(d);});
+async function projectForm(source,initialId){
+ const edit=!!source;
+ const orders=mayAssign()?await loadCadOrders().catch(()=>{toast('Aufträge konnten nicht geladen werden.');return null;}):null;
+ if(edit&&doc!==source||!edit&&doc)return;
+ const boardId=edit?source.distribution.id:uid();
+ const fields=edit?
+  ['name','order','schema','customer','address','author','date','ratedCurrent'].map((key,i)=>({
+   key,label:['Projektname','Auftragsnummer','Schemanummer dieser Verteilung','Kunde','Objektadresse','Gezeichnet von','Datum','Bemessungsstrom der Verteilung (z. B. 100 A)'][i],
+   value:source[key],type:key==='date'?'date':'text'
+  })):
+  [{key:'name',label:'Projektname',value:''},{key:'firstBoard',label:'Erste Verteilung',value:'HV'},{key:'order',label:'Auftragsnummer'},{key:'customer',label:'Kunde'},{key:'address',label:'Objektadresse'}];
+ fields.push(projectLanguageField(edit?source.drawingLanguage:interfaceLanguage()));
+ let link=()=>({});
+ showForm(edit?'Projektdaten':'Neues CAD-Projekt',fields,async data=>{
+  if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');
+  const assignment=link();if(!assignment)return;
+  if(edit){
+   change(()=>{
+    Object.assign(doc,data,assignment);
+    if(!doc.orderId)delete doc.plantIds;
+   });
+   refreshTemplateLanguage();return;
+  }
+  const {firstBoard,...shared}=data;
+  const d=addStandardPages({...project(data.name),...shared,...assignment,distribution:{id:boardId,name:distributionName(firstBoard)}});
+  await database('save',d);docs.push(d);open(d);
+ });
+ const root=$('dialogFields'),input=k=>root.querySelector('[data-key="'+k+'"]');
+ if(orders){
+  link=mountOrderPicker({root,orders,source:source||{},initialId,fields:input,
+   boards:edit?[doc,...others].map(b=>b.distribution):[{id:boardId}]});
+ }else if(source?.orderId)input('order').readOnly=true;
+}
+$('newProject').onclick=()=>projectForm();
+async function openLinkedProject(files){
+ const active=doc;
+ await saveQueue;
+ if(doc!==active||!active?.orderId)return;
+ if(unconfirmed)return toast('Nicht gespeichert – bitte Projekt sichern');
+ if(!files)return location.assign('/auftraege.html?id='+encodeURIComponent(active.orderId));
+ openFiles('cad',active.id,{plant:active.plantIds?.[active.distribution.id],kind:current().type==='dispo'?'dispo':'schema'});
+}
+$('linkedOrder').onclick=()=>openLinkedProject(false);
+$('cadFiles').onclick=()=>openLinkedProject(true);
 $('demoProject').onclick=async()=>{try{const d=demo();await database('save',d);docs.push(d);open(d);}catch(e){toast(e.message)}};
-$('projectSettings').onclick=()=>showForm('Projektdaten',['name','order','schema','customer','address','author','date','ratedCurrent'].map((key,i)=>({key,label:['Projektname','Auftrag','Schemanummer dieser Verteilung','Kunde','Objektadresse','Gezeichnet von','Datum','Bemessungsstrom der Verteilung (z. B. 100 A)'][i],value:doc[key],type:key==='date'?'date':'text'})).concat(projectLanguageField(doc.drawingLanguage)),data=>{if(!data.name.trim())throw Error('Bitte einen Projektnamen eingeben.');change(()=>Object.assign(doc,data));refreshTemplateLanguage();});
+$('projectSettings').onclick=()=>projectForm(doc);
 $('projectSearch').oninput=home;
 $('projectList').onclick=async e=>{const button=e.target.closest('button');if(!button)return;const id=button.dataset.open||button.dataset.remove,d=docs.find(d=>d.id===id);if(!d)return;if(button.dataset.open)open(d);else if(await confirmTrash(d.name)){try{await database('delete',id);docs=docs.filter(d=>d.id!==id);home();}catch(e){toast(e.message)}}};
 $('backHome').onclick=async()=>{await flush();doc=null;wire=null;$('editor').hidden=true;$('cadHome').hidden=false;home();};
@@ -571,12 +620,33 @@ function exportPlan(onlyAppendix=false){
  const snapshot=printBook(clone(doc));openPrintSelection(snapshot,pageId,async pageIds=>{const b=$('exportPdf');b.disabled=true;try{download(await pdf(snapshot,(n,total)=>b.textContent=`PDF ${n} / ${total}`,{pageIds}),`${snapshot.order||snapshot.name} - ${snapshot.distribution.name} - Schema und Dispo.pdf`);toast('PDF erstellt. Download gestartet.');}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='PDF herunterladen';}},onlyAppendix);
 }
 $('exportPdf').onclick=()=>withDrawingData(()=>exportPlan());
-$('switchBoard').onclick=$('manageBoards').onclick=()=>boardDialog(doc,others,{
+$('switchBoard').onclick=$('manageBoards').onclick=async()=>{
+ const source=doc;
+ let plantChoices;
+ if(doc.orderId&&mayAssign()){
+  const orders=await loadCadOrders().catch(()=>{toast('Aufträge konnten nicht geladen werden.');return [];});
+  if(source!==doc)return;
+  const order=orders.find(o=>o.id===doc.orderId&&o.status!=='cancelled');
+  if(order?.plants.length)plantChoices=plantOptions(order.plants);
+ }
+ boardDialog(doc,others,{plantChoices,
  choose(id){open(switchDistribution(doc,others,id));save();},
- create(name){open(addDistribution(doc,others,name,addStandardPages(project(doc.name,doc.drawingLanguage))));save();},
+ create(name,plantId){
+  const next=addDistribution(doc,others,name,addStandardPages(project(doc.name,doc.drawingLanguage)));
+  if(doc.orderId)next.plantIds={...doc.plantIds,[next.distribution.id]:plantId};
+  open(next);save();
+ },
  rename(name){const next=distributionName(name,others);change(()=>doc.distribution.name=next);},
- remove(id){others=others.filter(d=>d.distribution.id!==id);save();}
-});
+ remove(id){
+  others=others.filter(d=>d.distribution.id!==id);
+  if(doc.plantIds){
+   delete doc.plantIds[id];
+   for(const snapshot of [...undo,...redo])if(snapshot.plantIds)delete snapshot.plantIds[id];
+  }
+  save();
+ }
+ });
+};
 function goToPlanItem(page,element){
  if(!doc.pages.includes(page))return;
  pageId=page.id;setTool('select');selectionPage=pageId;
@@ -594,7 +664,11 @@ $('openSheets').onclick=$('projectSheets').onclick=()=>planSheets();
 $('doorSheet').onclick=()=>planSheets(pageId);
 window.addEventListener('pagehide',()=>{if(doc){clearTimeout(saveTimer);enqueueSave(clone(doc));}});
 symbolList();database('list').then(result=>{docs=result;home();
- const target=new URLSearchParams(location.search).get('id');
+ const query=new URLSearchParams(location.search),target=query.get('id');
+ if(!target&&query.get('order')&&mayAssign()){
+  window.history.replaceState(null,'',location.pathname);
+  projectForm(null,query.get('order'));
+ }
  if(target){
   const project=docs.find(d=>d.id===target);
   if(project)open(project);else toast('Dieses Projekt ist nicht mehr verfügbar.');

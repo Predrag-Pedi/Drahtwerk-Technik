@@ -1,4 +1,5 @@
 import {gzip} from 'node:zlib';
+import {checkCadOrder} from './cad-orders.mjs';
 import {promisify} from 'node:util';
 const compress=promisify(gzip);
 import {recycleService,retain,checkNotDeleted,trackOfferRemoval,purgeExpired} from './recycle.mjs';
@@ -278,6 +279,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
       if(area==='offers'&&id==='offers'&&b.offerChanges!==undefined)b.value=mergeOfferEdits(old?.data,b.offerChanges);
       else checkRevision();
       if(b.value===undefined)fail(400,'Datensatz fehlt.');if(area==='customers')b.value=validateCustomer(b.value);
+      if(area==='cad')checkCadOrder(db,writer,id,b.value,old,requireArea);
       if(area==='cadTemplates'){
        try{b.value=validateCompanyTemplate(b.value);}catch{fail(400,'Ungültige Schema-Firmenvorlage.');}
       }

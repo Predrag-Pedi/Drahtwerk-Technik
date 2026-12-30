@@ -96,11 +96,11 @@ export function elementMarkup(e,p,d,editor=false,groupSelect=false,selected=fals
  const source=p.type==='dispo'&&e.dispoSource&&d.pages.find(q=>q.id===e.dispoSource.page)?.elements.some(q=>q.id===e.dispoSource.element)?pdfTarget(d,e.dispoSource.page):'';
  return connections+`<g ${source} data-element="${esc(e.id)}" ${editor&&e.template&&!groupSelect?'pointer-events="none"':''} transform="translate(${e.x} ${e.y}) rotate(${e.rotation} ${w/2} ${h/2})" ${e.dashed?'stroke-dasharray="5 4"':''}>${!e.template||editor&&groupSelect?`<rect x="-4" y="-4" width="${w+8}" height="${(cut!==null?cut*h/e.template.viewHeight+24:h)+8}" fill="transparent" stroke="none"/>`:''}${body}</g>`;
 }
-export function svgPage(d,p,{editor=false,selected=null,selection=[],grid=true,lineMode=true,frame=true,zoom=1}={}){
+export function svgPage(d,p,{editor=false,selected=null,selection=[],grid=true,lineMode=true,frame=true,zoom=1,brand}={}){
  const screenZoom=editor?zoom:0,stroke=schemaStroke(p,screenZoom);
  const chosenIds=new Set(editor?[selected,...selection.filter(s=>s.kind==='element'||s.kind==='wire').map(s=>s.id)]:[]);
  let body='';if(editor&&grid&&p.grid)body+='<defs><pattern id="grid" x="-5" y="-5" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".8" fill="#b6c5d5" stroke="none"/></pattern></defs><rect x="40" y="40" width="1120" height="750" fill="url(#grid)" stroke="none"/>';
- if(frame)body+=standardFrame(d,p);
+ if(frame)body+=standardFrame(d,p,brand);
  if(frame&&p.type==='dispo')body+=cabinetSide(p,d.drawingLanguage,size);
  if(p.type==='schema'&&p.bus&&!p.elements.some(embeddedBus))for(let n=0;n<4;n++){const by=Object.values(BUS)[n];body+=`<g ${n===3?'stroke-dasharray="8 5"':''}>${line(60,by,1140,by)}</g>`+text(45,by-4,['L1','L2','L3','N'][n],'font-size="10"');}
  const wireMarkup=w=>{const pts=wirePoints(p,w);return `<g data-wire="${esc(w.id)}"><polyline points="${pts.map(pt=>pt.x+','+pt.y).join(' ')}" stroke="transparent" stroke-width="12" fill="none"/><polyline points="${pts.map(pt=>pt.x+','+pt.y).join(' ')}" fill="none" stroke="${chosenIds.has(w.id)?'#2463eb':w.stroke||'#182c42'}" stroke-width="${Math.max(w.strokeWidth||1.4,stroke)}" ${w.dashed?'stroke-dasharray="7 5"':''}/>${w.label?text(pts[0].x+5,pts[0].y-7,w.label):''}</g>`;};

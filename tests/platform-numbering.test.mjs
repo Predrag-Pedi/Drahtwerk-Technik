@@ -942,3 +942,131 @@ test('custom project folders mix categories without widening file access, includ
   assert.equal((await files('download',{kind:extra.kind,name:'Notiz.txt'})).data.data,data);
  });
 });
+
+test('CAD order assignments file each distribution in its own plant, survive edits and respect company and area rights',async t=>{
+ const {request,db,order,add}=await setup(t);
+ const {readFile,readdir}=await import('node:fs/promises');
+ const {demo,project,validateProject}=await import('../cad/model.mjs');
+ const {addDistribution}=await import('../cad/distributions.mjs');
+ const permissions=(id,rights)=>db.prepare('UPDATE users SET permissions=? WHERE id=?').run(JSON.stringify(rights),id);
+ permissions('member',{orders:'read',cad:'write'});
+ permissions('book',{cad:'write'});
+ permissions('otherReporter',{orders:'read',cad:'write'});
+ const offer=fixture('cad-multi');offer.number='AN-00004';
+ offer.plants[0].name='Hauptverteilung';
+ offer.plants.push({...structuredClone(offer.plants[0]),id:'plant-two',name:'Werkstatt'});
+ const created=await order(add(offer),'');
+ assert.equal(created.status,201);
+ const {id,value}=created.data,[hv,uv]=value.plants;
+ const choices=actor=>request('/api/company/orders/cad-choices','GET',undefined,actor);
+ for(const user of ['reader','book'])assert.equal((await choices(user)).status,403);
+ assert.deepEqual((await choices('otherReporter')).data,[]);
+ const [choice]=(await choices('member')).data;
+ assert.equal(choice.id,id);
+ assert.equal(choice.customer,value.customer);
+ assert.deepEqual(choice.plants.map(p=>p.id),[hv.id,uv.id]);
+ assert.deepEqual(Object.keys(choice.plants[0]).sort(),['id','name','typeNumber']);
+ assert.equal(choice.total,undefined);
+ const base=demo();
+ base.distribution={id:'hv',name:'HV'};
+ const drawing=addDistribution(base,[],'UV',project('Werkstatt'));
+ const path='/api/records/cad/'+drawing.id;
+ const save=(value,revision=0,user='member')=>request(path,'PUT',{value,revision},user);
+ const links=async()=> (await request('/api/company/orders/'+id+'/links')).data.cad;
+ const queued=()=>db.prepare("SELECT * FROM filing_jobs WHERE area='cad' AND ref=?").get(drawing.id);
+ const settings=body=>request('/api/company/filing','POST',body,'admin');
+ const {template,version}=(await settings({action:'settings'})).data;
+ Object.assign(template,{schema:'Elektroschema',dispo:'Aufbau'});
+ template.dirs.plant=['Elektroschema','Aufbau'];
+ const saved=await settings({action:'save',version,template});
+ assert.equal(saved.status,200);
+ await withFolderService(request,saved.data.version,async({route,ready})=>{
+  const files=(action,extra={},user='member')=>request(route+'/files','POST',{area:'cad',id:drawing.id,action,kind:'schema',plant:hv.id,...extra},user);
+  // Existing free text can find an old drawing, but can never cause a write to the drive.
+  assert.equal((await save({...drawing,order:value.number})).status,200);
+  assert.equal((await links())[0].id,drawing.id);
+  assert.equal(queued(),undefined);
+  const plantIds={hv:hv.id,[drawing.distribution.id]:uv.id};
+  Object.assign(drawing,{order:'incorrect',orderId:id,plantIds});
+  assert.equal(validateProject(drawing).orderId,undefined); // imported JSON cannot assign a destination
+  assert.equal((await save(drawing,1,'book')).status,403);
+  assert.equal((await save(drawing,0,'otherReporter')).status,409);
+  for(const map of [{hv:hv.id},{...plantIds,hv:'unknown'},{...plantIds,extra:hv.id}]){
+   assert.equal((await save({...drawing,plantIds:map},1)).status,400);
+  }
+  assert.equal((await save(drawing,1)).status,200);
+  assert.equal((await request(path)).data.value.order,value.number);
+  assert.equal((await links())[0].id,drawing.id);
+  assert.ok(queued().scheduled);
+  assert.equal((await files('info',{},'book')).status,403);
+  const dir=await ready(files);
+  assert.equal((await files('list',{kind:'photos'})).status,403);
+  assert.equal((await files('upload')).status,403);
+  const {folders}=(await files('info')).data;
+  assert.equal(folders.length,4);
+  for(const f of folders){
+   assert.equal(f.write,false);
+   assert.ok(f.path.includes(f.plant===hv.id?hv.name:uv.name));
+   assert.ok(f.path.endsWith(f.kind==='schema'?'/Elektroschema':'/Aufbau'));
+   const list=await readdir(resolve(dir,f.path));
+   assert.equal(list.length,1);
+   assert.ok(list[0].startsWith(f.kind==='schema'?'Schema ':'Dispo '));
+   const pdf=await readFile(resolve(dir,f.path,list[0]));
+   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+   const result=await files('list',{kind:f.kind,plant:f.plant});
+   assert.equal(result.data.files[0].generated,true);
+  }
+  const [file]=(await files('list')).data.files;
+  const before=(await files('download',{name:file.name})).data.data;
+  drawing.author='CAD Test';
+  assert.equal((await save(drawing,2)).status,200);
+  assert.equal((await save(drawing,2)).status,409);
+  assert.equal(await ready(files),dir);
+  assert.deepEqual((await files('list')).data.files.map(x=>x.name),[file.name]);
+  assert.notEqual((await files('download',{name:file.name})).data.data,before);
+  const recycle='/api/company/recycle/orders',deletion={id,revision:created.data.revision};
+  const headers={'Content-Length':Buffer.byteLength(JSON.stringify(deletion))};
+  assert.equal((await request(recycle,'DELETE',deletion,'writer',headers)).status,200);
+  assert.equal(queued(),undefined);
+  assert.equal((await save({...drawing,author:'New author'},3)).status,200);
+  assert.equal(queued(),undefined);
+  const [{token}]=(await request(recycle)).data;
+  assert.equal((await request(recycle,'POST',{token})).status,200);
+  assert.ok(queued().scheduled);
+  assert.equal((await save({...drawing,orderId:'',order:value.number},4)).status,200);
+  assert.deepEqual(await links(),[]);
+  assert.equal(queued(),undefined);
+  assert.equal((await files('info')).status,404);
+ });
+});
+
+test('CAD filing skips absent drawing types and keeps a distinct name per distribution in a shared plant',async()=>{
+ const {fileDrawings}=await import('../server/cad-pdf.mjs');
+ const {project,addStandardPages}=await import('../cad/model.mjs');
+ const {addDistribution,unpackProject,switchDistribution}=await import('../cad/distributions.mjs');
+ const doc=addStandardPages(project('Import'));
+ doc.distribution={id:'first',name:'Werkstatt'};
+ // A disposition created from a PDF has standard sheets but no native schematic.
+ doc.pages=doc.pages.filter(p=>p.type!=='schema'||p.standardType);
+ const second=project('Büro');
+ second.pages=second.pages.filter(p=>p.type!=='dispo');
+ const drawing=addDistribution(doc,[],'Büro',second);
+ const plant={id:'hv'},order={number:'AU-123',plants:[plant]};
+ drawing.plantIds={first:plant.id,[second.id]:plant.id};
+ const collect=async d=>{
+  const saved=[];
+  await fileDrawings(d,order,{},(kind,p,name,content)=>saved.push([kind,p.id,name,digest(JSON.stringify(content))]),()=>{});
+  return saved.sort();
+ };
+ const entries=await collect(drawing);
+ assert.deepEqual(entries.map(([kind,id])=>[kind,id]),[['dispo','hv'],['schema','hv']]);
+ const {doc:active,others}=unpackProject(drawing);
+ const switched=switchDistribution(active,others,'first');
+ assert.deepEqual(await collect(switched),entries);
+ switched.distribution.name='West';
+ assert.deepEqual((await collect(switched)).map(e=>e[2]),entries.map(e=>e[2]));
+ switched.pages.push(...project().pages.filter(p=>p.type==='schema'));
+ const all=await collect(switched);
+ assert.equal(all.length,3);
+ assert.equal(new Set(all.map(e=>e[2])).size,3);
+});
