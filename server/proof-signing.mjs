@@ -122,8 +122,7 @@ export async function imageRequest({db,s,req,method,kind,employee,body,freshSess
 
 // Called inside the order transaction. Any signature supplied in the form
 // itself has already been discarded by validateProofs.
-export function applySignatures(db,s,clock,order,plant,prior,value,request){
- const company=s.company.id;
+export function signatureChanges(s,prior,value,request){
  const plain=structuredClone(prior);
  for(const k of proofKinds)delete plain[k].signed;
  const changed=proofKinds.filter(k=>!isDeepStrictEqual(plain[k],value[k]));
@@ -134,6 +133,12 @@ export function applySignatures(db,s,clock,order,plant,prior,value,request){
  if(invalidated.length){
   allowed(s);
   if(request.invalidate!==true)fail(409,'Die betroffenen Unterschriften müssen nach Änderungen erneut bestätigt werden.');
+ }
+ return invalidated;
+}
+export function applySignatures(db,s,clock,order,plant,prior,value,request){
+ const company=s.company.id,invalidated=signatureChanges(s,prior,value,request);
+ if(invalidated.length){
   for(const k of invalidated){
    db.prepare('DELETE FROM proof_seals WHERE company_id=? AND order_id=? AND plant_id=? AND kind=?').run(company,order.id,plant.id,k);
    audit(db,s.user.id,company,'order.unsigned',order.id);

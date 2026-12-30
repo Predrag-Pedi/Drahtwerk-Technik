@@ -1,4 +1,5 @@
-import {api,companyProfile,serverMode} from '../platform/client.mjs';
+import {confirmMessage} from '../ui/locale-text.mjs';
+import {api,companyProfile,serverMode,mayMail} from '../platform/client.mjs';
 import {attachmentName,documentTitle} from './document-data.mjs';
 import {mailFields,validFields,singleAddress,mailtoDraft,emlDraft,base64} from './mail-data.mjs?v=20261223-2';
 
@@ -10,15 +11,20 @@ const download=(blob,name)=>{
 async function prepare(doc,mode,profile,mail){
  const order=doc.documentType==='order',area=order?'orders':'offers';
  if(serverMode){
+  const body={area,id:doc.id,mode,mail,...(order?{revision:doc._revision}:{source:doc})};
+  const path='/company/document-mail/pdf';
+  if(mayMail(area)&&profile.documentLayout?.[order?'orderSignature':'offerSignature']){
+   const {approval}=await api(path,{method:'POST',body:{...body,approvalOnly:true}});
+   if(approval&&confirmMessage(approval.stamp?'Meine Unterschrift und den Firmenstempel in dieses PDF einfügen?':'Meine Unterschrift in dieses PDF einfügen?'))body.sign=approval;
+  }
   try{
-   const {filename,pdf}=await api('/company/document-mail/pdf',{method:'POST',body:{area,id:doc.id,mode,mail,
-    ...(order?{revision:doc._revision}:{source:doc})}});
+   const {filename,pdf}=await api(path,{method:'POST',body});
    const bytes=Uint8Array.from(atob(pdf),char=>char.charCodeAt(0));
    return {filename,pdf,blob:new Blob([bytes],{type:'application/pdf'})};
   }catch(e){
    // Keep manual PDF downloads available during a save conflict, but never
    // create a draft from a stale document or after an access error.
-   if(mail&&e.status!==503)throw e;
+   if(body.sign||mail&&e.status!==503)throw e;
   }
  }
  const {exportOfferPdf}=await import('./offer-pdf.mjs?v=20261223');

@@ -9,13 +9,17 @@ async function graphics(){
   const path=fileURLToPath(import.meta.resolve(`@expo-google-fonts/open-sans/${weight}/OpenSans_${weight}.ttf`));
   if(!canvas.GlobalFonts.registerFromPath(path,weight==='400Regular'?'SBRegular':'SBBold'))throw Error('Dokumentschrift konnte nicht geladen werden.');
  }
+ for(const weight of ['400Regular','700Bold']){
+  const path=fileURLToPath(import.meta.resolve(`@expo-google-fonts/lato/${weight}/Lato_${weight}.ttf`));
+  if(!canvas.GlobalFonts.registerFromPath(path,weight==='400Regular'?'LatoRegular':'LatoBold'))throw Error('Dokumentschrift konnte nicht geladen werden.');
+ }
  return canvas;
 }
 
 // Only load the PDF engine for this tool. Browser downloads remain usable on
 // hosts without the optional native binding, including local offline copies.
-export async function documentPdf(doc,mode,profile){
- return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,env));
+export async function documentPdf(doc,mode,profile,author={}){
+ return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,{...env,...author}));
 }
 export async function proofPdf(order,plant,kind,images={},print=false){
  const {renderProofPages}=await import('../platform/proof-pages.mjs');
@@ -24,7 +28,7 @@ export async function proofPdf(order,plant,kind,images={},print=false){
 async function renderPdf(title,profile,renderPages,print=false){
  const {createCanvas,PDFDocument,loadImage}=await (driver??=graphics());
  return renderPages({
-  profile,font:bold=>bold?'SBBold, sans-serif':'SBRegular, sans-serif',createCanvas:()=>createCanvas(1,1),
+  profile,font:bold=>(profile.documentLayout?.font==='lato'?'Lato':'SB')+(bold?'Bold':'Regular')+', sans-serif',createCanvas:()=>createCanvas(1,1),
   loadImage:src=>loadImage(Buffer.from(src.split(',')[1],'base64')),
   render(pages){
    // Print signed pages as a single flattened image per sheet. The user's
