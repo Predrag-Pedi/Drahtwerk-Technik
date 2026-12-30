@@ -10,7 +10,7 @@ const pick=(name,label,choices,value)=>`<label>${label}<select name="${name}">${
 const modes=[['plain','Firmenweit'],['leader','Projektleiternummer'],['centerLeader','Kostenstelle + Projektleiter']];
 const titles={...numberTitles,customer:'Kundennummer'};
 const separators=[['.','Punkt (.)'],['-','Bindestrich (-)'],['/','Schrägstrich (/)'],['_','Unterstrich (_)'],[' ','Leerzeichen'],['','Kein Trennzeichen']];
-const examples={order:'A.',offer:'OF.',report:'RR.',customer:'KD.'};
+const examples={order:'A.',offer:'OF.',report:'RR.',customer:'KD.',plant:'T.'};
 const defaults=documentDefaults();
 
 export async function mountDocumentSettings(root){
@@ -22,7 +22,7 @@ export async function mountDocumentSettings(root){
   let kind=saved.editable[0],draft=structuredClone(saved.value),selected='',timer,sequence=0,dirty=false;
   const inactive=()=>!root.isConnected;
   const render=()=>{
-   const s=draft[kind],optional=['report','customer'].includes(kind);
+   const s=draft[kind],optional=['report','customer','plant'].includes(kind);
    const leaders=saved.leaders.filter(l=>eligible(s,l));
    if(!leaders.some(l=>l.id===selected))selected=leaders[0]?.id||'';
    const active=s.enabled;
@@ -31,8 +31,9 @@ export async function mountDocumentSettings(root){
    <div class="number-layout">
     <section class="card number-config">
      <h2>${kind==='order'?'Auftrag / Auftragsbestätigung':titles[kind]}</h2>
-     ${optional?check('enabled','Automatische Laufnummer verwenden',active):''}
-     ${!active?`<p class="muted">${kind==='report'?'Die bisherige Rapportnummer aus Datum und Zufallscode bleibt aktiv.':'Die Kundennummer kann weiterhin von Hand eingetragen werden.'}</p>`:`
+     ${optional?check('enabled',kind==='plant'?'Typennummer je Anlage automatisch vergeben':'Automatische Laufnummer verwenden',active):''}
+     ${kind==='plant'?'<p class="number-help">Erst beim Erstellen des Auftrags aus einer Offerte erhält jede Anlage eine eigene Nummer. Bestehende Aufträge bleiben unverändert.</p>':''}
+     ${!active?`<p class="muted">${kind==='plant'?'Neue Anlagen erhalten keine automatische Typennummer.':kind==='report'?'Die bisherige Rapportnummer aus Datum und Zufallscode bleibt aktiv.':'Die Kundennummer kann weiterhin von Hand eingetragen werden.'}</p>`:`
      <div class="grid">
       ${pick('mode','Nummernkreis',modes,s.mode)}
       <label>Stellen der Laufnummer<input name="digits" type="number" min="1" max="10" step="1" required value="${s.digits}"></label>

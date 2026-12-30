@@ -6,6 +6,8 @@ import {copperDimensions} from '../platform/busbars.mjs';
 import {templateLabels} from '../cad/template.mjs';
 
 const labels={
+ plantProofs:'Anlagennachweise',typeNumber:'Typennummer',routine:'Stücknachweis',design:'Bauartnachweis',
+ declaration:'Konformitätserklärung',confirmed:'Freigabe zur Unterschrift',common:'Anlagendaten',measurements:'Messungen',
  name:'Name',title:'Bezeichnung',number:'Nummer',date:'Datum',order:'Auftragsnummer',project:'Projekt',
  customer:'Kunde',contact:'Kontaktperson',customerNumber:'Kundennummer',customerEmail:'E-Mail Kunde',
  customerAddress:'Kundenadresse',recipientAddress:'Empfängeradresse',customerPhone:'Telefon Kunde',status:'Status',
@@ -43,7 +45,7 @@ const labels={
 const status={progress:'In Bearbeitung',open:'Offen',approved:'Genehmigt',cancelled:'Storniert',completed:'Abgeschlossen',draft:'Entwurf',
  signed:'Unterschrieben',invoiced:'Abgerechnet',delivered:'Geliefert',detail:'Einzelpreise',plant:'Anlagenpreise',
  summary:'Feldpreise',totals:'Gesamtpreise',w:'Breite',h:'Höhe',d:'Tiefe',round:'Rund',rectangular:'Rechteckig'};
-const privateFields=new Set(['signature','logo','company','companyProfile','template','sourceOfferSnapshot','linkedFiles',
+const privateFields=new Set(['routine','design','declaration','common','signature','logo','company','companyProfile','template','sourceOfferSnapshot','linkedFiles',
  'documents','points','textOffsets','attachments','data','paths','vertices','staffIds','weekdays','userId','image','binary']);
 const ignored=new Set(['id','updated','updatedAt','updatedBy','modifiedAt','revision','_revision','createdAt','version']);
 const visibleValues=new Set(['project','number','title','name','status','deliveryDate','date','validUntil','article','unit',
@@ -88,6 +90,7 @@ function itemTitle(key,x,i,tool,page){
  if(key==='week'&&i<7)return ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i];
  if(!plain(x))return fallback;
  if(key==='days'&&x.date)return 'Kalendertag '+date(x.date);
+ if(key==='plantProofs'&&tool==='orders')return 'Anlage '+(i+1)+' · '+(short(page?.plants?.[i]?.name)||'Nachweise');
  if(key==='rows'&&tool==='copper')return 'Kupfer '+copperDimensions(x);
  if(key==='rows'&&tool==='smissline')return x.slots+' PE';
  if(key==='pages')return (x.type==='dispo'?'Disposition':x.type==='schema'?'Schema':'Plan')+' · Blatt '+(x.number??i+1);

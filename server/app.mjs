@@ -18,6 +18,7 @@ import {projectRole} from './project-leaders.mjs';
 import {planningHandler} from './planning.mjs';
 import {inventoryService} from './inventory.mjs';
 import {documentsHandler} from './documents.mjs';
+import {retireProofImage} from './proof-signing.mjs';
 import {supportService} from './support.mjs';
 import {managementRequest} from '../platform/session-context.mjs';
 import {publicSEO} from './seo.mjs';
@@ -189,6 +190,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(reset&&method==='POST'){
      requireRole(s,'developer');const b=await body(req);let u=db.prepare('SELECT * FROM users WHERE id=? AND deleted_at IS NULL').get(reset[1]);if(!u||u.role==='developer')fail(404,'Firmenbenutzer nicht gefunden.');
      const {password,hash}=await temporaryCredentials(b);requireRole(freshSession(req,s),'developer');u=db.prepare('SELECT * FROM users WHERE id=? AND deleted_at IS NULL').get(reset[1]);if(!u||u.role==='developer')fail(404,'Firmenbenutzer nicht gefunden.');
+     retireProofImage(db,u.company_id,u.id);
      db.prepare('UPDATE users SET password=?,must_change=1 WHERE id=?').run(hash,u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);audit(db,s.user.id,u.company_id,'user.passwordReset',u.id);return json(res,{temporaryPassword:password});
     }
     const removeUser=path.match(/^\/api\/admin\/users\/([^/]+)$/);
@@ -198,6 +200,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      db.exec('BEGIN IMMEDIATE');
      try{
       db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);
+      retireProofImage(db,u.company_id,u.id);
       // Keep only a disabled, anonymous author reference so company records/files survive.
       db.prepare("UPDATE users SET email=?,contact_email='',name='Entfernter Benutzer',role='member',project_leader=0,cost_center='',leader_number='',permissions='{}',password='',enabled=0,must_change=0,deleted_at=? WHERE id=?").run('removed:'+u.id,new Date().toISOString(),u.id);
       audit(db,s.user.id,u.company_id,'user.removed',u.id);db.exec('COMMIT');

@@ -6,6 +6,7 @@ import {mountTeam,checkTeam} from './team.mjs';
 import {mountActivity} from './activity.mjs';
 import {wireNewPermissions} from './new-permissions.mjs';
 import {projectCode} from './number-format.mjs';
+import {mountProofImage} from './proof-images.mjs';
 import {mountDocumentSettings} from './document-settings.mjs';
 import {mountSupportPanel} from './support.mjs';
 import {managedCompany} from './session-context.mjs';
@@ -96,6 +97,7 @@ function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.
   $('main').innerHTML=heading('Betriebe & Lizenzen','Pakete, Benutzer und Rechte verwalten. Die Werkzeugdaten der Firmen bleiben vom Entwickler-Arbeitsplatz getrennt.','<div class="demo-actions">'+button('Demo einrichten','demo-new')+button('Betrieb anlegen','company-new','','primary')+'</div>')+'<input class="search" id="search" placeholder="Betrieb suchen …" aria-label="Betrieb suchen">'+table(['Betrieb','Paket','Lizenz','Aktive Benutzerplätze','Aktionen'],admin.companies.map(c=>`<tr data-search="${esc(c.name.toLowerCase()+' '+(c.loginPrefix||'')+(c.planId===demoPlan.id?' demo':''))}"><td><strong translate="no">${esc(c.name)}</strong> ${c.loginPrefix?`<span class="login-badge" translate="no">${esc(c.loginPrefix)}</span>`:''}<small>${esc(c.profile.name||'Firmendaten noch leer')}</small>${c.loginPrefix?'':button('Firmenkürzel festlegen','company-prefix',c.id,'login-shortcut')}</td><td>${c.planId===demoPlan.id?'<span class="login-badge">Demo</span>':esc(termsFor(admin,c)?.name||admin.plans.find(p=>p.id===c.planId)?.name)}</td><td>${license(c)}<small>${c.startsOn} bis ${c.endsOn}</small>${trialDays(c)!==null?'<small>'+trialText(trialDays(c))+'</small>':''}</td><td>${admin.users.filter(u=>u.companyId===c.id&&u.enabled).length} / ${c.seats}<small>${admin.users.filter(u=>u.companyId===c.id).length} Konten insgesamt · ${admin.users.filter(u=>u.companyId===c.id&&!u.enabled).length} deaktiviert</small></td><td>${button('Betrieb öffnen','company-open',c.id)}${button('Betrieb bearbeiten','company-edit',c.id)}</td></tr>`));
  }else if(section==='company'){
   const p=c.profile;$('main').innerHTML=heading('Firmendaten · '+esc(c.name),'Diese Angaben erscheinen auf Schemas, Dispositionen und Offerten. Leere Felder bleiben leer.')+`<div class="grid"><section class="card"><h2>Absender & Kontakt</h2><form id="profileForm">${Object.entries(profileFields).map(([k,l])=>field(k,l,p[k])).join('')}<label>Firmenlogo (PNG, JPEG oder WebP, max. 500 KB)<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp"></label>${p.logo?`<img class="company-logo" alt="Firmenlogo" src="${esc(p.logo)}">${check('removeLogo','Logo entfernen',false)}`:''}${noticeSettings(c)}<button class="primary">Firmendaten speichern</button></form></section><section><h2>So erscheint dein Absender</h2><div class="profile-preview">${p.logo?`<img class="company-logo" alt="Firmenlogo" src="${esc(p.logo)}">`:''}${esc(addressLines(p).join('\n'))||'<span class="muted">Noch keine Firmendaten hinterlegt.</span>'}</div><p class="muted small">Der interne Betriebsname wird nicht automatisch als Absender übernommen. Du oder der Plattformbetreiber könnt die Angaben ergänzen.</p>${companyTables(c)}</section></div>`;
+  if(!developer())mountProofImage($('main').querySelector('.grid>section:last-child'),'stamp');
   wireDuration();
   $('profileForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),b=Object.fromEntries(Object.keys(profileFields).map(k=>[k,f.get(k)||'']));b.changeNoticeDays=f.get('noticeUnit')==='always'?0:Number(f.get('noticeAmount'))*(f.get('noticeUnit')==='weeks'?7:1);b.logo=f.has('removeLogo')?'':p.logo;try{const file=$('logoFile').files[0];if(file){if(file.size>500*1024)throw Error('Logo darf maximal 500 KB gross sein.');b.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}await api('/company',{method:'PUT',body:b});await refreshAccount();render();notify('Firmendaten gespeichert. Geöffnete Werkzeuge neu laden, um die Angaben zu übernehmen.');}catch(error){notify(error.message);}};
  }else if(section==='users'){
@@ -117,7 +119,13 @@ function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.
    const result=await api('/admin/pricing',{method:'PUT',body:draft});
    admin.pricing=result;notify('Preise veröffentlicht.');return result;
   });
- }else{$('main').innerHTML=heading('Mein Konto',esc(account.user.login||account.user.email))+'<section class="card" style="max-width:560px"><h2>Passwort ändern</h2>'+passwordForm()+'</section>';wirePassword();}
+ }else{
+  $('main').innerHTML=heading('Mein Konto',esc(account.user.login||account.user.email))+'<div class="grid"><section class="card" style="max-width:560px"><h2>Passwort ändern</h2>'+passwordForm()+'</section></div>';
+  wirePassword();
+  const grid=$('main').querySelector('.grid');
+  mountProofImage(grid,'signature');
+  if(developer()&&account.company?.internalWorkspace)mountProofImage(grid,'stamp');
+ }
  if(developer()&&c&&['company','users'].includes(section)){const panel=document.createElement('section');$('main').prepend(panel);supportPanelDispose=mountSupportPanel(panel);}
  labelTables();
  const search=$('search');if(search)search.oninput=()=>{for(const row of document.querySelectorAll('[data-search]'))row.hidden=!row.dataset.search.includes(search.value.toLowerCase());};

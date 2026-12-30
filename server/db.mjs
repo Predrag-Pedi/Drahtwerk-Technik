@@ -18,6 +18,16 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
  CREATE TABLE IF NOT EXISTS remembered_sessions(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS records(company_id TEXT NOT NULL REFERENCES companies(id),area TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,area,id));
+ CREATE TABLE IF NOT EXISTS proof_images(
+  company_id TEXT NOT NULL REFERENCES companies(id),id TEXT NOT NULL,slot TEXT,image TEXT NOT NULL,
+  PRIMARY KEY(company_id,id), UNIQUE(company_id,slot));
+ CREATE TABLE IF NOT EXISTS proof_seals(
+  company_id TEXT NOT NULL,order_id TEXT NOT NULL,plant_id TEXT NOT NULL,kind TEXT NOT NULL,
+  signature TEXT NOT NULL,stamp TEXT,PRIMARY KEY(company_id,order_id,plant_id,kind),
+  FOREIGN KEY(company_id,signature) REFERENCES proof_images(company_id,id),
+  FOREIGN KEY(company_id,stamp) REFERENCES proof_images(company_id,id));
+ CREATE INDEX IF NOT EXISTS proof_signature_used ON proof_seals(company_id,signature);
+ CREATE INDEX IF NOT EXISTS proof_stamp_used ON proof_seals(company_id,stamp);
  CREATE TABLE IF NOT EXISTS recycle(
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE, area TEXT NOT NULL, record_id TEXT NOT NULL,
   token TEXT NOT NULL UNIQUE, title TEXT NOT NULL, data TEXT NOT NULL, revision INTEGER NOT NULL, actor TEXT NOT NULL,

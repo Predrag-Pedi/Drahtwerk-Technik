@@ -1,3 +1,4 @@
+import {proofKinds,proofStatus,proofsFor} from '../platform/proof-model.mjs';
 import {swissDay} from '../platform/model.mjs';
 import {templateTools} from '../platform/workshop-model.mjs';
 import {randomUUID} from 'node:crypto';
@@ -79,6 +80,10 @@ export function recycleService({db,clock,json,body,requireArea,freshSession,rest
     if(area==='reports'&&reportIsSigned(JSON.parse(row.data)))fail(409,'Unterschriebene Rapporte bleiben als Nachweis erhalten.');
     if(area==='orders'){
      const order=JSON.parse(row.data);
+     if(order.plantProofs&&order.plants.some(p=>{
+      const state=proofStatus(proofsFor(order,p),p);
+      return proofKinds.some(k=>state[k].complete||state[k].failed);
+     }))fail(409,'Dieser Auftrag enthält ausgefüllte Nachweise oder festgestellte Mängel. Bitte den Auftrag bei Bedarf stornieren.');
      const today=swissDay(new Date(clock()));
      if(order.deliveryDate>=today&&!['completed','cancelled'].includes(order.status))fail(409,'Bitte zuerst den Liefertermin im Auftrag entfernen.');
      if(read(c,'inventoryOrders',id)||Object.keys(order.materialReceipts||{}).length)fail(409,'Zu diesem Auftrag bestehen Lagerbuchungen. Bitte den Auftrag stornieren.');
