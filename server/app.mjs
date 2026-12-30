@@ -158,6 +158,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
       enabled:b.enabled===true,...(old?.changeNoticeDays!=null?{changeNoticeDays:old.changeNoticeDays}:{}),profile:old?.profile||emptyProfile(),spacingStartsEmpty:old?old.spacingStartsEmpty===true:true};
      if(!c.name||c.startsOn>c.endsOn)fail(400,'Name und Laufzeit prüfen.');
+     if(b.demoRequest!==undefined&&s.support)fail(403,'Im Supportzugriff nicht verfügbar.');
      return json(res,saveBusiness(db,s.user.id,c,b));
     }
     if(path==='/api/admin/users'&&method==='POST'){

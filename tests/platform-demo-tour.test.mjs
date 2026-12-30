@@ -237,3 +237,51 @@ test('help follows the live technical table and only the open writable workshop 
  assert.equal(helpContext(account,'portal.html','','uniway'),null);
  assert.equal(helpContext(account,'index.html','','rails'),null);
 });
+
+test('follow-up stays platform-only after SMTP, supports notes and creates a linked trial atomically',async t=>{
+ const {db,user,request}=await setup(t,async()=>{});
+ const {swissDay}=await import('../platform/model.mjs');
+ await request(null,endpoint,form);
+ assert.equal((await request('dev',inbox)).data.total,0);
+ const all=async query=>(await request('dev',inbox+'?all=1&'+query)).data;
+ const row=(await all('q=schaltbase&stage=new')).rows[0];
+ assert.ok(row.sent_at);
+ const path=inbox+'/'+row.id;
+ assert.equal((await request('dev',path,{})).status,409);
+ const note={progress:'contacted',notes:'Termin vereinbart',revision:0};
+ assert.equal((await request('dev',path,{...note,progress:'other'},'PUT')).status,400);
+ assert.equal((await request('dev',path,note,'PUT')).status,200);
+ assert.equal((await request('dev',path,note,'PUT')).status,409);
+ assert.equal((await all('stage=contacted')).rows[0].notes,note.notes);
+ assert.equal((await all('stage=new')).total,0);
+ const setupCompany='/api/admin/companies',startsOn=swissDay();
+ const company={planId:demoPlan.id,name:'Beispiel',loginPrefix:'test',enabled:true,startsOn,endsOn:demoEnd(startsOn,3),seats:4};
+ const create=revision=>request('dev',setupCompany,{...company,demoRequest:{id:row.id,revision}});
+ assert.equal((await create(0)).status,409);
+ assert.equal(db.prepare("SELECT count(*) n FROM companies WHERE data ->> '$.loginPrefix'='test'").get().n,0);
+ const saved=await create(1);
+ assert.equal(saved.status,200);
+ assert.equal((await all('stage=active')).rows[0].company_id,saved.data.id);
+ assert.deepEqual((await request('dev',inbox+'?overview=1')).data,{total:0,expiring:1});
+ user('owner',saved.data.id,'admin',{});
+ assert.equal((await request('owner',path,note,'PUT')).status,403);
+ assert.equal((await request('owner',inbox+'?all=1')).status,403);
+ assert.doesNotMatch(JSON.stringify((await request('owner','/api/session')).data),/Termin vereinbart/);
+ assert.equal((await request('dev',setupCompany,{...saved.data,planId:'komplett'})).status,200);
+ const customer=(await all('stage=customer')).rows[0];
+ assert.equal(customer.notes,note.notes);
+ assert.equal((await request('dev',path,{revision:customer.revision},'DELETE')).status,200);
+ assert.ok(object(db,'companies',saved.data.id));
+ assert.equal((await all('')).total,0);
+});
+
+test('trial warnings count Swiss calendar days inclusively across the spring clock change',async()=>{
+ const {trialDays,endingSoon}=await import('../platform/demo-model.mjs');
+ const c={planId:demoPlan.id,enabled:true,startsOn:'2026-03-01',endsOn:'2026-03-30'};
+ assert.equal(trialDays(c,'2026-03-28'),3);
+ assert.equal(trialDays(c,c.endsOn),1);
+ assert.equal(trialDays({...c,enabled:false},c.endsOn),null);
+ assert.equal(trialDays({...c,planId:'komplett'},c.endsOn),null);
+ assert.equal(endingSoon(trialDays(c,'2026-03-31')),false);
+ assert.equal(endingSoon(3),true);
+});

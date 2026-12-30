@@ -96,6 +96,14 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS support_requests_company ON support_requests(company_id,status);
  CREATE INDEX IF NOT EXISTS support_recipients_user ON support_recipients(user_id,request_id);
  `);
+ // Older requests were collected only for forwarding. Keep their original
+ // deletion rule unless a developer explicitly starts processing one.
+ const demoColumns=new Set(db.prepare('PRAGMA table_info(demo_requests)').all().map(c=>c.name));
+ for(const [column,definition] of Object.entries({
+  sent_at:'INTEGER', progress:"TEXT NOT NULL DEFAULT 'new'", notes:"TEXT NOT NULL DEFAULT ''",
+  company_id:'TEXT REFERENCES companies(id) ON DELETE SET NULL',revision:'INTEGER NOT NULL DEFAULT 0',
+  tracked:'INTEGER NOT NULL DEFAULT 0'
+ }))if(!demoColumns.has(column))db.exec(`ALTER TABLE demo_requests ADD COLUMN ${column} ${definition}`);
  // Keep author references when removing an account; existing installations migrate on startup.
  if(!db.prepare('PRAGMA table_info(users)').all().some(c=>c.name==='deleted_at'))db.exec('ALTER TABLE users ADD COLUMN deleted_at TEXT');
 

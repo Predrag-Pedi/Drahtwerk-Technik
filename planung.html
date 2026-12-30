@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="platform/brand.css">
   <link rel="stylesheet" href="ui/workbench.css">
   <link rel="stylesheet" href="platform/planning.css">
+  <link rel="stylesheet" href="platform/planning-week.css">
 </head>
 <body class="suite-page sb-workspace" data-workspace="planning">
 <header class="dw-header"><div class="dw-brand"><img class="sb-icon" src="/platform/schaltbase-icon.png" alt="">SchaltBase</div></header>
@@ -24,6 +25,7 @@
     <h1>Einsatzplanung</h1>
     <div class="plan-tabs" role="group" aria-label="Ansicht">
       <button id="week" aria-pressed="true"><span data-icon="calendar"></span>Mitarbeiterplan</button>
+      <button id="personal" aria-pressed="false" hidden><span data-icon="user"></span>Meine Arbeitswoche</button>
       <button id="month" aria-pressed="false"><span data-icon="truck"></span>Lieferplan</button>
       <button id="fleet" aria-pressed="false" hidden><span data-icon="truck"></span>Fahrzeuge</button>
     </div>
@@ -46,6 +48,7 @@
       </button>
     </div>
   </div>
+  <div id="weekAlerts" role="status" hidden></div>
   <div id="orderFilter" hidden></div>
   <p id="planStatus" role="status">Planung wird geladen …</p>
   <section class="plan-board" aria-labelledby="period">
@@ -69,10 +72,11 @@
     <div id="capacity" hidden></div>
     <div id="deliveryHints" hidden></div>
     <div id="calendar"></div>
-    <div class="plan-foot"><div id="legend"></div><button id="dense" aria-pressed="false" hidden>Kompakt</button><button id="refresh" aria-label="Aktualisieren" title="Aktualisieren"><span data-icon="refresh"></span><span>Aktualisieren</span></button></div>
+    <div class="plan-foot"><div id="legend"></div><button id="printWeek" hidden>Woche drucken</button><button id="dense" aria-pressed="false" hidden>Kompakt</button><button id="refresh" aria-label="Aktualisieren" title="Aktualisieren"><span data-icon="refresh"></span><span>Aktualisieren</span></button></div>
   </section>
   <p id="dragHint" hidden></p>
 </main>
+<div id="weekPrint" data-ui-text></div>
 <dialog id="reservation" class="planner" data-ui-text aria-labelledby="reservationTitle"></dialog>
 <dialog id="finder" class="planner" data-ui-text aria-labelledby="finderTitle"></dialog>
 <dialog id="editor" class="planner" data-ui-text aria-labelledby="editorTitle"></dialog>

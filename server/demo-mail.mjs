@@ -18,11 +18,12 @@ export function demoMailer(env=process.env,createTransport){
    const open=createTransport||(await import('nodemailer')).default.createTransport;
    transport=open(options);
   }
+  const heading=message.startsWith('Offertanfrage aus der Demo\n\n')?'Offertanfrage':'Demo-Anfrage';
   const result=await transport.sendMail({
    envelope:{from:user,to:[inbox]},
    from:{name:'SchaltBase',address:user},to:{address:inbox},
-   replyTo:{address:email},subject:'Neue Demo-Anfrage über SchaltBase',
-   text:['Demo-Anfrage über schaltbase.ch','','Firma: '+company,'E-Mail: '+email,'',message].join('\n')
+   replyTo:{address:email},subject:'Neue '+heading+' über SchaltBase',
+   text:[heading+' über schaltbase.ch','','Firma: '+company,'E-Mail: '+email,'',message].join('\n')
   });
   if(!result.accepted?.some(address=>address.toLowerCase()===inbox))throw Error('Mail wurde nicht angenommen.');
  };

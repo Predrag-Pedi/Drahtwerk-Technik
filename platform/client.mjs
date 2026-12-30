@@ -10,7 +10,7 @@ export async function api(path,{method='GET',body,timeoutMs=0,signal,keepalive=f
  if(!response.ok){const e=Object.assign(Error(result?.error||'Anfrage fehlgeschlagen.'),{status:response.status});if(response.status===401&&path!=='/login'&&typeof document!=='undefined'&&!publicPage()){expired(result?.reason);}throw e;}
  if(method!=='GET'&&typeof document!=='undefined'&&(
   path.startsWith('/records/')||/^\/company\/(orders|workshop|catalog|inventory|planning)(\/|$)/.test(path)&&
-  !/\/(view|preview|availability|chunks|files)(\/|$)/.test(path)||method==='PATCH'&&path.startsWith('/company/project-view/')))
+  !/\/(view|alerts|preview|availability|chunks|files)(\/|$)/.test(path)||method==='PATCH'&&path.startsWith('/company/project-view/')))
   document.dispatchEvent?.(new Event('sb-data-written'));
  return result;
 }

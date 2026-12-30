@@ -335,3 +335,15 @@
 #demoInbox [data-remove]{color:var(--theme-danger,#b42318)}
 #demoInbox .demo-warning{border-left:3px solid var(--theme-warning,#b75d00);padding:10px 14px;background:var(--theme-inset,#f4f7fb)}
 #demoInbox[aria-busy=true] button{opacity:.6;cursor:wait}
+
+#demoInbox {max-width:1100px}
+#demoInbox .demo-actions {align-items:center;margin-top:12px}
+#demoInbox summary {cursor:pointer;line-height:2;overflow-wrap:anywhere}
+#demoInbox summary>* {margin-right:10px}
+#demoInbox details[open] summary {border-bottom:1px solid var(--theme-line,#d5dfed);padding-bottom:12px;margin-bottom:14px}
+#demoInbox .demo-trials>div {max-height:270px;overflow:auto}
+#demoInbox .demo-trials button {margin-left:auto}
+#demoInbox .demo-search :is(input,select) {flex:1 1 182px;width:auto;min-width:0;margin:0}
+#demoInbox .demo-pending {color:var(--theme-warning,#8a4d08)}
+#demoInbox [data-row]>p[translate] {background:var(--theme-inset,#f5f8fc);padding:12px;border-radius:8px}
+#demoInbox [role=alert] {color:var(--theme-danger,#b42318)}

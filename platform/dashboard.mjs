@@ -3,6 +3,7 @@ import {documentLink,documentTools,office,tools,workshop,initialFavourites} from
 import {loadWorkspace,saveFavourites} from './favourites.mjs';
 import {icon} from './tool-icons.mjs';
 import {drawing} from './tool-art.mjs';
+import {trialDays,trialText} from './demo-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 
 const main = document.getElementById('workspace');
@@ -10,7 +11,7 @@ const search = document.getElementById('toolSearch');
 const available = [...office,...workshop].filter(k=>canTool(k));
 const canSearch = serverMode && documentTools.some(k=>canTool(k));
 let favourites = initialFavourites(k=>canTool(k)), recent = [], ready = false;
-let timer, pending, loadFailed = false, pendingDemos = 0;
+let timer, pending, loadFailed = false, pendingDemos = 0, expiring = 0, planningChanges = [];
 function node(tag,cls,text) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -163,6 +164,34 @@ function render() {
     main.append(node('h1','','Werkstatt'),grid(shop));
     return;
   }
+  const days=trialDays(account?.company);
+  if(days!==null&&!account.support){
+    const banner=node('section','trial-banner');
+    banner.append(node('strong','',uiText(trialText(days))),node('span','',new Date(account.company.endsOn).toLocaleDateString(document.documentElement.lang,{timeZone:'UTC'})));
+    if(['offers','orders','cad','planning','inventory','reports','customers','rails'].some(k=>available.includes(k))){
+      banner.append(button('Beispielbetrieb öffnen','clients',async()=>{
+        const {openExample}=await import('./example-workspace.mjs');
+        openExample(account.permissions);
+      }));
+    }
+    banner.append(button('Offerte anfragen','quotes',async()=>{
+      const {requestOffer}=await import('./example-workspace.mjs');
+      const {submitDemo}=await import('./demo-request.mjs');
+      requestOffer(account,submitDemo);
+    }));
+    main.append(banner);
+  }
+  if(planningChanges.length){
+    const link=node('a','workspace-button','Dein Einsatzplan hat sich geändert');
+    link.href='planung.html?view=me&day='+encodeURIComponent(planningChanges[0]);
+    main.append(link);
+  }
+  if(expiring){
+    const link=node('a','workspace-button');
+    link.href='portal.html?section=demoRequests';
+    link.append(node('strong','',String(expiring)),node('span','','Demos enden in Kürze'));
+    main.append(link);
+  }
   if(pendingDemos){
     const link=node('a','workspace-button');
     link.href='portal.html?section=demoRequests';
@@ -221,8 +250,16 @@ document.addEventListener('schaltbase-languagechange',()=>{
 route();
 load();
 if(account?.user.role==='developer'&&!account.support&&!account.user.mustChangePassword){
-  api('/admin/demo-requests?count=1',{timeoutMs:8000}).then(({total})=>{
+  api('/admin/demo-requests?overview=1',{timeoutMs:8000}).then(({total,expiring:n})=>{
+    expiring=n;
     pendingDemos=total;
-    if(total&&!main.querySelector('form')&&!search.value)render();
+    if((total||expiring)&&!main.querySelector('form')&&!search.value)render();
   }).catch(()=>{}); // Opening the portal reads the current count again.
+}
+
+if(serverMode&&available.includes('planning')&&!account?.support){
+  api('/company/planning/alerts',{timeoutMs:8000}).then(({dates})=>{
+    planningChanges=dates;
+    if(dates.length&&!main.querySelector('form')&&!search.value)render();
+  }).catch(()=>{}); // The planner also checks when opened or refreshed.
 }

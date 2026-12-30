@@ -74,3 +74,28 @@ body #workspace .workspace-heading h1 {font-size:22px;margin:0}
   #workspace :is(.workspace-tile,.compact .workspace-tile) strong {font-size:13px;margin:9px 7px}
   #workspace .workspace-symbol {width:28px;height:30px}
 }
+
+.trial-banner,.demo-dialog .demo-line,.demo-dialog .example-row {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.trial-banner {background:var(--theme-blue-soft,#e9f1ff);padding:8px 14px;border-radius:12px;margin-bottom:16px}
+.trial-banner span {color:var(--sb-muted)}
+.trial-banner button:first-of-type {margin-left:auto}
+body dialog.demo-dialog {box-sizing:border-box;width:min(830px,96vw);max-height:92dvh;padding:clamp(14px,3vw,28px);color:var(--sb-ink);background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:16px;line-height:1.55;overflow:auto}
+body dialog.demo-dialog::backdrop {background:#0c1b35a6}
+.demo-dialog [hidden] {display:none!important}
+.demo-dialog .demo-line:first-child,.demo-dialog .example-row {justify-content:space-between}
+.demo-dialog h2 {margin:18px 0 0;line-height:1.25}
+.demo-dialog p {font-size:14px;color:var(--sb-muted);margin:8px 0 14px}
+.demo-dialog :is(button,a) {display:inline-flex;align-items:center;gap:4px;cursor:pointer;border-radius:8px;border:1px solid var(--sb-line);min-height:40px;background:var(--sb-paper);color:var(--sb-blue);font-size:14px;font-weight:600;padding:6px 12px;text-decoration:none}
+.demo-dialog :is(button,a):hover {border-color:var(--sb-blue)}
+.demo-dialog button:is([aria-pressed=true],.demo-primary) {color:#fff;background:var(--theme-primary,#195ed7);border-color:transparent}
+.demo-dialog section {background:var(--theme-inset,#f5f8fc);padding:16px;border-radius:12px;margin:16px 0}
+.demo-dialog .example-row {border-bottom:1px solid var(--sb-line);padding:10px 0;font-size:14px}
+.demo-dialog section a {margin-top:12px}
+.demo-dialog .example-drawings {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.demo-dialog .example-drawings img {display:block;width:100%}
+body dialog.demo-quote {width:min(500px,96vw)}
+.demo-quote form {margin-bottom:12px}
+.demo-dialog label {display:block;margin:12px 0;font-size:14px;font-weight:600}
+.demo-dialog :is(input,select,textarea) {display:block;width:100%;box-sizing:border-box;min-height:42px;margin-top:4px;padding:10px;color:inherit;background:var(--sb-paper);border:1px solid var(--sb-line);border-radius:7px;font-size:16px}
+.demo-dialog [role=alert] {color:var(--theme-danger,#b22b36)}
+@media(max-width:650px){.demo-dialog .example-drawings{grid-template-columns:1fr}.trial-banner button:first-of-type{margin-left:0}}
