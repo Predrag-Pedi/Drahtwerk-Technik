@@ -10,6 +10,7 @@ import {proofKinds,proofStatus} from '../platform/proof-model.mjs';
 // the signer and time, never the images or a URL that grants access to them.
 function collect(db,company){
  db.prepare(`DELETE FROM proof_images WHERE company_id=? AND slot IS NULL
+  AND NOT EXISTS (SELECT 1 FROM report_seals r WHERE r.company_id=proof_images.company_id AND (r.signature=proof_images.id OR r.stamp=proof_images.id))
   AND NOT EXISTS (SELECT 1 FROM proof_seals WHERE company_id=proof_images.company_id AND signature=proof_images.id)
   AND NOT EXISTS (SELECT 1 FROM proof_seals WHERE company_id=proof_images.company_id AND stamp=proof_images.id)`).run(company);
 }
@@ -69,7 +70,8 @@ const conflict=()=>fail(409,'Die Vorlage wurde inzwischen geändert. Bitte neu l
 export async function imageRequest({db,s,req,method,kind,employee,body,freshSession,requireArea,atomic}){
  const stamp=kind==='stamp',proposal=kind==='proposals';
  function check(session){
-  requireArea(session,'orders',true);
+  const ownReport=!proposal&&(!stamp||session.user.role==='admin')&&session.permissions.orders!=='write'&&session.company?.profile?.documentLayout?.reportSignature;
+  requireArea(session,ownReport?'reports':'orders',true);
   allowed(session,stamp);
   if(proposal)checkEmployee(db,session,employee);
  }

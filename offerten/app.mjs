@@ -1,3 +1,4 @@
+import {bindFiles} from '../platform/filing-files.mjs';
 import {mountRecycle,confirmTrash,watchList} from '../platform/recycle.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
 import {documentAction,mayMail} from './document-mail.mjs?v=20261223-2';
@@ -87,6 +88,7 @@ function drawItems(){const root=$('items');root.replaceChildren();if(!currentPar
 }
 function drawSelection(){renderTree();form($('plantForm'),currentPlant(),[['name','Anlagenname'],['type','Schrank / System (z. B. SBR)'],['ip','Schutzart'],['width','Breite (mm)'],['height','Höhe (mm)'],['depth','Tiefe (mm)'],['colour','Farbe'],['notes','Schrankbeschreibung / Ausführung','textarea',true]],()=>{renderTree();calculate();});form($('partForm'),currentPart(),[['name','Name des Teils / Felds'],['notes','Beschreibung Anlagenteil','textarea',true]],()=>{renderTree();calculate();});$('deletePlant').disabled=doc.plants.length===1;$('deletePart').disabled=currentPlant().parts.length===1;drawItems();calculate();}
 function drawOrderAction(){
+ bindFiles($('projectFiles'),'offers',doc?.id);
  const action=$('createOrder');if(!action)return;const existing=linkedOrders.find(r=>r.value.sourceOfferId===doc?.id);
  action.hidden=!serverMode||!can('orders')||(!existing&&(!can('orders',true)||!can('offers',true)));action.textContent=existing?'Auftrag öffnen':'Auftrag erstellen';action.disabled=orderBusy||!existing&&doc?.status!=='approved';
  $('orderHint').hidden=action.hidden;$('orderHint').textContent=existing?'Diese Offerte ist mit Auftrag '+existing.value.number+' verknüpft. Der Auftrag enthält die bestätigte Version.':'Genehmigte Offerte mit Kunde, Positionen und Preisen in einen Auftrag übernehmen.';

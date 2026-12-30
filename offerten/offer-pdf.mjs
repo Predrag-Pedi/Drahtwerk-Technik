@@ -1,7 +1,7 @@
 import {layoutFor,printFont} from '../platform/document-layout.mjs';
 import {offerItemName} from './sbr.mjs?v=20261111-8';
 import {visibleInTotals,description,money} from './core.mjs?v=20261111-16';
-import {documentData,documentName} from './document-data.mjs';
+import {documentData,documentName,documentTitle,localDate} from './document-data.mjs';
 import {companyProfile,addressLines} from '../platform/client.mjs';
 import {safeLogo} from '../platform/branding.mjs';
 import {imagePdf} from './image-pdf.mjs?v=20261111-4';
@@ -13,8 +13,27 @@ export const a4=[595.28,841.89];
 // Lay out in points first, so the browser canvas and the server's searchable
 // PDF have the same content, margins, page breaks and repeated column titles.
 export async function renderOfferPages(d,mode='plant',env={}){
- const data=documentData(d,mode),{title,facts,recipient,detail,pricing}=data;
- mode=data.mode;
+ let data;
+ try{data=documentData(d,mode);}
+ catch(error){
+  // Incomplete drafts still get a working copy, never invented prices or totals.
+  if(!env.archive||d.documentType==='order'||d.status==='approved')throw error;
+  return businessPages(d,{incomplete:true,facts:[['Datum',localDate(d.date)]],title:documentTitle(d),
+   recipient:[d.customer,d.contact,d.recipientAddress].filter(Boolean)},env);
+ }
+ return businessPages(d,data,env);
+}
+export function renderReportPages(r,env={}){
+ const d={...r,documentType:'report'};
+ return businessPages(d,{
+  title:documentTitle(d),recipient:[r.customer,r.contact,r.customerAddress].filter(Boolean),
+  facts:[['Einsatzdatum',localDate(r.date)],['Auftrag',r.orderNumber],['Kundennummer',r.customerNumber],['Verantwortlich',r.employee]].filter(([,v])=>v)
+ },env);
+}
+async function businessPages(d,data,env){
+ const report=d.documentType==='report';
+ const {title,facts,recipient,detail,pricing}=data;
+ const mode=data.mode;
  const brand=env.profile||companyProfile(),src=safeLogo(brand.logo);
  const layout=layoutFor(brand),blue=layout.inkAccent,family=await printFont(layout,env);
  const signature=env.signature?await env.loadImage(env.signature):null;
@@ -26,7 +45,7 @@ export async function renderOfferPages(d,mode='plant',env={}){
  const create=env.createCanvas||(()=>document.createElement('canvas'));
  const measure=create().getContext('2d'),pages=[];
  const font=(size,bold)=>`${bold?'bold ':''}${size}px ${family(bold)}`;
- let page,y,columns=false;
+ let page,y,columns=false,repeat=null;
  function width(value,size,bold){measure.font=font(size,bold);return measure.measureText(String(value)).width;}
  function wrap(value,w,size=10,bold=false){
   const result=[];
@@ -69,7 +88,7 @@ export async function renderOfferPages(d,mode='plant',env={}){
  // Give long cost-centre and project-leader numbers a dedicated block on
  // every page. Keep them legible instead of scaling the entire number down.
  const headerNumber=d.number&&width(title,10,true)>237?
-  wrap((d.documentType==='order'?'Auftrag ':'Offerte ')+d.number,237,9):[];
+  wrap((d.documentType==='order'?'Auftrag':documentName(d))+' '+d.number,237,9):[];
  if(headerNumber.length>32)throw Error('Dokumentnummer ist zu lang.');
  function start(){
   if(pages.length>=(env.maxPages||160))throw Error('Das Dokument hat zu viele Seiten. Bitte die Positionen aufteilen.');
@@ -99,6 +118,7 @@ export async function renderOfferPages(d,mode='plant',env={}){
   }
   y=headerBottom;rule(y);rect(right?R-76:L,y-1,76,2,layout.accent);y+=first?16:16;
   if(columns)tableHead();
+  if(repeat)repeat();
  }
  function ensure(h){if(y+h>limit)start();}
  function paragraph(value,size=10,bold=false,color=ink,after=6){
@@ -154,9 +174,25 @@ export async function renderOfferPages(d,mode='plant',env={}){
   y+=14;
  }
  y+=18;ensure(78);paragraph(headerNumber.length?documentName(d):title,20,true,ink,2);
+ if(env.archive&&(d.draft||d.documentType!=='order'&&d.status!=='approved'))
+  paragraph(d.status==='cancelled'?'STORNIERT':'ENTWURF',10,true,slate,5);
  paragraph(d.project,12,true,blue,3);
  if(d.address)paragraph('Objektadresse: '+d.address,9,false,slate,3);
  y+=10;paragraph(d.intro,10,false,ink,10);
+ if(report){
+  const {drawReport}=await import('../platform/report-pages.mjs');
+  drawReport(d,{L,R,W,ink,slate,line,blue,tint,layout,limit,signature,stamp,env,
+   text,rect,rule,wrap,ensure,paragraph,draw:fn=>page.push(fn),
+   get y(){return y;},set y(v){y=v;},set repeat(fn){repeat=fn;}});
+ }else if(data.incomplete){
+  const empty=!d.plants.some(p=>p.parts.some(s=>s.items.length));
+  paragraph(empty?'Noch keine Positionen erfasst.':'Kalkulation unvollständig. Preise und Summen sind noch offen.',10,true,slate);
+  if(!empty)for(const p of d.plants){
+   paragraph(p.name,11,true,ink);
+   for(const s of p.parts)for(const item of s.items)paragraph([item.qty,item.unit,item.name||'Position ohne Bezeichnung'].join(' '),9,false,ink);
+  }
+ }
+ else{
  d.plants.forEach((plant,pi)=>{
   const totals=pricing.totals.plants[pi];
   const lineCount=plant.parts.reduce((sum,p)=>sum+p.items.length,0);
@@ -228,6 +264,7 @@ export async function renderOfferPages(d,mode='plant',env={}){
   }
   text(env.signedBy,L,y+64,10,true,ink,false,246);
   if(env.leader)text('Projektleitung',L,y+77,8,false,slate);
+ }
  }
  const footer=[addressLines(brand).join('  ·  '),[brand.email,brand.phone,brand.website].filter(Boolean).join('  ·  '),brand.vat?'MWST-Nr. '+brand.vat:'',layout.footer].filter(Boolean);
  pages.forEach((commands,i)=>{

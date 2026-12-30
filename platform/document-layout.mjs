@@ -1,13 +1,14 @@
 // One set of print settings per company. Never store signature images in a layout.
 export const layoutDefaults=()=>({
  accent:'#1e55b6',font:'open-sans',logoSize:48,logoSide:'left',footer:'',
- payment:'',delivery:'',offerSignature:false,orderSignature:false,stamp:false
+ payment:'',delivery:'',offerSignature:false,orderSignature:false,reportSignature:false,stamp:false
 });
 export function validatedLayout(raw){
  const fail=()=>{throw Object.assign(Error('Bitte die Einstellungen der Dokumentvorlage prüfen.'),{status:400});};
  if(!raw||typeof raw!=='object')fail();
  const value=layoutDefaults();
  for(const key of Object.keys(value)){
+  if(key==='reportSignature'&&raw[key]===undefined)continue;
   if(typeof raw[key]!==typeof value[key])fail();
   value[key]=typeof raw[key]==='string'?raw[key].trim():raw[key];
  }

@@ -7,6 +7,7 @@ import {demoRequests} from './demo-requests.mjs';
 import {activityPage} from './activity.mjs';
 import {validateCompanyTemplate} from '../cad/company-templates.mjs';
 import {changeHistory,noticeDays,recordChanges,saveTrackedRecord} from './changes.mjs';
+import {sealReport,reportOutput} from './report-output.mjs';
 import {documentPreview} from './document-preview.mjs';
 import {currentPrices,licence,publish} from './pricing.mjs';
 import {sessionControl,idleMs} from './sessions.mjs';
@@ -33,6 +34,7 @@ import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
 import {digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
 import {demoPlan,modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
+import {filingService} from './filing.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 const areas={cad:'cad',cadTemplates:'cad',offers:'offers',heat:'heat',heatTemplate:'heat',reports:'reports',customers:'customers'};
@@ -75,6 +77,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!mayReadTool(areas[area]||area,permission)||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const demo=demoRequests({db,clock,sendDemo,body,json,requireRole,freshSession});
+ const filing=filingService({db,origin,body,json,requireArea,freshSession});
  const handleDocumentPreview=documentPreview({db,json,body,requireArea,freshSession});
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
  const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
@@ -107,6 +110,8 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    if(path==='/health'&&method==='GET')return json(res,{ok:true,service:'company-planning-platform'});
    if(path==='/platform/runtime.js'&&method==='GET'){res.setHeader('Content-Type','text/javascript');return res.end('globalThis.__companyMode=true;\n'+await readFile(resolve(root,'platform/startup.js'),'utf8'));}
    if(path.startsWith('/api/')){
+    if(path==='/api/filing-agent'&&method==='POST')return await filing.poll(req,res);
+    if(path==='/api/filing-return'&&method==='GET')return filing.returned(url,res);
     if(!['GET','POST','PUT','PATCH','DELETE'].includes(method))fail(405,'Methode nicht erlaubt.');
     if(method!=='GET'&&!validRequestOrigin(req,allowed,codespaceProxyPort))fail(403,'Anfrage stammt nicht aus dieser Anwendung.');
     if(path==='/api/demo-requests'&&method==='POST')return await demo.submit(req,res);
@@ -130,7 +135,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|filing|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -240,6 +245,8 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(path.startsWith('/api/company/recycle/')||path.startsWith('/api/company/edition/')){
      cleanup();return await recycle({req,res,path,method,s});
     }
+    if(path.startsWith('/api/company/filing'))return await filing.handle({req,res,path,method,s});
+    if(path==='/api/company/document-mail/report')return await reportOutput({db,s,req,res,method,body,json,requireArea,freshSession});
     if(path==='/api/company/document-mail/pdf')return await handleDocumentPreview({req,res,method,s});
     if(/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/workshop/')||path.startsWith('/api/workshop-files/')){if(await handleWorkshop({req,res,path,method,s}))return;}
@@ -275,6 +282,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
        try{b.value=validateCompanyTemplate(b.value);}catch{fail(400,'Ungültige Schema-Firmenvorlage.');}
       }
       if(area==='reports'){
+       const consent=b.value?.employeeApproval;
        b.value=validateReport(b.value,{
         previous:old?JSON.parse(old.data):null,author:writer.user.name,company:writer.company.profile||{},now:new Date(clock()).toISOString(),
         resolveOrder(orderId){
@@ -285,6 +293,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
          return order.number;
         }
        });
+       if(consent)sealReport(db,writer,id,b.value,consent);
       }
       if(!old&&area!=='offers')checkNotDeleted(db,writer.company.id,area,id);
       checkAssignedNumbers(db,writer.company.id,area,id,b.value,old);
@@ -341,6 +350,6 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    res.setHeader('Content-Type',type);res.setHeader('Content-Length',bytes.length);res.end(method==='HEAD'?undefined:bytes);
   }catch(error){const status=error.status||500;if(!res.headersSent)json(res,{error:status===500?'Interner Fehler. Bitte erneut versuchen.':error.message},status);else res.end();if(status===500)console.error('Request failed:',error.code||error.name);}
  });
- server.once('close',()=>clearInterval(timer));
+ server.once('close',()=>{clearInterval(timer);filing.close();});
  return server;
 }

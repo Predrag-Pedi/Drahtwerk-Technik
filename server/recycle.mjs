@@ -27,6 +27,8 @@ export function retain(db,s,clock,area,id,row){
  checkNotDeleted(db,s.company.id,area,id);
  db.prepare('INSERT INTO recycle(company_id,area,record_id,token,title,data,revision,actor,deleted_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
   .run(s.company.id,area,id,token,row.title||titleOf(value,area),row.data,row.revision,s.user.id,now,now+retention);
+ if(['offers','orders','reports'].includes(area))
+  db.prepare('DELETE FROM filing_jobs WHERE company_id=? AND area=? AND ref=?').run(s.company.id,area,id);
  audit(db,s.user.id,s.company.id,'record.trashed',area+':'+id);
  return token;
 }

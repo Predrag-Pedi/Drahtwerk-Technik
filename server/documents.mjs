@@ -31,6 +31,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
  function atomic(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
  const orders=c=>db.prepare("SELECT id,data,revision,updated_at FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC").all(c).map(r=>({id:r.id,value:JSON.parse(r.data),revision:r.revision,updatedAt:r.updated_at}));
  const allowed=(s,kind)=>s.permissions[numberAreas[kind]]==='write'||(kind==='offer'&&s.permissions.orders==='write');
+ const reportLayout=s=>!s.plan?.modules?.includes('offers')&&allowed(s,'report');
  const manager=(s,kind)=>{
   const key=kind||Object.keys(numberAreas).find(k=>allowed(s,k));
   if(!['admin','developer'].includes(s.user.role)||!key||!allowed(s,key))fail(403,'Keine Berechtigung zum Verwalten dieser Dokumentvorlagen.');
@@ -62,7 +63,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
      manager(s);
      info.editable=Object.keys(numberAreas).filter(k=>allowed(s,k));
      info.leaders=leadersFor(db,s.company.id);
-     if(allowed(s,'offer'))info.layout=s.company.profile?.documentLayout||layoutDefaults();
+     if(allowed(s,'offer')||reportLayout(s))info.layout=s.company.profile?.documentLayout||layoutDefaults();
     }else if(!['read','write'].includes(s.permissions.offers))requireArea(s,'orders');else requireArea(s,'offers');
     json(res,info);return;
    }
@@ -82,7 +83,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
      }
      const result=write(current,'documentSettings','settings',value);
      if(b.layout!==undefined){
-      manager(current,'offer');
+      manager(current,reportLayout(current)?'report':'offer');
       const layout=validatedLayout(b.layout);
       if(offerConditions(value.offer.closing,layout).length>10000)fail(400,'Vorlagentexte dürfen höchstens 10’000 Zeichen enthalten.');
       saveObject(db,'companies',{...current.company,profile:{...current.company.profile,documentLayout:layout}});

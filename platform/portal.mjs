@@ -7,6 +7,7 @@ import {mountActivity} from './activity.mjs';
 import {wireNewPermissions} from './new-permissions.mjs';
 import {projectCode} from './number-format.mjs';
 import {canPrepareSignature,mountProofImage,signatureStates} from './proof-images.mjs';
+import {mountFiling} from './filing-settings.mjs';
 import {mountDocumentSettings} from './document-settings.mjs';
 import {mountSupportPanel} from './support.mjs';
 import {managedCompany} from './session-context.mjs';
@@ -50,6 +51,7 @@ $('editor').addEventListener('close',()=>{if($('editor').open)return;$('fields')
 $('editForm').onsubmit=async e=>{e.preventDefault();if(!submit)return;const b=$('submitDialog');b.disabled=true;$('backDialog').disabled=true;try{await submit(new FormData(e.currentTarget));}catch(error){$('formError').textContent=error.message;$('formError').scrollIntoView({block:'nearest'});}finally{b.disabled=false;$('backDialog').disabled=false;}};
 $('logout').onclick=async()=>{try{await api('/logout',{method:'POST',body:{}});location.replace('/');}catch(e){notify(e.message);}};
 async function load(){if(developer())admin=await api('/admin?audit=0',{timeoutMs:15000});users=manager()&&selectedCompany()?await api('/company/users',{timeoutMs:15000}):[];}
+const filingAccess=()=>manager()&&!account.support&&account.company&&['orders','offers','reports'].some(k=>can(k,true));
 const numberingAccess=()=>manager()&&['orders','offers','reports','customers'].some(k=>can(k,true));
 const workshopAccess=()=>account?.company&&Object.keys(templateTools).some(k=>account.permissions[k]==='write');
 function noticeSettings(company){
@@ -79,16 +81,19 @@ function companyTables(company) {
   if (!links.length) return '';
   return `<section class="card company-tables"><h2>Technische Tabellen</h2>${links.join('')}</section>`;
 }
-function navigation(){const links=[...(numberingAccess()?[['documents','Dokumente & Nummernkreise']]:[]),...(workshopAccess()?[['workshop',account.company?.internalWorkspace?'Eigene Werkstattvorlagen':'Werkstattvorlagen']]:[]),...(selectedCompany()&&manager()?[['company','Firmendaten'],['users','Mitarbeitende']]:[]),...(account.user.role==='admin'?[['history','Änderungsprotokoll']]:[]),...(developer()?[['businesses','Betriebe & Lizenzen'],...(!account.support?[['demoRequests','Demo-Anfragen']]:[]),['allUsers','Alle Benutzer'],['plans','Abomodelle'],['audit','Änderungsprotokoll']]:[]),['personal','Mein Konto']];$('portalNav').innerHTML=links.map(([id,label])=>`<button data-section="${id}" ${id===section?'aria-current="page"':''}>${label}</button>`).join('');if(admin?.pendingDemos&&!account.support){
+function navigation(){const links=[...(numberingAccess()?[['documents','Dokumente & Nummernkreise']]:[]),...(filingAccess()?[['filing','Projektablage']]:[]),...(workshopAccess()?[['workshop',account.company?.internalWorkspace?'Eigene Werkstattvorlagen':'Werkstattvorlagen']]:[]),...(selectedCompany()&&manager()?[['company','Firmendaten'],['users','Mitarbeitende']]:[]),...(account.user.role==='admin'?[['history','Änderungsprotokoll']]:[]),...(developer()?[['businesses','Betriebe & Lizenzen'],...(!account.support?[['demoRequests','Demo-Anfragen']]:[]),['allUsers','Alle Benutzer'],['plans','Abomodelle'],['audit','Änderungsprotokoll']]:[]),['personal','Mein Konto']];$('portalNav').innerHTML=links.map(([id,label])=>`<button data-section="${id}" ${id===section?'aria-current="page"':''}>${label}</button>`).join('');if(admin?.pendingDemos&&!account.support){
  const badge=document.createElement('span');badge.className='badge off';badge.textContent=admin.pendingDemos;
  $('portalNav').querySelector('[data-section=demoRequests]')?.append(' ',badge);
 }
 $('portalSectionLabel').textContent=links.find(([id])=>id===section)?.[1]||'Mein Konto';$('portalMenuToggle').setAttribute('aria-label','Bereich wählen: '+$('portalSectionLabel').textContent);}
 const heading=(title,description,action='')=>`<div class="page-head"><div><p class="eyebrow">FIRMENPORTAL</p><h1>${title}</h1><p class="muted">${description}</p></div>${action}</div>`;
 const license=c=>`<span class="badge ${licenseActive(c)?'':'off'}">${licenseActive(c)?'Aktiv':!c.enabled?'Gesperrt':c.startsOn>swissDay()?'Noch nicht aktiv':'Abgelaufen'}</span>`;
-function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.();supportPanelDispose=null;workshopEditor?.dispose();workshopEditor=null;if(section==='overview')section=developer()?'businesses':manager()?'company':'personal';if(section==='demoRequests'&&(!developer()||account.support)||section==='documents'&&!numberingAccess()||!manager()&&['company','users'].includes(section)||section==='workshop'&&!workshopAccess()||!developer()&&['businesses','allUsers','plans','audit'].includes(section)||!selectedCompany()&&['company','users'].includes(section)||!account.company&&section==='workshop')section='personal';navigation();$('accountLabel').textContent=account.user.name+' · '+roleNames[account.user.role]+(developer()&&selectedCompany()?' · Verwaltung: '+selectedCompany().name:'');const c=selectedCompany();
+function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.();supportPanelDispose=null;workshopEditor?.dispose();workshopEditor=null;if(section==='overview')section=developer()?'businesses':manager()?'company':'personal';if(section==='demoRequests'&&(!developer()||account.support)||section==='filing'&&!filingAccess()||section==='documents'&&!numberingAccess()||!manager()&&['company','users'].includes(section)||section==='workshop'&&!workshopAccess()||!developer()&&['businesses','allUsers','plans','audit'].includes(section)||!selectedCompany()&&['company','users'].includes(section)||!account.company&&section==='workshop')section='personal';navigation();$('accountLabel').textContent=account.user.name+' · '+roleNames[account.user.role]+(developer()&&selectedCompany()?' · Verwaltung: '+selectedCompany().name:'');const c=selectedCompany();
  if(account.user.mustChangePassword){document.querySelector('.portal-sidebar').hidden=true;$('main').innerHTML=heading('Dein eigenes Passwort','Bitte ändere das Startpasswort, bevor du weiterarbeitest.')+passwordForm();wirePassword();return;}
  if(section==='documents'){$('main').innerHTML=heading('Dokumente & Nummernkreise · '+esc(account.company.name),'Gestalte die Firmendokumente und richte die Nummernkreise ein.')+'<div id="documentSettings"></div>';mountDocumentSettings($('documentSettings'));
+ }else if(section==='filing'){
+  $('main').innerHTML=heading('Projektablage · '+esc(account.company.name),'Lege fest, wo SchaltBase Dokumente und Bilder für deinen Betrieb ablegt.')+'<div id="filingSettings" data-ui-text></div>';
+  mountFiling($('filingSettings'));
  }else if(section==='workshop'){$('main').innerHTML=heading(account.company?.internalWorkspace?'Eigene Werkstattvorlagen':'Werkstattvorlagen',account.company?.internalWorkspace?'Vorlagen für deinen Entwickler-Arbeitsplatz. Firmendaten bleiben getrennt.':'Gemeinsame Vorgaben und eigene Anpassungen pro Betrieb.')+'<div id="workshopEditor"></div>';workshopEditor=mountWorkshopEditor($('workshopEditor'));
  }else if(section==='demoRequests'&&developer()&&!account.support){
   $('main').innerHTML=heading('Demo-Anfragen','Anfragen bearbeiten, Testbetriebe einrichten und Laufzeiten verwalten.')+'<div id="demoInbox" data-ui-text></div>';

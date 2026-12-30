@@ -25,6 +25,31 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS proof_images(
   company_id TEXT NOT NULL REFERENCES companies(id),id TEXT NOT NULL,slot TEXT,image TEXT NOT NULL,
   PRIMARY KEY(company_id,id), UNIQUE(company_id,slot));
+ CREATE TABLE IF NOT EXISTS filing(
+  company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,template TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,
+  provider TEXT,secret TEXT,root TEXT,drive TEXT,path TEXT,connector TEXT);
+ CREATE UNIQUE INDEX IF NOT EXISTS filing_agent ON filing(secret) WHERE provider='local';
+ CREATE TABLE IF NOT EXISTS filing_links(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,connector TEXT NOT NULL,project TEXT NOT NULL,
+  template TEXT NOT NULL,base TEXT NOT NULL,remote_id TEXT NOT NULL,order_id TEXT,PRIMARY KEY(company_id,connector,project));
+ CREATE TABLE IF NOT EXISTS filing_jobs(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,area TEXT NOT NULL,ref TEXT NOT NULL,
+  ticket TEXT NOT NULL,scheduled INTEGER,error TEXT,updated INTEGER,PRIMARY KEY(company_id,area,ref));
+ CREATE INDEX IF NOT EXISTS filing_due ON filing_jobs(scheduled);
+ CREATE TABLE IF NOT EXISTS filing_pdfs(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,connector TEXT NOT NULL,
+  project TEXT NOT NULL,filename TEXT NOT NULL,remote_id TEXT NOT NULL,source TEXT NOT NULL,
+  PRIMARY KEY(company_id,connector,project,filename));
+ CREATE TABLE IF NOT EXISTS filing_entries(
+  company_id TEXT NOT NULL,connector TEXT NOT NULL,project TEXT NOT NULL,
+  filename TEXT NOT NULL,remote_id TEXT NOT NULL,kind TEXT NOT NULL,generated INTEGER NOT NULL,
+  PRIMARY KEY(company_id,connector,project,filename),
+  FOREIGN KEY(company_id,connector,project) REFERENCES filing_links(company_id,connector,project) ON DELETE CASCADE);
+ CREATE TABLE IF NOT EXISTS report_seals(
+  company_id TEXT NOT NULL,report_id TEXT NOT NULL,signature TEXT NOT NULL,stamp TEXT,
+  PRIMARY KEY(company_id,report_id),
+  FOREIGN KEY(company_id,signature) REFERENCES proof_images(company_id,id),
+  FOREIGN KEY(company_id,stamp) REFERENCES proof_images(company_id,id));
  CREATE TABLE IF NOT EXISTS proof_seals(
   company_id TEXT NOT NULL,order_id TEXT NOT NULL,plant_id TEXT NOT NULL,kind TEXT NOT NULL,
   signature TEXT NOT NULL,stamp TEXT,PRIMARY KEY(company_id,order_id,plant_id,kind),

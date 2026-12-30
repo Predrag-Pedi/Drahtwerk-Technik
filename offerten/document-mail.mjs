@@ -50,7 +50,7 @@ export async function documentAction(doc,mode,action){
  return '';
 }
 
-function compose(doc,defaults,attachment){
+export function compose(doc,defaults,attachment){
  const dialog=document.createElement('dialog');
  dialog.className='sb-document-mail';dialog.dataset.uiText='';dialog.setAttribute('aria-labelledby','sbMailTitle');
  dialog.innerHTML=`<form>

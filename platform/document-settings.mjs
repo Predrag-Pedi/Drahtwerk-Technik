@@ -19,7 +19,7 @@ export async function mountDocumentSettings(root){
  try{
   let saved=await api('/company/document-settings');
   if(!root.isConnected)return;
-  let layout=structuredClone(saved.layout),sample='offer';
+  let layout=saved.layout?{reportSignature:false,...saved.layout}:null,sample=saved.editable.includes('offer')?'offer':'report';
   let kind=layout&&new URLSearchParams(location.search).get('view')==='layout'?'layout':saved.editable[0],draft=structuredClone(saved.value),selected='',timer,sequence=0,dirty=false;
   const inactive=()=>!root.isConnected;
   const render=()=>{
@@ -50,13 +50,14 @@ export async function mountDocumentSettings(root){
        <h3>Unterschrift & Firmenstempel</h3>
        ${check('offerSignature','Bei Offerten nach Unterschrift fragen',layout.offerSignature)}
        ${check('orderSignature','Bei Auftragsbestätigungen nach Unterschrift fragen',layout.orderSignature)}
+       ${check('reportSignature','Eigene Unterschrift beim Regierapport anbieten',layout.reportSignature)}
        ${check('stamp','Firmenstempel zur Unterschrift ergänzen',layout.stamp)}
-       <p class="number-help">Bei zugeteilter Projektleitung kann nur diese Person mit ihrer eigenen bestätigten Unterschrift unterzeichnen.</p>
+       <p class="number-help">Bei Offerten und Auftragsbestätigungen zeichnet die zugeteilte Projektleitung. Beim Rapport bestätigt der angemeldete Mitarbeiter seine eigene Unterschrift vor der Kundenbestätigung.</p>
        <div class="layout-links"><a href="/portal.html?section=personal" target="_blank" rel="noopener">Meine Unterschrift</a><a href="/portal.html?section=${account.company.internalWorkspace?'personal':'company'}" target="_blank" rel="noopener">Firmenstempel</a></div>
        ${actions}
       </section>
       <section class="card layout-sample">
-       <div class="layout-controls">${pick('sample','Live-Vorschau',[['offer','Offerte'],['order','Auftragsbestätigung'],['routine','Stücknachweis'],['design','Bauartnachweis'],['declaration','Konformitätserklärung']],sample)}
+       <div class="layout-controls">${pick('sample','Live-Vorschau',[['offer','Offerte'],['order','Auftragsbestätigung'],['report','Regierapport'],['routine','Stücknachweis'],['design','Bauartnachweis'],['declaration','Konformitätserklärung']],sample)}
         <button type="button" data-zoom>Vergrössern</button></div>
        <div data-layout-paper aria-live="polite"></div>
        <p class="number-help">Muster mit Beispieldaten. Die Vorschau reserviert keine Nummer.</p>

@@ -1,3 +1,6 @@
+import {bindFiles} from '../platform/filing-files.mjs';
+import {compose,mayMail} from '../offerten/document-mail.mjs';
+import {mailFields} from '../offerten/mail-data.mjs';
 import {mountRecycle,confirmTrash,watchList} from '../platform/recycle.mjs';
 import {changeNotice} from '../platform/change-notice.mjs';
 import {pickLeader} from '../platform/project-leader-picker.mjs';
@@ -13,7 +16,8 @@ let records=[],current=null,id=null,dirty=false,busy=false,signaturePad=null;
 const writable=()=>can('reports',true),editable=()=>writable()&&!reportIsSigned(current);
 const message=(s,error=false)=>{for(const key of ['reportStatus','reportEditorStatus']){$(key).textContent=s;$(key).classList.toggle('error',error);}};
 const newReport=()=>({version:1,status:'draft',number:'',date:swissDay(),customer:'',customerAddress:'',contact:'',location:'',project:'',employee:account?.user.name||'',km:0,travelHours:0,expenses:0,completed:true,notes:'',work:[{date:swissDay(),employee:account?.user.name||'',activity:'',hours:0}],materials:[]});
-let orders=[],ordersUnavailable=false;
+let orders=[],ordersUnavailable=false,employeeApproval=null;
+const outputPath='/company/document-mail/report';
 async function loadOrders(){
  if(!can('orders')||!writable())return;
  try{
@@ -77,6 +81,7 @@ function collect(){
 }
 function totals(){const r=collect(),t=reportTotals(r);$('reportTotals').innerHTML=`<span><strong>${fmt(t.hours)} h</strong> Arbeit</span><span><strong>${fmt(t.km)} km</strong> Anfahrt</span><span><strong>${fmt(t.travelHours)} h</strong> Fahrzeit</span><span><strong>CHF ${fmt(t.expenses)}</strong> Spesen</span>`;}
 function form(){
+ bindFiles($('projectFiles'),'reports',id);
  if(!current){if($('reportEditor').open)$('reportEditor').close();return;}
  const r=current,locked=!editable();$('reportTitle').textContent=r.number||'Neuer Rapport';$('reportState').textContent=labels[r.status];$('reportState').className='report-badge '+r.status;
  $('reportForm').innerHTML=`<fieldset ${locked?'disabled':''}><section class="report-section"><div class="report-section-title"><span>01</span><div><h2>Auftrag & Kunde</h2><p>Wer hat die Arbeiten beauftragt und wo wurden sie ausgeführt?</p></div></div><div class="report-fields">${field('number','Rapportnummer',r.number)}${field('date','Rapportdatum',r.date,'date')}${orderField(r)}${field('customer','Kunde / Firma',r.customer)}${field('contact','Kontaktperson',r.contact)}${field('customerNumber','Kundennummer',r.customerNumber)}${field('customerEmail','E-Mail Kunde',r.customerEmail)}${field('customerPhone','Telefon Kunde',r.customerPhone)}${textField('customerAddress','Kundenadresse',r.customerAddress,600)}${field('location','Einsatzort / Objektadresse',r.location,'text',true)}${field('project','Projekt',r.project)}${field('employee','Verantwortlicher Mitarbeiter',r.employee)}</div></section>
@@ -95,7 +100,7 @@ function form(){
 function signatureSvg(paths,aspectRatio=700/220){const height=700/aspectRatio;return `<svg class="signature-image" viewBox="0 0 700 ${height}" role="img" aria-label="Kundenunterschrift"><g fill="none" stroke="#122b40" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths.map(p=>`<path d="${p.map((q,i)=>(i?'L':'M')+(q[0]*700).toFixed(2)+' '+(q[1]*height).toFixed(2)).join(' ')}"/>`).join('')}</g></svg>`;}
 function leave(){return !dirty||confirm('Ungespeicherte Änderungen verwerfen?');}
 function showEditor(){changeNotice($('reportReadOnly'),'reports',id);if(!$('reportEditor').open)$('reportEditor').showModal();$('reportEditor').scrollTop=0;}
-function closeEditor(){if(busy||!leave())return;const previous=id;current=null;id=null;dirty=false;$('reportEditor').close();message('');const opener=[...document.querySelectorAll('[data-open]')].find(b=>b.dataset.open===previous);(opener||$('newReport')).focus();}
+function closeEditor(){if(busy||!leave())return;$('reportPrint').replaceChildren();const previous=id;current=null;id=null;dirty=false;$('reportEditor').close();message('');const opener=[...document.querySelectorAll('[data-open]')].find(b=>b.dataset.open===previous);(opener||$('newReport')).focus();}
 async function open(idToOpen){if(busy||!leave())return;try{await run(async()=>{const r=await readRecord('reports',idToOpen);if(!r)throw Error('Dieser Rapport wurde inzwischen entfernt.');current=r;id=idToOpen;dirty=false;form();rememberDocument('reports',id);message('');});showEditor();}catch{}}
 async function fresh(order,source){
  if(busy||!writable()||!leave())return;
@@ -106,7 +111,7 @@ async function fresh(order,source){
    const base=newReport();
    if(source){
     current={...source,number:base.number,date:base.date,status:'draft'};
-    delete current.signature;delete current.company;delete current.numberAssigned;
+    delete current.employeeApproval;delete current.signature;delete current.company;delete current.numberAssigned;
     if(!can('orders')){delete current.orderId;delete current.orderNumber;}
    }else current=order?withOrder(base,order):base;
    delete current.allocation;
@@ -151,16 +156,58 @@ $('signReport').onclick=async()=>{if(busy||!editable())return;try{
   validateReport({...draft,number:'Vorschau',status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});
   await run(()=>save(draft));
  }
- current={...validateReport(collect()),numberAssigned:current.numberAssigned};validateReport({...current,status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});$('signName').value=current.contact;$('signPlace').value=current.location;$('signError').textContent='';$('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'));}catch(e){message(e.message,true);}};
+ current={...validateReport(collect()),numberAssigned:current.numberAssigned};validateReport({...current,status:'signed',signature:{name:'Prüfung',place:'Prüfung',paths:[[[0,0],[.1,.1],[.2,.2]]]}});$('signName').value=current.contact;$('signPlace').value=current.location;$('signError').textContent='';employeeApproval=null;
+ $('reportConsent').hidden=true;$('includeEmployee').checked=false;
+ if(companyProfile().documentLayout?.reportSignature&&mayMail('reports')){
+  await run(async()=>{employeeApproval=(await api(outputPath,{method:'POST',body:{approvalOnly:true}})).approval;});
+  if(employeeApproval){
+   $('reportConsent').hidden=false;
+   $('reportConsent').querySelector('span').textContent=employeeApproval.stamp?
+    'Mit meiner Unterschrift und dem Firmenstempel bestätigen':'Mit meiner Unterschrift bestätigen';
+  }
+ }
+ $('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'));}catch(e){message(e.message,true);}};
 $('clearSignature').onclick=()=>signaturePad?.clear();$('undoSignature').onclick=()=>signaturePad?.undo();$('cancelSignature').onclick=()=>{if(!busy)$('signatureDialog').close();};
 $('signatureDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('signatureDialog').addEventListener('close',()=>{signaturePad?.dispose();signaturePad=null;});
-$('signatureForm').onsubmit=async e=>{e.preventDefault();try{await run(async()=>{const r={...current,status:'signed',signature:{name:$('signName').value,place:$('signPlace').value,paths:signaturePad.paths,aspectRatio:signaturePad.aspectRatio}};validateReport(r);await save(r);$('signatureDialog').close();message('Kundenunterschrift und Rapport gespeichert.');});}catch(error){$('signError').textContent=error.message;}};
+$('signatureForm').onsubmit=async e=>{e.preventDefault();try{await run(async()=>{const r={...current,status:'signed',signature:{name:$('signName').value,place:$('signPlace').value,paths:signaturePad.paths,aspectRatio:signaturePad.aspectRatio}};validateReport(r);if($('includeEmployee').checked&&employeeApproval)r.employeeApproval=employeeApproval;await save(r);$('signatureDialog').close();message('Kundenunterschrift und Rapport gespeichert.');});}catch(error){$('signError').textContent=error.message;}};
 function printView(){
+ if($('reportPrint').querySelector('.report-sheet'))return;
  const r=collect(),p=r.company||companyProfile(),t=reportTotals(r),address=[p.name,p.street,[p.postcode,p.city].filter(Boolean).join(' '),p.email,p.phone].filter(Boolean);
  const rows=(headers,lines)=>`<table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${lines.map(row=>`<tr>${row.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
  $('reportPrint').innerHTML=`<header>${p.logo?`<img alt="Firmenlogo" src="${esc(p.logo)}">`:''}<div>${address.map(x=>`<div>${esc(x)}</div>`).join('')}</div><div><h1>Regierapport</h1><strong>${esc(r.number)}</strong><p>${day(r.date)} · ${labels[r.status]}</p></div></header><section class="print-pair"><div><h2>Kunde</h2><strong>${esc(r.customer)}</strong><p>${esc(r.customerAddress)}</p><p>${esc(r.contact)}</p></div><div><h2>Einsatz</h2><p>${esc(r.location)}</p>${r.orderNumber?`<p>Auftragsnummer: ${esc(r.orderNumber)}</p>`:''}<p>${r.orderNumber?'Projekt':'Auftrag'}: ${esc(r.project||'–')}</p><p>Verantwortlich: ${esc(r.employee||'–')}</p></div></section><h2>Ausgeführte Tätigkeiten</h2>${rows(['Datum','Mitarbeiter','Tätigkeit','Stunden'],r.work.map(x=>[day(x.date),x.employee,x.activity,fmt(x.hours)]))}<h2>Verwendetes Material</h2>${r.materials.length?rows(['Artikel','Material','Menge','Einheit'],r.materials.map(x=>[x.article,x.description,fmt(x.quantity),x.unit])):'<p>Kein Material erfasst.</p>'}<section class="print-totals"><p>Arbeitszeit: <strong>${fmt(t.hours)} h</strong></p><p>Anfahrt: <strong>${fmt(r.km)} km</strong></p><p>Fahrzeit: <strong>${fmt(r.travelHours)} h</strong></p><p>Spesen: <strong>CHF ${fmt(r.expenses)}</strong></p></section><p><strong>${r.completed?'Arbeiten abgeschlossen':'Weitere Arbeiten offen'}</strong></p>${r.notes?`<h2>Bemerkungen</h2><p>${esc(r.notes)}</p>`:''}<section class="print-signature"><h2>Kundenbestätigung</h2>${r.signature?`${signatureSvg(r.signature.paths,r.signature.aspectRatio)}<p>${esc(r.signature.name)} · ${esc(r.signature.place)} · ${esc(new Date(r.signature.signedAt).toLocaleString('de-CH',{timeZone:'Europe/Zurich'}))}</p><small>Erfasst von ${esc(r.signature.recordedBy)}</small>`:'<p>Entwurf · noch nicht unterschrieben</p>'}</section><footer>SchaltBase · Regierapport ${esc(r.number)}</footer>`;
 }
-$('printReport').onclick=()=>{if(!current)return;printView();window.print();};window.addEventListener('beforeprint',()=>{if(current)printView();});
+async function outputReport(action){
+ if(!current||busy)return;
+ if(dirty&&!confirm('Änderungen vor der Ausgabe speichern?'))return;
+ await run(async()=>{
+  if(dirty)await save(validateReport(collect()));
+  const result=await api(outputPath,{method:'POST',body:{id,source:current,print:action==='print',mail:action==='draft'}});
+  if(action==='print'){
+   const sheets=await Promise.all(result.pages.map(async src=>{
+    const img=new Image();img.className='report-sheet';img.src=src;await img.decode();return img;
+   }));
+   $('reportPrint').replaceChildren(...sheets);window.print();return;
+  }
+  const blob=new Blob([Uint8Array.from(atob(result.pdf),v=>v.charCodeAt(0))],{type:'application/pdf'});
+  if(action==='draft'){
+   const doc={...current,documentType:'report'};
+   compose(doc,mailFields(doc,current.company||companyProfile()),{...result,blob});return;
+  }
+  const a=document.createElement('a');a.download=result.filename;a.href=URL.createObjectURL(blob);
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ }).catch(()=>{});
+}
+$('mailReport').hidden=!mayMail('reports');
+$('downloadReport').onclick=()=>outputReport('pdf');
+$('mailReport').onclick=()=>outputReport('draft');
+$('printReport').onclick=()=>outputReport('print');
+window.addEventListener('keydown',event=>{
+ if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='p'&&current&&$('reportEditor').open&&!document.querySelector('dialog[open]:not(#reportEditor)')){
+  event.preventDefault();outputReport('print');
+ }
+});
+window.addEventListener('afterprint',()=>$('reportPrint').replaceChildren());
+window.addEventListener('beforeprint',()=>{if(current)printView();});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 if(!serverMode){message('Regierapporte benötigen die Anmeldung auf dem Firmenserver.',true);$('reportList').replaceChildren();$('newReport').disabled=true;$('newReportEmpty').disabled=true;}
 else if(account&&can('reports')){for(const k of ['newReport','newReportEmpty'])$(k).hidden=!writable();try{

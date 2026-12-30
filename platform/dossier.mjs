@@ -1,3 +1,5 @@
+import {fileBytes,projectFiles} from './filing-files.mjs';
+import {folderLabels} from './filing-model.mjs';
 import {api,can,account,readRecord} from './client.mjs';
 import {proofKinds,proofStatus,proofTitles,proofsFor} from './proof-model.mjs';
 import {downloadPdf} from './proof-output.mjs';
@@ -65,7 +67,27 @@ export async function openDossier(order,history){
   <div class="document-dialog-body"><div data-list></div><p role="status">Wird geladen …</p></div>`;
  document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
  const list=$('[data-list]'),status=$('[role=status]');
- let files=[],boards=[],busy=false;
+ let files=[],boards=[],busy=false,storage,external=[];
+ const request=(action,params)=>projectFiles('orders',order.id,action,params);
+ async function refreshExternal(protocolsOnly=false){
+  const entries=[],seen=new Set();
+  for(const {kind,plant,path} of storage.folders){
+   if(!['protocol','schema','dispo','plantFiles'].includes(kind)&&!kind.startsWith('extra:'))continue;
+   if(!chosenPlants().some(p=>p.id===plant)||seen.has(path))continue;
+   if(protocolsOnly&&kind!=='protocol')continue;
+   seen.add(path);
+   const {files}=await request('list',{kind,plant});
+   for(const file of files){
+    if(!/\.pdf$/i.test(file.name)||file.generated||protocolsOnly&&file.kind!=='protocol')continue;
+    entries.push({kind:file.kind||'plantFiles',routeKind:kind,plant,name:file.name});
+   }
+  }
+  external=entries;fileList();
+ }
+ async function fetchExternal(i){
+  const {plant,routeKind,name}=external[i];
+  const {data}=await request('download',{plant,kind:routeKind,name});return fileBytes(data);
+ }
  const chosen=selector=>[...dialog.querySelectorAll(selector+':checked')].map(el=>Number(el.value));
  const chosenPlants=()=>chosen('[data-assembly]').map(i=>order.plants[i]);
  const filePdf=async file=>{
@@ -74,6 +96,12 @@ export async function openDossier(order,history){
  };
  function fileList(){
   const active=chosenPlants();
+  if($('[data-external]'))$('[data-external]').innerHTML=external.map((f,i)=>{
+   const p=active.find(x=>x.id===f.plant);
+   return !p?'':`<div class="dossier-file"><input type="checkbox" data-attachment value="${i}" aria-label="${esc(f.name)}" ${f.kind==='protocol'?'checked':''}>
+   <div>${esc(p.name)} · ${folderLabels[f.kind]||folderLabels.plantFiles}<small translate="no">${esc(f.name)}</small></div>
+   <button type="button" data-fetch="${i}">PDF herunterladen</button></div>`;
+  }).join('');
   $('[data-files]').innerHTML=files.map((file,i)=>{
    const plant=order.plants.find(p=>p.id===file.plantId),old=file.kind!=='protocol';
    if(history?file.kind!==history.kind||plant!==history.plant:old||!active.includes(plant))return '';
@@ -108,6 +136,7 @@ export async function openDossier(order,history){
    for(const k of format==='zip'?proofKinds:['all']){
     await add([plant.typeNumber,plant.name,proofTitles[k]].filter(Boolean).join(' - '),await downloadPdf(order,plant,k));
    }
+   for(const i of chosen('[data-attachment]'))if(external[i].plant===plant.id)await add(plant.name+' - '+external[i].name.slice(0,-4),await fetchExternal(i));
    for(const i of chosen('[data-file]'))if(files[i].plantId===plant.id)await add(plant.name+' - '+files[i].name.replace(/\.pdf$/i,''),await filePdf(files[i]));
   }
   for(const i of chosen('[data-board]')){
@@ -123,13 +152,26 @@ export async function openDossier(order,history){
   if(!button)return;
   const {format,download,upload}=button.dataset;
   if(format)return run(()=>build(format));
+  if(button.hasAttribute('data-discover'))return run(async()=>{
+   await refreshExternal();
+   if(!external.length)$('[data-external]').textContent=uiText('Keine weiteren PDFs gefunden.');
+  });
+  if(button.hasAttribute('data-fetch'))return run(async()=>{
+   const i=Number(button.dataset.fetch);
+   save(new Blob([await fetchExternal(i)],{type:'application/pdf'}),safe(external[i].name));
+  });
   if(download!==undefined)return run(async()=>{
    const file=files[Number(download)];
    save(new Blob([await filePdf(file)],{type:'application/pdf'}),file.kind==='protocol'?safe(file.name):safe(order.number+' - '+proofTitles[file.kind]+' Rev. '+file.version)+'.pdf');
   });
   if(upload!==undefined)return run(async()=>{
    const input=$('[type=file]'),file=input.files[0],pdf=await protocol(file);
-   await api(url,{method:'POST',body:{name:file.name,plantId:order.plants[Number($('select').value)].id,pdf}});
+   const plant=order.plants[Number($('select').value)].id;
+   if(storage.active){
+    await request('upload',{kind:'protocol',plant,name:file.name,data:pdf});input.value='';
+    await refreshExternal(!external.some(f=>f.kind!=='protocol'));return;
+   }
+   await api(url,{method:'POST',body:{name:file.name,plantId:plant,pdf}});
    input.value='';files=await api(url);fileList();
   });
  };
@@ -137,6 +179,7 @@ export async function openDossier(order,history){
  await run(async()=>{
   files=await api(url);
   if(history){list.innerHTML='<div data-files></div>';fileList();return;}
+  storage=account.support?{active:false}:await request('info');
   list.innerHTML=`<section><h3>Anlagen</h3><p>Je Anlage werden alle drei Nachweise mit ihrem aktuellen Status ausgegeben.</p>
    ${order.plants.map((p,i)=>{
     const state=Object.values(proofStatus(proofsFor(order,p),p));
@@ -145,7 +188,8 @@ export async function openDossier(order,history){
    }).join('')}</section>
    <section><h3>Prüfprotokolle</h3><div data-files></div>
     ${can('orders',true)&&!account.support?`<div class="protocol-upload"><select aria-label="Anlage">${order.plants.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select>
-    <input type="file" accept="application/pdf" aria-label="PDF"><button type="button" data-upload>PDF hinzufügen</button></div><small>Prüfprotokolle bleiben bei der Anlage gespeichert.</small>`:''}
+    <input type="file" accept="application/pdf" aria-label="PDF"><button type="button" data-upload>PDF hinzufügen</button></div><small>${storage.active?'Neue Prüfprotokolle werden im externen Anlagenordner gespeichert.':'Prüfprotokolle bleiben bei der Anlage in SchaltBase gespeichert.'}</small>`:''}
+    ${storage.active?'<h3>Externe Anlagenunterlagen</h3><button type="button" data-discover>PDFs aus der Projektablage auswählen</button><div data-external></div>':''}
    </section><section data-cad hidden></section>
    <div class="dossier-actions"><button type="button" data-format="zip">ZIP herunterladen</button><button type="button" class="document-primary" data-format="pdf">Gesamt-PDF herunterladen</button></div>`;
   fileList();

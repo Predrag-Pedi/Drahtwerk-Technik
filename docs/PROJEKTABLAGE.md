@@ -1,0 +1,71 @@
+# Externe Projektablage und Regierapporte
+
+## Welcher Speicher passt?
+
+| Speicher | Einmalige Einrichtung | Voraussetzung im Betrieb |
+| --- | --- | --- |
+| SharePoint | SchaltBase registriert eine Microsoft-App. Die Firma wählt Website, Dokumentbibliothek und Projektordner. | Ein Konto mit Schreibrechten auf die Bibliothek. Für gemeinsam genutzte Unterlagen in Microsoft 365 empfohlen. |
+| OneDrive | Dieselbe Microsoft-App. Die Firma wählt einen OneDrive-Ordner. | Das verbundene Konto muss aktiv bleiben, auch wenn Personal wechselt. |
+| Google Drive | SchaltBase registriert eine Google-App. Die Firma wählt «Meine Ablage» oder eine geteilte Ablage und den Ordner. | Ein Konto mit Rechten zum Erstellen, Aktualisieren und Verschieben in dieser Ablage. |
+| Firmenserver oder NAS | Auf einem Firmenrechner läuft der SchaltBase-Ordnerdienst. | Der Rechner braucht Zugriff auf den Ordner, muss eingeschaltet sein und SchaltBase über HTTPS erreichen. Auch lokal verfügbare Synchronisationsordner sind möglich. |
+
+Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt nach der Einrichtung das SchaltBase-Konto mit den jeweiligen Werkzeugrechten. Die Firma entscheidet damit, welchen Mitarbeitenden sie über die gemeinsame Verbindung Zugriff gibt. Beim direkten Öffnen in SharePoint, OneDrive, Google Drive oder auf dem Netzlaufwerk gelten weiterhin die dortigen Berechtigungen.
+
+**Für jede Firma einen separaten, leeren Projektbereich mit einem eigenen Dienstkonto einrichten.** Die Freigabe beim Cloud-Anbieter kann mehr als den in SchaltBase gewählten Ordner umfassen. Das Konto sollte ausschliesslich die vorgesehenen Projektdaten erreichen. Vor der Freigabe mit Beispieldaten testen. Kundendaten, Datenschutz und Aufbewahrung mit dem Betrieb abstimmen.
+
+## Ablauf für die Firma
+
+1. Als Firmenadmin mit Schreibrecht auf Offerten, Aufträge oder Regierapporte **Firmenportal → Projektablage** öffnen.
+2. Unter **Ordnervorlage** die gewünschten Ordner erstellen und die Dokumentarten zuweisen. Die Vorschau für Offerte, Auftrag, Archiv und Rapport prüfen und **Vorlage speichern** wählen. Erst danach den Speicher verbinden.
+3. Unter **Speicherort** den Anbieter wählen. Bei SharePoint die Website eingeben, zum Beispiel `https://firma.sharepoint.com/sites/Projekte`. Bei Cloud-Diensten anmelden, in den gewünschten Ordner navigieren und **Diesen Ordner verwenden** bestätigen. Beim Firmenserver den Ordnerdienst gemäss Anleitung unten starten.
+4. Einen nummerierten Testentwurf speichern. Unter **Dokumente & Bilder** den Ablagestatus prüfen. Nach der Umwandlung einer genehmigten Offerte in einen Auftrag den neuen Auftrag öffnen und die mitgezogenen Dateien kontrollieren.
+5. Bei bestehenden Dokumenten die Übertragung mit **Projektordner anlegen** oder **PDFs aktualisieren** auslösen. Es gibt keinen pauschalen Export aller alten Kundenunterlagen. Die nächste Änderung an einem bestehenden Dokument löst ebenfalls die Ablage aus.
+
+### Ordnervorlage gestalten
+
+- **Projekt** enthält zu Beginn `Büro` für Offerten und Auftragsbestätigungen sowie `Rapporte` für zugehörige Regierapporte. Kundenunterlagen, Offertpläne und Lieferunterlagen liegen direkt im Projektordner.
+- **Je Anlage** beginnt ohne Unterordner. Bei einem Auftrag mit drei Anlagen liegen also fünf Ordner direkt im Auftragsordner. Jede Anlage hat ihren eigenen Ordner für Schema, Dispo, Nachweise, Protokolle und Fotos.
+- Unter **Neuer Ordner** einen Namen eingeben und **Hinzufügen** wählen. Über das Plus neben einem Ordner lassen sich Unterordner ergänzen. SchaltBase erstellt bei neuen Aufträgen auch die selbst angelegten Ordner ohne zugewiesene Dokumentart. So können sie für manuelle Uploads genutzt werden.
+- Unter **Dokumente zuweisen** den Zielordner auswählen oder die Dokumentart mit der Maus auf den Ordner ziehen. Beispielsweise lassen sich `Schema` und `Dispo` zusammen in `Pläne` ablegen. Beim Umbenennen oder Verschieben eines Ordners über den Stift bleiben seine Zuordnungen erhalten.
+- Entfernen verschiebt die Ziele in der Vorlage in den übergeordneten Ordner. Mit **Ohne Unterordner** landen alle Dokumentarten des ausgewählten Bereichs direkt im Projekt- oder Anlagenordner. Beide Aktionen wirken erst nach dem Speichern und löschen keine externen Dateien.
+- **Ordnernamen und Nummerierung** steuert die Namen der Hauptordner. Ein gültiger Projektpfad ist `Aufträge/{jahr}/{nummer} – {projekt}`. Auch `{kunde}` ist möglich. Die letzte Komponente muss `{nummer}` enthalten. Das Jahr stammt aus dem Dokumentdatum.
+- Für die Anlage gilt zunächst `{typ} – {anlage}`. Ohne Typennummer verwendet `{typ}` eine laufende Position. `{index}` gibt immer die Position aus.
+- In **Dokumente & Bilder** erscheint jeder Ordner einmal. Die Auswahl der **Dokumentart** wechselt direkt zum vorgesehenen Ordner. **Foto aufnehmen** speichert bei einer ausgewählten Anlage im zugewiesenen Fotoordner. In SchaltBase gelten pro Datei die jeweiligen Werkzeugrechte. Dateien, die direkt im externen Speicher in einem gemeinsam genutzten Ordner abgelegt wurden, sind ohne bekannte Zuordnung nur mit Leserechten für alle dortigen Dokumentarten sichtbar. Die Berechtigungen beim Speicheranbieter bleiben davon unabhängig.
+
+### Automatische Ablage
+
+- Die Vorlage wird mit dem ersten Projektordner festgehalten. Änderungen gelten für neue Projekte. Offerten werden beim Umwandeln mitsamt ihren Dateien im selben Speicher verschoben und umbenannt. Stornierte Offerten ohne Auftrag gehen in den Archivpfad.
+- SchaltBase aktualisiert die eigene PDF-Arbeitskopie nach dem Speichern. Unfertige Offerten zeigen offene Preise und keine erfundenen Beträge. Nach der Übernahme gilt im Auftrag die bestätigte Fassung der Offerte. Die Auftragsbestätigung und die drei Nachweise je Anlage folgen dem Auftragsstand. Nachweisrevisionen haben eigene Dateinamen. Offerten und Auftragsbestätigungen erhalten durch die Hintergrundablage keine persönliche Unterschrift.
+- Verknüpfte Regierapporte liegen im Auftragsordner. Unabhängige Rapporte verwenden den Rapportpfad. Wird die Auftragszuordnung später verändert, bleibt der bisherige externe Stand am alten Ort. Die Firma prüft vor dem Verschieben oder Entfernen früherer Kopien die Aufbewahrungspflicht.
+- Fotos, Schema, Dispo und sonstige Unterlagen lassen sich direkt zur Anlage hochladen. Im Anlagendossier können zusätzliche externe PDFs aus Schema, Dispo, Prüfprotokollen und weiteren Anlagenunterlagen ausgewählt werden. Die Zuordnung eines CAD-Projekts zu einer Anlage erfolgt nicht automatisch.
+- **20 MiB pro Datei** in der Projektablage. Im Dossier gilt für den Protokoll-Upload weiterhin die Grenze von 10 MiB und für den Gesamtexport 80 MiB. Die integrierte Vorschau unterstützt PDF, PNG, JPEG und WebP. Andere unterstützte Dateiformate lassen sich herunterladen. Unterordner der Vorlage können direkt in der jeweiligen Anwendung genutzt werden. Verknüpfungen oder frei angelegte weitere Unterordner werden in SchaltBase nicht durchlaufen.
+- Automatisch erzeugte PDFs und Ordner nicht manuell umbenennen oder überschreiben. Eigene Fassungen unter einem anderen Namen speichern. Bei Namenskonflikten prüft die Firma den Zielordner. SchaltBase übernimmt vorhandene fremde Ordner nicht automatisch.
+
+### Einrichtung des Firmenservers
+
+1. Node.js 24 einrichten. In der Projektablage **Firmenserver → Dienstschlüssel erstellen** auswählen. Den einmalig sichtbaren Schlüssel in der geschützten Dienstkonfiguration des Betriebssystems speichern und den Ordnerdienst herunterladen. Weder Schlüssel noch Zugangsdaten im Projekt, in Screenshots oder im Supportchat ablegen.
+2. Einen eigenen Ordner anlegen. Das Dienstkonto braucht dort Lese-, Schreib- und Verschieberechte. Einen absoluten lokalen Pfad oder eine erreichbare Freigabe mit stabilen Datei-IDs verwenden. Bei Cloud-Synchronisation alle Dateien lokal verfügbar halten. Keine symbolischen Links oder Verknüpfungen einsetzen.
+3. Als Umgebungsvariablen des Dienstes `SCHALTBASE_ORDNER` für den vollständigen Pfad und `SCHALTBASE_SCHLUESSEL` für den Schlüssel einrichten. Nur für eine abweichende SchaltBase-Installation zusätzlich `SCHALTBASE_URL` setzen. Standard ist `https://schaltbase.ch`.
+4. Im Verzeichnis des Downloads `node schaltbase-ordnerdienst.mjs` ausführen. Für den Dauerbetrieb einen automatisch startenden Dienst einrichten. Pro Betrieb nur eine Instanz starten. Der Dienst stellt ausgehende HTTPS-Verbindungen zu `/api/filing-agent` her. Es ist keine Portfreigabe zum Firmennetz nötig.
+5. Im Portal **Aktualisieren** wählen und den Verbindungszustand prüfen. Geht der Rechner offline, bleiben gespeicherte Dokumente in SchaltBase erhalten. Die PDF-Ablage wird später erneut versucht. Manuelle Uploads bei einem Fehler erneut auswählen.
+
+## Einrichtung für den SchaltBase-Betreiber
+
+Die Cloud-Anmeldung benötigt pro Anbieter einmalig einen OAuth-Webclient. Für den Ordnerdienst entfällt dieser Schritt. Die vorhandene Node.js-Startkonfiguration über die geschützte Serverumgebung ergänzen. Zugangsdaten gehören weder in die Git-Dateien noch in Browsercode, Kommandozeilenargumente oder Logs.
+
+- `APP_ORIGIN=https://schaltbase.ch`. Den Rücksprung exakt als `https://schaltbase.ch/api/filing-return` registrieren. Bei einer Testinstallation die eigene HTTPS-Domain verwenden.
+- `SCHALTBASE_DRIVE_KEY` als dauerhaft gesicherten, zufälligen 32-Byte-Schlüssel in Base64 hinterlegen. Getrennt von der Datenbank sichern. Bei Verlust müssen die Firmen die Cloud-Verbindung neu einrichten.
+- Microsoft Entra ID mit Webplattform und delegierten Graph-Rechten konfigurieren. Für OneDrive werden `offline_access` und `Files.ReadWrite` verwendet, für SharePoint `offline_access`, `Files.ReadWrite.All` und `Sites.Read.All`. Zur verwendeten Anmeldung über `common` passende Kontotypen zulassen. Bei Bedarf die Einwilligung des Microsoft-365-Administrators einholen. `SCHALTBASE_MICROSOFT_CLIENT_ID` und `SCHALTBASE_MICROSOFT_CLIENT_SECRET` setzen.
+- Für Google die Drive API aktivieren und einen OAuth-Webclient einrichten. `SCHALTBASE_GOOGLE_CLIENT_ID` und `SCHALTBASE_GOOGLE_CLIENT_SECRET` setzen. Der Scope `https://www.googleapis.com/auth/drive` dient auch dem Zugriff auf Dateien, die der Betrieb selbst im Projektordner hinterlegt. Google stuft ihn als eingeschränkt ein. Für die öffentliche Freigabe können Verifizierung und Sicherheitsprüfung erforderlich sein. Testnutzer und Gültigkeit der Freigabe vor einem Pilotbetrieb prüfen.
+- Die Node-Anwendung neu starten. Das Portal zeigt nur eingerichtete Anbieter als verbindbar an. Vor dem produktiven Einsatz mit einem eigenen Testkonto Anmeldung, Token-Erneuerung, Upload, Download, Umwandlung, Unterordner und Entzug testen.
+- Die Implementierung setzt eine einzelne laufende SchaltBase-Instanz für Anmeldung und Ordnerdienst voraus. Beim Reverse Proxy die Übergabe des Authorization-Headers, lange Abfragen und die Grösse von JSON-Anfragen inklusive Base64 berücksichtigen. Zugangscodes in Rücksprung-URLs aus Zugriffslogs ausschliessen.
+
+## Betrieb und Datenschutz
+
+Neue externe Uploads und Downloads laufen durch den Arbeitsspeicher des SchaltBase-Servers. Die Anwendung speichert sie nicht dauerhaft als Datei in ihrer Datenbank. Geschäftsdaten, bestehende interne Prüfprotokolle, geschützte Nachweisstände, Signaturvorlagen und Freigaben verbleiben in SchaltBase. Ebenfalls gespeichert werden die Ordnervorlage, Zuordnungen, Prüfsummen, Übertragungsstatus und verschlüsselte Cloud-Aktualisierungstoken bzw. der Hash des Dienstschlüssels. Die externe Ablage beansprucht Speicher beim gewählten Anbieter. Übertragung, PDF-Erzeugung, Datenbank und Sicherungen verursachen weiterhin Betriebsaufwand.
+
+Bei aktiver Ablage werden neue Prüfprotokolle über die Projektablage hochgeladen. Beim Trennen werden offene Übertragungen gestoppt. Ein Wechsel des Speichers migriert die bisherigen Dateien nicht. Externe Kopien bleiben auch bei Löschung in SchaltBase und nach Ablauf des Papierkorbs erhalten. Backups und Löschfristen am externen Ort liegen beim Betrieb. Zum vollständigen Widerruf die Verbindung trennen und die Berechtigung im Cloud-Konto entziehen bzw. den Ordnerdienst stoppen.
+
+## Regierapport
+
+Unter **Dokumente & Nummernkreise → Firmenvorlagen** die Vorschau **Regierapport** wählen. Gestaltung, Logo, Schrift, Akzent und Fusszeile folgen der Firma. Bei aktivierter Option können Mitarbeitende ihre eigene hinterlegte Unterschrift vor der Kundenbestätigung ausdrücklich hinzufügen. Die Kundenunterschrift und die tatsächlich bestätigten Vorlagen bleiben an die signierte Fassung gebunden. **E-Mail-Entwurf mit PDF** öffnet die Vorbereitung für das eigene Mailprogramm. SchaltBase versendet den Rapport nicht selbst.
