@@ -5,7 +5,7 @@
   #filingSettings h2,.filing-dialog h2{margin:0;font-size:1.2rem;line-height:1.35}
   #filingSettings p,.filing-dialog p{color:var(--f-muted);line-height:1.55}
   #filingSettings small,.filing-dialog small{display:block;color:var(--f-muted);font-size:.85rem;margin:.4em 0;line-height:1.5}
-  .filing-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-top:1rem;align-items:start}
+  .filing-grid{display:grid;grid-template-columns:minmax(0,2.45fr) minmax(280px,1fr);gap:1rem;margin-top:1rem;align-items:start}
   .filing-row,.filing-top,.filing-item,.filing-select{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .filing-row{margin:.8rem 0;align-items:end}
   .filing-row>span,.filing-row>strong{align-self:center}
@@ -47,6 +47,58 @@
   .filing-item button{margin:2px}
   .filing-dialog [data-view] img,.filing-dialog [data-view] iframe{display:block;max-height:65dvh;max-width:100%;border:0;border-radius:8px;margin:auto}
   .filing-dialog iframe{width:100%;height:60dvh}
+  #filingSettings{container-type:inline-size}
+  #filingSettings .filing-connection{padding-block:12px}
+  #filingSettings [data-connection]>details{border-top:none;padding:0}
+  #filingSettings [data-connection]>details>summary>span{display:inline-block;margin:.1rem 0 .1rem 1rem;font-weight:600}
+  #filingSettings [data-connection]>details>summary>span:first-child{color:var(--f-ink)}
+  .filing-edit-head,.filing-save,.filing-new,.filing-dir,.filing-actions,.filing-tabs{display:flex;align-items:center;gap:8px}
+  .filing-edit-head,.filing-save{flex-wrap:wrap}
+  .filing-edit-head{justify-content:space-between}
+  .filing-tabs{padding:4px;border-radius:11px;background:var(--theme-inset,#f0f4fa);gap:3px}
+  #filingSettings .filing-tabs button{background:transparent;color:var(--f-muted);border:1px solid transparent;min-height:35px;padding:6px 13px}
+  #filingSettings .filing-tabs button[aria-pressed=true]{color:var(--f-link);background:var(--f-panel);border-color:var(--f-line);box-shadow:0 1px 3px #17365914}
+  #filingSettings [data-editor]>p{margin:10px 0 20px;font-size:.93rem}
+  .filing-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:clamp(16px,2cqw,32px);margin-bottom:16px}
+  #filingSettings h3{font-size:1rem;margin:0 0 12px}
+  #filingSettings [data-directories]{border:1px solid var(--f-line);border-radius:10px;overflow:auto;max-height:410px}
+  .filing-dir{min-height:45px;font-size:.9rem;padding:5px 6px 5px 12px;gap:6px}
+  .filing-dir>svg{flex:none;color:var(--f-link)}
+  .filing-dir>strong{font-weight:600;flex:1}
+  .filing-dir:first-child,.filing-dir.over{background:var(--f-tint);color:var(--f-link)}
+  .filing-dir.over{box-shadow:inset 0 0 0 2px var(--f-link)}
+  .filing-dir+.filing-dir{border-top:1px solid var(--f-line);padding-left:calc(10px + var(--depth) * 12px)}
+  .filing-count{font-size:.77rem;text-align:center;min-width:22px;line-height:22px;border-radius:9px;background:var(--theme-inset,#f0f4fa);color:var(--f-muted);font-weight:650}
+  .filing-actions{gap:1px}
+  #filingSettings .filing-actions button{display:grid;place-items:center;min-height:31px;width:30px;padding:0;border-color:transparent;background:transparent;color:var(--f-muted)}
+  #filingSettings .filing-actions button:hover{background:var(--f-tint);color:var(--f-link)}
+  #filingSettings [data-edit=remove]:hover{color:var(--theme-danger,#bb3527)}
+  #filingSettings [data-name-form]{margin:12px 0}
+  #filingSettings [data-name-form] label{font-size:.87rem;display:block;margin-bottom:8px}
+  #filingSettings [data-name-form] .filing-error:empty{display:none}
+  #filingSettings .filing-new input{margin:0;min-height:40px;padding:8px 10px;font-size:.95rem}
+  #filingSettings [data-edit=flat]{font-size:.86rem;min-height:32px;padding:4px 0;color:var(--f-link);background:transparent;border-color:transparent}
+  #filingSettings .filing-new button{white-space:nowrap;flex-shrink:0;color:var(--f-link);background:var(--f-tint);border-color:transparent;min-height:40px;padding:8px 10px}
+  #filingSettings [data-edit=cancel]{margin-top:8px}
+  #filingSettings [data-assignments] label{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 7px;font-size:.88rem;font-weight:550;line-height:1.3;hyphens:auto;cursor:grab}
+  #filingSettings [data-assignments] select{margin:0;padding:6px 20px 6px 9px;min-height:36px;font-size:.88rem;cursor:pointer;text-overflow:ellipsis}
+  .filing-save{border-top:1px solid var(--f-line);padding-top:16px}
+  .filing-save [data-saved]{font-size:.88rem}
+  @container (max-width:1020px){.filing-grid{grid-template-columns:minmax(0,1fr)}.filing-preview{position:static}}
+  @container (max-width:675px){
+    .filing-columns{grid-template-columns:minmax(0,1fr)}
+    #filingSettings [data-assignments] select{min-height:42px}
+    #filingSettings [data-connection]>details>summary>span{display:block;margin:5px 0;width:fit-content}
+    #filingSettings .filing-actions button{min-height:36px;width:32px}
+    .filing-save>button,.filing-tabs,.filing-tabs>button{flex:1 1 auto}
+    .filing-edit-head h2{flex-basis:100%}
+  }
+  @container (max-width:360px){
+    #filingSettings [data-assignments] label{grid-template-columns:1fr;gap:4px;margin-bottom:12px}
+    .filing-dir+.filing-dir{padding-left:calc(5px + var(--depth) * 7px)}
+    .filing-new{flex-wrap:wrap}
+    .filing-new button{flex:auto}
+  }
   @media(max-width:1050px){.filing-grid{grid-template-columns:minmax(0,1fr)}.filing-preview{position:static}}
   @media(max-width:550px){.filing-top,.filing-body{padding:14px}.filing-row button{flex:auto}.filing-top h2{font-size:1rem}.filing-tree ul ul{padding-left:7px;margin-left:5px}.filing-tree{padding:9px}}
 }

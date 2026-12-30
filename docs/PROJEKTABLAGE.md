@@ -16,16 +16,24 @@ Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt
 ## Ablauf für die Firma
 
 1. Als Firmenadmin mit Schreibrecht auf Offerten, Aufträge oder Regierapporte **Firmenportal → Projektablage** öffnen.
-2. Unter **Ordnervorlage** die Pfade einstellen, die Vorschau für Offerte, Auftrag, Archiv und Rapport prüfen und die Vorlage speichern. Erst danach den Speicher verbinden.
+2. Unter **Ordnervorlage** die gewünschten Ordner erstellen und die Dokumentarten zuweisen. Die Vorschau für Offerte, Auftrag, Archiv und Rapport prüfen und **Vorlage speichern** wählen. Erst danach den Speicher verbinden.
 3. Unter **Speicherort** den Anbieter wählen. Bei SharePoint die Website eingeben, zum Beispiel `https://firma.sharepoint.com/sites/Projekte`. Bei Cloud-Diensten anmelden, in den gewünschten Ordner navigieren und **Diesen Ordner verwenden** bestätigen. Beim Firmenserver den Ordnerdienst gemäss Anleitung unten starten.
 4. Einen nummerierten Testentwurf speichern. Unter **Dokumente & Bilder** den Ablagestatus prüfen. Nach der Umwandlung einer genehmigten Offerte in einen Auftrag den neuen Auftrag öffnen und die mitgezogenen Dateien kontrollieren.
 5. Bei bestehenden Dokumenten die Übertragung mit **Projektordner anlegen** oder **PDFs aktualisieren** auslösen. Es gibt keinen pauschalen Export aller alten Kundenunterlagen. Die nächste Änderung an einem bestehenden Dokument löst ebenfalls die Ablage aus.
 
-### Ordnerregeln
+### Ordnervorlage gestalten
 
-- `/` trennt Unterordner. Ein gültiger Projektpfad ist `Aufträge/{jahr}/{nummer} – {projekt}`. Auch `{kunde}` ist möglich. Die letzte Komponente muss `{nummer}` enthalten. Das Jahr stammt aus dem Dokumentdatum.
-- Für die Anlage gilt zum Beispiel `04 Anlagen/{typ} – {anlage}`. Ohne Typennummer verwendet `{typ}` eine laufende Position. `{index}` kann die Position immer ausgeben.
-- Die Felder für die einzelnen Dokumentarten sind relativ zum Projekt- bzw. Anlagenordner. So kann die Firma etwa die drei Nachweise im gemeinsamen Unterordner `Nachweise` ablegen und für Fotos `Montage/Fotos` verwenden. Offerten und Rapporte benötigen getrennte Ziele.
+- **Projekt** enthält zu Beginn `Büro` für Offerten und Auftragsbestätigungen sowie `Rapporte` für zugehörige Regierapporte. Kundenunterlagen, Offertpläne und Lieferunterlagen liegen direkt im Projektordner.
+- **Je Anlage** beginnt ohne Unterordner. Bei einem Auftrag mit drei Anlagen liegen also fünf Ordner direkt im Auftragsordner. Jede Anlage hat ihren eigenen Ordner für Schema, Dispo, Nachweise, Protokolle und Fotos.
+- Unter **Neuer Ordner** einen Namen eingeben und **Hinzufügen** wählen. Über das Plus neben einem Ordner lassen sich Unterordner ergänzen. SchaltBase erstellt bei neuen Aufträgen auch die selbst angelegten Ordner ohne zugewiesene Dokumentart. So können sie für manuelle Uploads genutzt werden.
+- Unter **Dokumente zuweisen** den Zielordner auswählen oder die Dokumentart mit der Maus auf den Ordner ziehen. Beispielsweise lassen sich `Schema` und `Dispo` zusammen in `Pläne` ablegen. Beim Umbenennen oder Verschieben eines Ordners über den Stift bleiben seine Zuordnungen erhalten.
+- Entfernen verschiebt die Ziele in der Vorlage in den übergeordneten Ordner. Mit **Ohne Unterordner** landen alle Dokumentarten des ausgewählten Bereichs direkt im Projekt- oder Anlagenordner. Beide Aktionen wirken erst nach dem Speichern und löschen keine externen Dateien.
+- **Ordnernamen und Nummerierung** steuert die Namen der Hauptordner. Ein gültiger Projektpfad ist `Aufträge/{jahr}/{nummer} – {projekt}`. Auch `{kunde}` ist möglich. Die letzte Komponente muss `{nummer}` enthalten. Das Jahr stammt aus dem Dokumentdatum.
+- Für die Anlage gilt zunächst `{typ} – {anlage}`. Ohne Typennummer verwendet `{typ}` eine laufende Position. `{index}` gibt immer die Position aus.
+- In **Dokumente & Bilder** erscheint jeder Ordner einmal. Die Auswahl der **Dokumentart** wechselt direkt zum vorgesehenen Ordner. **Foto aufnehmen** speichert bei einer ausgewählten Anlage im zugewiesenen Fotoordner. In SchaltBase gelten pro Datei die jeweiligen Werkzeugrechte. Dateien, die direkt im externen Speicher in einem gemeinsam genutzten Ordner abgelegt wurden, sind ohne bekannte Zuordnung nur mit Leserechten für alle dortigen Dokumentarten sichtbar. Die Berechtigungen beim Speicheranbieter bleiben davon unabhängig.
+
+### Automatische Ablage
+
 - Die Vorlage wird mit dem ersten Projektordner festgehalten. Änderungen gelten für neue Projekte. Offerten werden beim Umwandeln mitsamt ihren Dateien im selben Speicher verschoben und umbenannt. Stornierte Offerten ohne Auftrag gehen in den Archivpfad.
 - SchaltBase aktualisiert die eigene PDF-Arbeitskopie nach dem Speichern. Unfertige Offerten zeigen offene Preise und keine erfundenen Beträge. Nach der Übernahme gilt im Auftrag die bestätigte Fassung der Offerte. Die Auftragsbestätigung und die drei Nachweise je Anlage folgen dem Auftragsstand. Nachweisrevisionen haben eigene Dateinamen. Offerten und Auftragsbestätigungen erhalten durch die Hintergrundablage keine persönliche Unterschrift.
 - Verknüpfte Regierapporte liegen im Auftragsordner. Unabhängige Rapporte verwenden den Rapportpfad. Wird die Auftragszuordnung später verändert, bleibt der bisherige externe Stand am alten Ort. Die Firma prüft vor dem Verschieben oder Entfernen früherer Kopien die Aufbewahrungspflicht.

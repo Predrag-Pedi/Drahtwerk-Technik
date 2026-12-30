@@ -6,19 +6,67 @@ import {resolve} from 'node:path';
 import {cloudBroker,cloudDrive} from '../server/cloud-drive.mjs';
 import {localDrive} from '../server/folder-agent.mjs';
 import {directoryTree} from '../server/project-folders.mjs';
-import {defaults,validateTemplate,folderPlan,sample,validName} from '../platform/filing-model.mjs';
+import {defaults,validateTemplate,folderPlan,sample,validName,editableTemplate,editDirectory,projectKeys,plantKeys} from '../platform/filing-model.mjs';
 
 test('folder templates expand by project and plant, handle missing type numbers and reject unsafe paths',()=>{
- const template=validateTemplate({...defaults(),orderBase:'Projekte/{jahr}/{kunde}/{nummer} {projekt}',photos:'Montage/Fotos'});
+ const template=validateTemplate({...defaults(),dirs:{...defaults().dirs,plant:['Montage','Montage/Fotos']},orderBase:'Projekte/{jahr}/{kunde}/{nummer} {projekt}',photos:'Montage/Fotos'});
  const doc={...sample,customer:'A/B',plants:[{id:'one',name:'UV'},{id:'two',name:'UV'}]};
  const {base,folders}=folderPlan(template,'order',doc);
  assert.equal(base,'Projekte/2027/A_B/AU-0100-100000 Erweiterung Werkhalle');
- assert.deepEqual(folders.filter(f=>f.kind==='photos').map(f=>f.path),['04 Anlagen/01 – UV/Montage/Fotos','04 Anlagen/02 – UV/Montage/Fotos']);
+ assert.deepEqual(folders.filter(f=>f.kind==='photos').map(f=>f.path),['01 – UV/Montage/Fotos','02 – UV/Montage/Fotos']);
  for(const k of ['../Bild','/Bild','C:\\Test','A//B','CON','test/..','Foto/{unknown}'])
   assert.throws(()=>validateTemplate({...template,photos:k}),e=>e.status===400);
  assert.throws(()=>validateTemplate({...template,orderBase:'{jahr}/{kunde}'}));
- assert.throws(()=>validateTemplate({...template,reports:template.offer}));
+ assert.equal(validateTemplate({...template,reports:template.offer}).reports,template.offer);
  for(const s of ['.git','A.. ','a/b','A\\B','LPT1.pdf','a\u202eb.png'])assert.equal(validName(s),false);
+});
+
+test('compact folders use the project and plant roots and allow no extra directories',()=>{
+ const t=validateTemplate(defaults());
+ const paths=(t,stage)=>[...new Set(folderPlan(t,stage,sample).folders.map(x=>x.path))].filter(Boolean);
+ assert.deepEqual(paths(t,'offer'),['Büro']);
+ assert.deepEqual(paths(t,'order'),['Büro','Rapporte','T-2027-0001 – HV Hauptverteilung','T-2027-0002 – UV Werkstatt']);
+ const flat=validateTemplate(t.dirs.project.reduce((v,path)=>editDirectory(v,'project',{path,remove:true}),t));
+ for(const stage of ['offer','cancelled','report'])assert.deepEqual(paths(flat,stage),[]);
+ assert.deepEqual(paths(flat,'order'),paths(t,'order').slice(2));
+ assert.equal(flat.reports,'');
+ assert.equal(t.reports,'Rapporte');
+});
+
+test('folder changes follow descendants and assignments without changing the original template',()=>{
+ const t=editDirectory(defaults(),'plant',{name:'Montage'});
+ const u=editDirectory(t,'plant',{parent:'Montage',name:'Bilder'});
+ u.photos='Montage/Bilder';
+ u.dispo=u.schema='Montage';
+ const v=validateTemplate(editDirectory(u,'plant',{path:'Montage',name:'Werkstatt'}));
+ assert.deepEqual(v.dirs.plant,['Werkstatt','Werkstatt/Bilder']);
+ assert.equal(v.photos,'Werkstatt/Bilder');
+ assert.equal(v.dispo,'Werkstatt');
+ assert.equal(u.dispo,'Montage');
+ assert.equal(editDirectory(v,'plant',{path:v.photos,remove:true}).photos,'Werkstatt');
+ const w=editDirectory(v,'plant',{path:'Werkstatt',remove:true});
+ assert.deepEqual(w.dirs.plant,[]);
+ assert.equal(w.photos,'');
+ assert.equal(w.schema,'');
+ const manual=editDirectory(w,'project',{name:'Besprechungen'});
+ for(const stage of ['offer','order'])assert.ok(folderPlan(manual,stage,sample).folders.some(f=>f.path==='Besprechungen'&&f.kind.startsWith('extra:')));
+ for(const name of ['..','/Bild','a/b','x{y}','werkstatt','CON','X.','..'+String.fromCharCode(92)+'test',''])assert.throws(()=>editDirectory(v,'plant',{name}));
+ assert.throws(()=>editDirectory(v,'plant',{path:'Werkstatt',parent:'Werkstatt/Bilder',name:'A'}));
+ assert.throws(()=>validateTemplate({...v,photos:'Büro'}));
+ assert.throws(()=>validateTemplate({...v,dirs:{...v.dirs,plant:['A/B']}}));
+ assert.throws(()=>validateTemplate({...v,dirs:{...v.dirs,project:['Büro','Bu\u0308ro','Rapporte']}}));
+ const collision=editDirectory(v,'project',{name:'T-2027-0001 – HV Hauptverteilung'});
+ assert.throws(()=>validateTemplate(collision));
+});
+
+test('old templates keep their paths and can be edited without retyping them',()=>{
+ const legacy={...defaults(),...Object.fromEntries([...projectKeys,...plantKeys].map(k=>[k,k])),plant:'Anlagen/{index}',photos:'Bilder/Werkstatt'};
+ delete legacy.dirs;
+ const old=validateTemplate(legacy),updated=validateTemplate(editableTemplate(old));
+ assert.deepEqual(old,legacy);
+ assert.ok(updated.dirs.plant.includes('Bilder'));
+ for(const k of [...projectKeys,...plantKeys])assert.equal(updated[k],old[k]);
+ assert.throws(()=>validateTemplate({...legacy,offer:legacy.reports}));
 });
 
 test('folder agent keeps uploads in the assigned folder, never adopts a foreign folder or overwrites an upload',async t=>{

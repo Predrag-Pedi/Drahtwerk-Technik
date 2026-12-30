@@ -40,6 +40,11 @@ export function openDatabase(path){
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,connector TEXT NOT NULL,
   project TEXT NOT NULL,filename TEXT NOT NULL,remote_id TEXT NOT NULL,source TEXT NOT NULL,
   PRIMARY KEY(company_id,connector,project,filename));
+ CREATE TABLE IF NOT EXISTS filing_entries(
+  company_id TEXT NOT NULL,connector TEXT NOT NULL,project TEXT NOT NULL,
+  filename TEXT NOT NULL,remote_id TEXT NOT NULL,kind TEXT NOT NULL,generated INTEGER NOT NULL,
+  PRIMARY KEY(company_id,connector,project,filename),
+  FOREIGN KEY(company_id,connector,project) REFERENCES filing_links(company_id,connector,project) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS report_seals(
   company_id TEXT NOT NULL,report_id TEXT NOT NULL,signature TEXT NOT NULL,stamp TEXT,
   PRIMARY KEY(company_id,report_id),

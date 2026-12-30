@@ -753,7 +753,12 @@ test('company storage follows a numbered offer into an order and restrictions su
  assert.equal((await call('settings',{},'writer')).status,403);
  const {template,version}=(await call('settings')).data;
  assert.equal((await call('save',{version,template:{...template,photos:'../Fotos'}})).status,400);
- template.photos='Bilder/Werkstatt';
+ // Existing installations with the original flat template retain their directories.
+ delete template.dirs;
+ Object.assign(template,{plant:'04 Anlagen/{typ} – {anlage}',offer:'01 Offerte',confirmation:'02 Auftragsbestätigung',
+  customer:'03 Kundenunterlagen',plans:'03 Kundenunterlagen/Pläne',schema:'Schema',dispo:'Dispo',routine:'Stücknachweis',
+  design:'Bauartnachweis',declaration:'Konformitätserklärung',protocol:'Prüfprotokolle',photos:'Bilder/Werkstatt',
+  plantFiles:'Weitere Unterlagen',reports:'05 Regierapporte',delivery:'06 Lieferunterlagen',other:'07 Sonstiges'});
  const saved=(await call('save',{version,template})).data;
  assert.equal((await call('local',{version})).status,409);
  const {key}=(await call('local',{version:saved.version})).data;
@@ -820,16 +825,15 @@ test('company storage follows a numbered offer into an order and restrictions su
  assert.ok((await stat(resolve(home,plan.base))).isDirectory());
 });
 
-test('saved drafts trigger outbound folder service, preserving external uploads and isolating credentials',async t=>{
- const {request,db}=await setup(t);
- const {mkdtemp,rm,readdir,readFile}=await import('node:fs/promises');
+async function withFolderService(request,version,callback){
+ const {mkdtemp,rm}=await import('node:fs/promises');
  const {tmpdir}=await import('node:os');
  const {setTimeout:pause}=await import('node:timers/promises');
  const {localDrive}=await import('../server/folder-agent.mjs');
  const home=await mkdtemp(resolve(tmpdir(),'sb-worker-'));
  const drive=await localDrive(home);
  const route='/api/company/filing';
- const {data:cfg}=await request(route,'POST',{action:'local',version:0},'admin');
+ const {data:cfg}=await request(route,'POST',{action:'local',version},'admin');
  assert.ok(cfg.key);
  const session=async()=>{
   let reply={};
@@ -841,10 +845,7 @@ test('saved drafts trigger outbound folder service, preserving external uploads 
  };
  const serving=session();
  try{
-  const path='/api/records/reports/rr';
-  const files=(action,extra={},user='reporter')=>request(route+'/files','POST',{area:'reports',id:'rr',action,kind:'reports',...extra},user);
-  assert.equal((await request(path,'PUT',{value:draft(),revision:0})).status,200);
-  const ready=async()=>{
+  const ready=async files=>{
    for(let i=0;i<80;i++){
     const {data:r}=await files('info');
     if(r.error)assert.fail(r.error);
@@ -853,7 +854,23 @@ test('saved drafts trigger outbound folder service, preserving external uploads 
    }
    assert.fail('PDF not filed');
   };
-  const dir=await ready();
+  await callback({route,home,ready,cfg});
+ }finally{
+  const {data:latest}=await request(route,'POST',{action:'settings'},'admin');
+  await request(route,'POST',{action:'disconnect',version:latest.version},'admin');
+  await serving;
+  await rm(home,{force:true,recursive:true});
+ }
+}
+
+test('saved drafts trigger outbound folder service, preserving external uploads and isolating credentials',async t=>{
+ const {request,db}=await setup(t);
+ const {readdir,readFile}=await import('node:fs/promises');
+ await withFolderService(request,0,async({route,ready})=>{
+  const path='/api/records/reports/rr';
+  const files=(action,extra={},user='reporter')=>request(route+'/files','POST',{area:'reports',id:'rr',action,kind:'reports',...extra},user);
+  assert.equal((await request(path,'PUT',{value:draft(),revision:0})).status,200);
+  const dir=await ready(files);
   const [pdf]=await readdir(dir);
   const before=await readFile(resolve(dir,pdf));
   assert.equal(before.subarray(0,5).toString(),'%PDF-');
@@ -866,12 +883,62 @@ test('saved drafts trigger outbound folder service, preserving external uploads 
   assert.equal((await files('list')).data.files.length,2);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM proof_files').get().n,0);
   assert.equal((await request(path,'PUT',{value:{...draft(),km:35},revision:1})).status,200);
-  assert.equal(await ready(),dir);
+  assert.equal(await ready(files),dir);
   assert.equal((await readdir(dir)).length,2);
   assert.notDeepEqual(await readFile(resolve(dir,pdf)),before);
- }finally{
-  await request(route,'POST',{action:'disconnect',version:cfg.version},'admin');
-  await serving;
-  await rm(home,{force:true,recursive:true});
- }
+ });
+});
+
+test('custom project folders mix categories without widening file access, including direct downloads',async t=>{
+ const {request,order}=await setup(t);
+ const {readdir,writeFile}=await import('node:fs/promises');
+ const settings=body=>request('/api/company/filing','POST',body,'admin');
+ const {template,version}=(await settings({action:'settings'})).data;
+ Object.assign(template,{dirs:{project:['Ablage','Besprechungen'],plant:['Pläne']},reports:'Ablage',offer:'Ablage',confirmation:'Ablage',dispo:'Pläne',schema:'Pläne'});
+ const saved=await settings({action:'save',version,template});
+ assert.equal(saved.status,200);
+ await withFolderService(request,saved.data.version,async({route,ready,cfg})=>{
+  const created=await order(undefined,'');
+  assert.equal(created.status,201);
+  const {id,value}=created.data;
+  const files=(action,extra={},user='writer')=>request(route+'/files','POST',{area:'orders',id,action,kind:'confirmation',...extra},user);
+  const dir=await ready(files);
+  const info=(await files('info')).data;
+  const photos=info.folders.find(x=>x.kind==='photos'),plant=photos.plant;
+  assert.deepEqual((await readdir(dir)).sort(),['Ablage','Besprechungen',photos.path].sort());
+  assert.deepEqual(await readdir(resolve(dir,'Besprechungen')),[]);
+  assert.equal((await readdir(resolve(dir,photos.path))).length,4);
+  assert.deepEqual(await readdir(resolve(dir,photos.path,'Pläne')),[]);
+  const data=Buffer.from('Dokument').toString('base64');
+  const extra=info.folders.find(f=>f.path==='Besprechungen');
+  assert.equal((await files('upload',{kind:extra.kind,name:'Notiz.txt',data})).status,200);
+  const report={...draft(),orderId:id,orderNumber:value.number};
+  assert.equal((await request('/api/records/reports/rr','PUT',{value:report,revision:0})).status,200);
+  const rr=(action,extra={})=>files(action,{area:'reports',id:'rr',kind:'reports',...extra},'reporter');
+  assert.equal(await ready(rr),dir);
+  assert.equal((await rr('upload',{name:'Rapport.txt',data})).status,200);
+  await writeFile(resolve(dir,'Ablage','extern.txt'),'unclassified');
+  const all=(await files('list')).data.files;
+  assert.equal(all.length,5);
+  assert.deepEqual(all.filter(f=>f.generated).map(f=>f.kind).sort(),['confirmation','offer','reports']);
+  const offer=all.find(f=>f.kind==='offer').name;
+  const conf=all.find(f=>f.kind==='confirmation').name;
+  assert.deepEqual((await files('list',{},'reader')).data.files.map(f=>f.name),[conf]);
+  assert.deepEqual((await rr('list')).data.files.map(f=>f.kind),['reports','reports']);
+  assert.deepEqual((await files('list',{area:'offers',kind:'offer',id:'quote'})).data.files.map(f=>f.name),[offer]);
+  for(const name of [offer,'Rapport.txt','extern.txt']){
+   assert.equal((await files('download',{name},'reader')).status,403);
+  }
+  assert.equal((await rr('download',{name:conf})).status,403);
+  assert.equal((await rr('download',{name:'Rapport.txt'})).data.data,data);
+  assert.equal((await files('download',{name:conf},'reader')).status,200);
+  assert.equal((await files('upload',{name:'Rapport.txt',data})).status,409);
+  const proofFiles=await files('list',{kind:'protocol',plant});
+  assert.deepEqual(proofFiles.data.files.filter(f=>f.generated).map(f=>f.kind).sort(),[...proofKinds].sort());
+  assert.equal((await files('upload',{kind:'protocol',plant,name:'Protokoll.txt',data})).status,400);
+  const flat={...template,dirs:{...template.dirs,project:[]},reports:'',confirmation:'',offer:''};
+  assert.equal((await settings({action:'save',version:cfg.version,template:flat})).status,200);
+  assert.deepEqual((await files('info')).data.folders,info.folders);
+  assert.equal((await files('download',{kind:extra.kind,name:'Notiz.txt'})).data.data,data);
+ });
 });

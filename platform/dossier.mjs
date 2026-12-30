@@ -72,16 +72,21 @@ export async function openDossier(order,history){
  async function refreshExternal(protocolsOnly=false){
   const entries=[],seen=new Set();
   for(const {kind,plant,path} of storage.folders){
-   if(!['protocol','schema','dispo','plantFiles'].includes(kind)||!chosenPlants().some(p=>p.id===plant)||seen.has(path))continue;
+   if(!['protocol','schema','dispo','plantFiles'].includes(kind)&&!kind.startsWith('extra:'))continue;
+   if(!chosenPlants().some(p=>p.id===plant)||seen.has(path))continue;
    if(protocolsOnly&&kind!=='protocol')continue;
    seen.add(path);
    const {files}=await request('list',{kind,plant});
-   for(const file of files)if(/\.pdf$/i.test(file.name))entries.push({kind,plant,name:file.name});
+   for(const file of files){
+    if(!/\.pdf$/i.test(file.name)||file.generated||protocolsOnly&&file.kind!=='protocol')continue;
+    entries.push({kind:file.kind||'plantFiles',routeKind:kind,plant,name:file.name});
+   }
   }
   external=entries;fileList();
  }
  async function fetchExternal(i){
-  const {data}=await request('download',external[i]);return fileBytes(data);
+  const {plant,routeKind,name}=external[i];
+  const {data}=await request('download',{plant,kind:routeKind,name});return fileBytes(data);
  }
  const chosen=selector=>[...dialog.querySelectorAll(selector+':checked')].map(el=>Number(el.value));
  const chosenPlants=()=>chosen('[data-assembly]').map(i=>order.plants[i]);
@@ -94,7 +99,7 @@ export async function openDossier(order,history){
   if($('[data-external]'))$('[data-external]').innerHTML=external.map((f,i)=>{
    const p=active.find(x=>x.id===f.plant);
    return !p?'':`<div class="dossier-file"><input type="checkbox" data-attachment value="${i}" aria-label="${esc(f.name)}" ${f.kind==='protocol'?'checked':''}>
-   <div>${esc(p.name)} · ${folderLabels[f.kind]}<small translate="no">${esc(f.name)}</small></div>
+   <div>${esc(p.name)} · ${folderLabels[f.kind]||folderLabels.plantFiles}<small translate="no">${esc(f.name)}</small></div>
    <button type="button" data-fetch="${i}">PDF herunterladen</button></div>`;
   }).join('');
   $('[data-files]').innerHTML=files.map((file,i)=>{

@@ -1,5 +1,5 @@
 import {fail,digest} from './security.mjs';
-import {folderPlan,validName,cleanPart,maxFile} from '../platform/filing-model.mjs';
+import {folderPlan,pathKey,validName,cleanPart,maxFile} from '../platform/filing-model.mjs';
 import {proofImages} from './proof-signing.mjs';
 import {proofsFor,proofKinds,proofTitles} from '../platform/proof-model.mjs';
 import {savedReportPdf} from './report-output.mjs';
@@ -10,7 +10,16 @@ import {validateOffer} from '../offerten/core.mjs';
 
 const conflict=()=>fail(409,'Ordner oder Datei bereits vorhanden oder extern verschoben. Bitte den Speicherort prüfen.');
 const parts=path=>path.split('/').filter(Boolean);
-const lower=s=>s.normalize('NFC').toLowerCase();
+// Automatic PDFs and user uploads can share a physical directory. The category
+// belongs to the file, not to the selector the caller used to get there.
+export function rememberFile(db,config,project,f,name,uid,generated){
+ db.prepare('INSERT OR REPLACE INTO filing_entries VALUES (?,?,?,?,?,?,?)')
+  .run(config.company_id,config.connector,project,pathKey(join(f.path,name)),uid,f.kind,Number(generated));
+}
+export function fileKinds(db,config,project,path){
+ const lookup=db.prepare('SELECT kind,generated FROM filing_entries WHERE company_id=? AND connector=? AND project=? AND filename=? AND remote_id=?');
+ return item=>lookup.get(config.company_id,config.connector,project,pathKey(join(path,item.name)),item.uid);
+}
 const join=(...s)=>s.filter(Boolean).join('/');
 const missing=()=>fail(404,'Dokument oder Ablage nicht gefunden.');
 
@@ -52,7 +61,7 @@ export function directoryTree(config,call){
   return cache.get(dir.id);
  }
  async function find(dir,name){
-  const items=(await children(dir)).filter(x=>lower(x.name)===lower(name));
+  const items=(await children(dir)).filter(x=>pathKey(x.name)===pathKey(name));
   if(items.length>1)conflict();
   return items[0];
  }
@@ -126,16 +135,21 @@ export async function syncProject(db,config,tree,area,id){
   db.prepare(`INSERT INTO filing_links VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,connector,project)
    DO UPDATE SET base=excluded.base,remote_id=excluded.remote_id,order_id=excluded.order_id`).run(...params,JSON.stringify(template),base,folder.uid,plan.orderId||null);
  }
- for(const f of folders)await tree.walk(join(base,f.path),true);
+ for(const path of new Set(folders.map(f=>f.path)))if(path)await tree.walk(join(base,path),true);
  async function store(kind,p,name,content,render){
   const dir=folders.find(x=>x.kind===kind&&x.plant===(p?.id||''));
   const filename=join(dir.path,name);
   const prior=db.prepare('SELECT * FROM filing_pdfs WHERE company_id=? AND connector=? AND project=? AND filename=?').get(...params,filename);
   const hash=digest(JSON.stringify(content));
   const target=await tree.walk(join(base,dir.path));
-  if(prior?.source===hash&&(await tree.find(target,name))?.uid===prior.remote_id)return;
+  if(prior?.source===hash&&(await tree.find(target,name))?.uid===prior.remote_id){
+   if(!fileKinds(db,config,project,dir.path)({name,uid:prior.remote_id}))
+    rememberFile(db,config,project,dir,name,prior.remote_id,true);
+   return;
+  }
   const bytes=await render();
   const item=await tree.write(target,name,Buffer.from(bytes),prior?.remote_id);
+  rememberFile(db,config,project,dir,name,item.uid,true);
   db.prepare('INSERT OR REPLACE INTO filing_pdfs VALUES(?,?,?,?,?,?)').run(...params,filename,item.uid,hash);
  }
  const profile=company.profile||{};
