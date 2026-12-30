@@ -394,3 +394,11 @@ button.button[data-demo-request]{font-family:inherit;border:0;cursor:pointer}
   .faq-list summary {padding:17px 0;gap:12px}
   .faq-list details p {font-size:15px;padding:0}
 }
+
+.sample-docs {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:24px;padding:20px;border-radius:14px;background:var(--theme-raised,#f1f5fb);border:1px solid var(--theme-line,#d2dfeb)}
+.sample-docs div {margin-right:auto;padding-right:10px}
+.sample-docs p {font-size:14px;color:var(--muted);margin:3px 0 0}
+.sample-docs a {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--theme-line,#cddced);background:var(--theme-panel,#fff);color:var(--muted);border-radius:8px;font-size:11px;font-weight:700;padding:8px 16px}
+.sample-docs a span {font-size:15px;color:var(--blue)}
+.sample-docs a:hover {border-color:var(--blue)}
+@media(max-width:760px){.sample-docs div{width:100%}.sample-docs a{flex:1;flex-direction:column;padding:7px;gap:2px}.sample-docs{gap:7px;padding:14px}}

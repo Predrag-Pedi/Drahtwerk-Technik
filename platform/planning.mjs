@@ -1,3 +1,4 @@
+import {personalWeek,printedWeek,maintenance} from './planning-week.mjs';
 import {mountRecycle} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
 import {findStaff} from './planning-finder.mjs';
@@ -23,15 +24,17 @@ const params=new URLSearchParams(location.search);
 let day=swissDay(), month=params.get('view')==='lieferplan', orderId=params.get('order')||'';
 let state=null, busy=false, sequence=0, initial=true, firstVacant='';
 let vacantOnly=false,fleet=false,activePanel='';
+let personal=params.get('view')==='me'&&!orderId;
+if(personal&&params.get('day')&&validDay(params.get('day')))day=params.get('day');
 let employeeMode='week',deliveryMode='month';
-const currentMode=()=>fleet?'week':month?deliveryMode:employeeMode;
+const currentMode=()=>fleet||personal?'week':month?deliveryMode:employeeMode;
 const monthRange=range=>range==='month'||range==='list';
 const periods={week:'Woche',two:'2 Wochen',four:'4 Wochen',month:'Monat',list:'Liste'};
 const renderModes=()=>{
   const options=month?['month','week','list']:['week','two','four','month'];
   $('periodMode').innerHTML=options.map(key=>`<option value="${key}">${periods[key]}</option>`).join('');
   $('periodMode').value=currentMode();
-  $('periodMode').hidden=fleet;
+  $('periodMode').hidden=fleet||personal;
 };
 const searches={week:'',month:'',fleet:''};
 const searchKey=()=>fleet?'fleet':month?'month':'week';
@@ -48,13 +51,14 @@ function sortStaff(data) {
 }
 function chosenStaff() {
   if (month) return null;
-  if (state.own) return [state.myStaffId];
+  if (personal||state.own) return [state.myStaffId];
   if (state.visibleStaff!==undefined) return state.visibleStaff;
   return !writable&&!orderId&&state.myStaffId?[state.myStaffId]:null;
 }
 function receive(data) {
   sortStaff(data);
   state=data;
+  if(!state.myStaffId)personal=false;
   changeNotice($('orderFilter'),'planning');
   if(state.own&&fleet)fleet=month=false;
   if(!data.accounts&&lastUndo)showUndo(null);
@@ -67,7 +71,7 @@ function receive(data) {
   if (!order) orderId='';
   $('orderFilter').hidden=!order;
   if (order) $('orderFilter').innerHTML=`<a href="/auftraege.html?id=${encodeURIComponent(order.id)}" translate="no">${esc(orderName(order))}</a><button id="resetOrder">Alle Aufträge ${icon('x')}</button>`;
-  $('planSettings').hidden=$('create').hidden=!writable;
+
   $('planStatus').textContent='';
   render();
 }
@@ -78,6 +82,14 @@ function render() {
   const range=currentMode(),overview=!month&&range!=='week';
   renderModes();
   $('orderFilter').hidden=fleet||!orderId;
+  $('personal').hidden=!state.myStaffId;
+  $('personal').setAttribute('aria-pressed',String(personal));
+  $('query').closest('.plan-filters').hidden=personal;
+  $('planSettings').hidden=$('create').hidden=personal||!writable;
+  const changed=state.alerts?.dates||[];
+  $('weekAlerts').hidden=!changed.length;
+  $('weekAlerts').innerHTML=changed.length?`<strong>Dein Einsatzplan hat sich geändert</strong>${changed.map(d=>`<button data-change="${d}">${fmt(d)}</button>`).join('')}<button data-read>Als gelesen markieren</button>`:'';
+
   const days=rangeDays(day,range),today=swissDay(),ids=chosenStaff(),selected=ids&&new Set(ids);
   const q=$('query').value.toLocaleLowerCase().trim();
   const people=new Map(state.staff.map(p=>[p.id,p]));
@@ -118,10 +130,10 @@ function render() {
   filterLabel.translate=!single;
   filterLabel.textContent=single?single.name:ids?uiText('Auswahl')+' · '+ids.length:'Alle Mitarbeitenden';
   const dense=compact??(state.staff.filter(p=>days.some(d=>availableOn(p,d))).length>=12);
-  $('dense').hidden=month||mobile||state.own||overview;
+  $('dense').hidden=personal||month||mobile||state.own||overview;
   $('fleet').hidden=state.own;
   $('fleet').setAttribute('aria-pressed',String(fleet));
-  $('copyWeek').hidden=month||overview;
+  $('copyWeek').hidden=personal||month||overview;
   $('copyWeek').onclick=()=>{
     const shown=state.layout?.grouped&&state.resources.groups.length?
       staff.filter(p=>!state.layout.collapsed.includes(p.groupId||'')):staff;
@@ -130,11 +142,11 @@ function render() {
   };
   $('dense').setAttribute('aria-pressed',String(dense));
   $('calendar').classList.toggle('is-compact',!!dense&&!mobile&&!state.own);
-  $('dragHint').hidden=overview||!writable||!events.some(e=>!e.weekdays);
+  $('dragHint').hidden=personal||overview||!writable||!events.some(e=>!e.weekdays);
   $('dragHint').textContent=month?'Termin auf einen anderen Tag ziehen und vor dem Speichern prüfen.':mobile?'Am rechten Rand nach unten oder oben ziehen, um die Dauer zu ändern.':'Am Rand ziehen, um die Dauer zu ändern. In der Mitte ziehen, um den Einsatz zu verschieben.';
-  $('week').setAttribute('aria-pressed',String(!month));
+  $('week').setAttribute('aria-pressed',String(!month&&!personal));
   $('month').setAttribute('aria-pressed',String(month&&!fleet));
-  $('findFree').hidden=fleet||state.own||!state.staff.length;
+  $('findFree').hidden=personal||fleet||state.own||!state.staff.length;
   const createLabel=fleet?'Fahrzeug reservieren':month?'Termin planen':'Einsatz planen';
   $('create').lastElementChild.textContent=createLabel;
   $('create').setAttribute('aria-label',createLabel);
@@ -150,27 +162,38 @@ function render() {
     count?`<button data-vacant><b>${count}</b> <span>Ohne Zuteilung</span>${icon('next')}</button>`:'');
   const load=month||overview?null:weekLoad(staff,state.events,days,calendar);
   const capacity=$('capacity');
-  capacity.hidden=month||overview||!staff.length;
+  capacity.hidden=personal||month||overview||!staff.length;
   capacity.innerHTML=capacity.hidden?'':capacityView(load,people,days,capacity.querySelector('details')?.open,!state.schedule);
-  const view={days,day,today,staff,range,query:q,groups:state.resources.groups,layout:state.layout,
+  const view={days,day,today,staff,range,changed,query:q,groups:state.resources.groups,layout:personal?null:state.layout,
     vehicles:state.resources.vehicles,raw:state.events,events:month?events:events.concat(publicDays).sort((a,b)=>a.start.localeCompare(b.start)),
     people,writable,mobile,all:all.concat(publicDays),canMoveDelivery:can('orders',true),load,calendar};
+  $('summary').hidden=personal;
+  $('printWeek').hidden=month||overview||!staff.some(p=>!view.layout?.grouped||!view.groups.length||!view.layout.collapsed.includes(p.groupId||''));
+  $('printWeek').onclick=()=>{
+    $('weekPrint').innerHTML=printedWeek(view);
+    document.body.classList.add('print-week');
+    window.print();
+  };
   const grid=$('calendar').querySelector('.week-grid,.fleet-grid');
   const scroll=grid?.scrollLeft||0,top=grid?.scrollTop||0;
   const hints=$('deliveryHints');
   const hintTop=$('deliveryRows')?.scrollTop||0;
-  hints.innerHTML=month&&!fleet&&!state.own?deliveryPanel({visible,state,today,calendar,orderId,query:q,writable,active:activePanel}):'';
+  hints.innerHTML=fleet?maintenance(view):month&&!state.own?deliveryPanel({visible,state,today,calendar,orderId,query:q,writable,active:activePanel}):'';
   hints.hidden=!hints.innerHTML;
   if($('deliveryRows'))$('deliveryRows').scrollTop=hintTop;
   let content;
   if(state.own&&!state.myStaffId)content='<div class="plan-empty"><strong>Dein Benutzerkonto ist noch keiner Person im Plan zugeordnet.</strong></div>';
+  else if(personal)content=personalWeek(view);
   else if(fleet)content=fleetView(view);
   else if(month)content=range==='month'?monthView(view):deliveryList(view);
   else if(!state.staff.length)content=noTeam(writable);
   else content=overview?previewWeeks(view):weekView(view);
   $('calendar').innerHTML=content;
+  if(personal&&changed.includes(day)&&!$('calendar').scrollTop){
+    $('calendar').querySelector('[data-date="'+day+'"]')?.scrollIntoView({block:'nearest'});
+  }
   if (!month||fleet) $('calendar').querySelector('.week-grid,.fleet-grid')?.scrollTo(scroll,top);
-  $('legend').hidden=fleet||overview;
+  $('legend').hidden=personal||fleet||overview;
   $('legend').innerHTML=legend(month,state.resources.statuses);
 }
 
@@ -208,6 +231,7 @@ async function save(collection,previous,value,extra={}) {
     }
     if(collection==='copy-week')day=value.target;
     if (collection==='events' && value) {
+      if(personal&&!value.staffIds.includes(state.myStaffId))personal=false;
       if(value.kind==='vehicle')month=fleet=true;
       else if (!fieldKinds.includes(value.kind)) month=fleet=false;
       if (fleet&&!value.vehicleId)fleet=false;
@@ -256,13 +280,18 @@ function clearOrder() {
   $('orderFilter').hidden=true;
   history.replaceState(null,'',location.pathname);
 }
-function switchPlan(deliveries,unassigned=false,vehicles=false) {
-  searches[searchKey()]=$('query').value;
+function switchPlan(deliveries,unassigned=false,vehicles=false,self=false,focusDay=swissDay()) {
+  if(!personal)searches[searchKey()]=$('query').value;
+  if(self) {
+    if(orderId)clearOrder();
+    day=focusDay;
+  }else if(personal)history.replaceState(null,'',location.pathname);
+  personal=self;
   activePanel='';
   fleet=vehicles;
   month=deliveries;
   vacantOnly=unassigned;
-  $('query').value=unassigned?'':searches[searchKey()];
+  $('query').value=personal||unassigned?'':searches[searchKey()];
   $('calendar').scrollTop=0;
   render();
 }
@@ -344,6 +373,22 @@ $('forward').onclick=()=>move(1);
 $('today').onclick=()=>{day=swissDay();render();};
 $('jump').onchange=({target})=>{if (validDay(target.value)&&target.validity.valid) {day=target.value;render();}};
 $('week').onclick=()=>switchPlan(false);
+$('personal').onclick=()=>switchPlan(false,false,false,true);
+$('weekAlerts').onclick=async e=>{
+  const data=e.target.closest('button')?.dataset;
+  if(!data||busy)return;
+  if(data.change){switchPlan(false,false,false,true,data.change);return;}
+  if('read' in data){
+    try{
+      await api(base+'/alerts',{method:'PUT',body:{token:state.alerts.token}});
+      await load();
+    }catch(error){await load();$('planStatus').textContent=error.message;}
+  }
+};
+window.addEventListener('afterprint',()=>{
+  document.body.classList.remove('print-week');
+  $('weekPrint').replaceChildren();
+});
 $('month').onclick=()=>switchPlan(true);
 $('fleet').onclick=()=>switchPlan(true,false,true);
 $('periodMode').onchange=()=>{
@@ -359,6 +404,10 @@ $('deliveryHints').onclick=e=>{
   const button=e.target.closest('button');
   if(!button||busy)return;
   const data=button.dataset;
+  if('service' in data&&fleet&&writable){
+    const start=day<swissDay()?swissDay():day;
+    reserve({start,end:start,vehicleUse:'service'});
+  }
   if(data.panel){
     activePanel=activePanel===data.panel?'':data.panel;
     render();

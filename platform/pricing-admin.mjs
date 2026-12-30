@@ -14,6 +14,13 @@ function demoDuration(form,box){
  const {startsOn,endsOn}=form.elements;
  box.innerHTML='<label>Demodauer in Tagen<input type="number" name="trialDays" min="1" max="3650" step="1" required></label><p class="muted small">Alle Werkzeuge sind enthalten. Lege die Benutzer unter Mitarbeitende an. Am Ende der Laufzeit wird der Zugriff gesperrt. Es entsteht kein kostenpflichtiges Abo.</p>';
  const days=form.elements.trialDays;
+ const extend=document.createElement('button');
+ extend.type='button';extend.textContent='Um 7 Tage verlängern';
+ extend.onclick=()=>{
+   const next=demoEnd(endsOn.value,8);
+   if(next){endsOn.value=next;sync();}
+ };
+ box.append(extend);
  const sync=()=>{const n=(Date.parse(endsOn.value)-Date.parse(startsOn.value))/86400000+1;days.value=n>0?n:'';};
  const apply=()=>{const end=demoEnd(startsOn.value,days.valueAsNumber);if(end)endsOn.value=end;};
  days.oninput=apply;

@@ -376,11 +376,13 @@ Auf der Homepage öffnet **14-Tage-Demo anfragen** ein Formular für Firma, E-Ma
 - Standardmässig sendet `info@schaltbase.ch` über `mail.infomaniak.com` mit TLS auf Port 465. Für ein separates Infomaniak-Postfach dessen vollständige Adresse als `SCHALTBASE_DEMO_SMTP_USER` setzen und dessen Passwort verwenden. Empfänger bleibt immer `info@schaltbase.ch`.
 - Nach dem Update im Projektverzeichnis `npm ci --omit=dev --include=optional` ausführen und die Node.js-Anwendung neu starten. Die Tabelle für offene Anfragen wird beim Start angelegt. Der Versand von Dokumenten bleibt unverändert.
 
-### Offene Demo-Anfragen
+### Demo-Anfragen
 
-Ist der Versand nicht eingerichtet oder schlägt er fehl, bleibt die Anfrage in der Plattformdatenbank. Nur die Entwicklung sieht die offenen Anfragen ausserhalb des Supportzugriffs. Das Dashboard zeigt beim Laden die Anzahl an. Unter **Lizenzen & Berechtigungen → Demo-Anfragen** kannst du die Angaben prüfen und nach der Einrichtung mit **An info@schaltbase.ch senden** den Versand erneut anstossen. Prüfe bei einem Verbindungsabbruch vorher den Posteingang, um doppelte E-Mails zu vermeiden.
+Nur die Entwicklung sieht den Eingang unter **Lizenzen & Berechtigungen → Demo-Anfragen** ausserhalb des Supportzugriffs. Die Zahl im Dashboard zählt neue Anfragen unabhängig vom Mailversand. Im Filter **Versand ausstehend** kannst du nach einem Fehler erneut senden. Prüfe bei einem Verbindungsabbruch zuerst das Postfach, um doppelte E-Mails zu vermeiden.
 
-Sobald der Mailserver den Versand bestätigt, entfernt SchaltBase die Anfrage aus dem Eingang. Diese Bestätigung garantiert keine Ablage im Posteingang. Eine offene Anfrage lässt sich nach Bestätigung auch manuell löschen. Datenbanksicherungen können für die Dauer ihrer Aufbewahrung noch Kopien enthalten.
+Neue Anfragen bleiben nach der Bestätigung durch den Mailserver für die Nachbetreuung verfügbar. Ältere, noch offene Anfragen werden nach erfolgreichem Versand wie bisher entfernt, sofern du sie nicht zur weiteren Bearbeitung gespeichert hast. Bereits entfernte Anfragen werden nicht rekonstruiert. Halte interne Notizen knapp, speichere keine Zugangsdaten und lösche nicht mehr benötigte Einträge einschliesslich Notizen. Das löscht weder den Betrieb noch separat gespeicherte E-Mails. Sicherungen können noch Kopien enthalten.
+
+Beim Anlegen eines Testbetriebs direkt aus der Anfrage werden Betrieb und Anfrage zusammen gespeichert. Beim späteren Wechsel von Demo auf ein reguläres Paket erhält die verknüpfte aktive Anfrage den Status «Kunde geworden». Das Dashboard erinnert während der letzten drei Kalendertage an das Ende der Demo.
 
 ### Demo einrichten
 

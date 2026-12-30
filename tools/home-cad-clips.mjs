@@ -33,6 +33,24 @@ const swap = () => editor('Dispo · Zählerplätze', 'Zählerplätze tauschen',
   change(row, swapped, 'Nach dem Tausch liegt E-Mobility links und Allgemein in der Mitte.', 'tour-drag'));
 
 export const cadClips = {
+  pdf: {
+    title: 'Vom Schema-PDF zur Dispo',
+    description: 'Ein bestehendes Schema genügt für den ersten Aufbauvorschlag. So entsteht die Unterverteilung der Werkstatt aus drei Schemablättern.',
+    steps: [
+      ['Schema-PDF einlesen', 'Wähle ein PDF mit lesbarem Text aus. SchaltBase liest es direkt im Browser. Reine Bildscans reichen dafür nicht aus.',
+        editor('UV Werkstatt', 'PDF-Import', field('Schema', 'muster-schema.pdf', true) + field('Seiten', '3') + command('Geräte anzeigen'),
+          drawing('muster-schema.jpg', 'Erstes Blatt der Werkstatt mit vier Abgängen'))],
+      ['Erkannte Geräte prüfen', 'Drei FI/LS und acht LS wurden erkannt. Kontrolliere Polzahl und Nennstrom im Schema. Unsichere Zuordnungen sind markiert.',
+        editor('UV Werkstatt', '11 Schutzgeräte', field('10F1 · FI/LS', '1P+N · B13 A', true) + field('10F2 · FI/LS', '1P+N · B13 A') + command('Varianten vergleichen'),
+          drawing('muster-abgang.jpg', 'Die beiden FI/LS für Werkbank und Service im Schema'))],
+      ['Aufbau auswählen', 'Vergleiche die berechneten Varianten und die Platzreserve. Für das Beispiel wählen wir einen Wandschrank mit drei Gerätereihen.',
+        editor('UV Werkstatt', 'Wandschrank', field('B × H', '600 × 800 mm', true) + field('Tiefe', '250 mm') + command('Diese Variante übernehmen'),
+          drawing('muster-aufbau.jpg', 'Vorschlag mit drei Gerätereihen und einer Klemmenreihe'))],
+      ['Dispo weiterbearbeiten', 'Übernimm den Vorschlag in die Dispo. Prüfe die Einbaumasse und die Verdrahtung vor der Ausführung.',
+        editor('UV Werkstatt', 'Disposition', field('Blatt', '09') + field('Geräte', '11') + field('Klemmen', 'X2'),
+          drawing('muster-dispo.jpg', 'Bemassene Frontansicht und Liste der elf Geräte'))],
+    ],
+  },
   schema: {
     title: 'Einen LS-Abgang auf Blatt 12 zeichnen',
     description: 'Setze einen zweiten Abgang neben den bestehenden. Das Beispiel zeigt die Eingabe und das Kennzeichen, das beim Platzieren entsteht.',

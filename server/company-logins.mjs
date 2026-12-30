@@ -1,3 +1,4 @@
+import {demoPlan} from '../platform/model.mjs';
 import {assignLicence} from './pricing.mjs';
 import {validPrefix,validLoginPart} from '../platform/login-names.mjs';
 import {audit,object,saveObject} from './db.mjs';
@@ -95,6 +96,17 @@ export function saveBusiness(db,actor,company,input) {
       if(old)migrate(db,actor,company,input);
     }
     saveObject(db,'companies',company);
+    // Link only on successful licence creation. A stale request rolls back
+    // the new company, its prefix and the licence in the same transaction.
+    if(input.demoRequest!==undefined){
+      const r=input.demoRequest;
+      if(old||company.planId!==demoPlan.id||!Number.isInteger(r?.id)||!Number.isInteger(r.revision)||
+        !db.prepare("UPDATE demo_requests SET company_id=?,progress='active',tracked=1,revision=revision+1 WHERE id=? AND company_id IS NULL AND revision=?")
+          .run(company.id,r.id,r.revision).changes)fail(409,'Anfrage wurde geändert. Bitte aktualisieren.');
+      audit(db,actor,null,'demo.updated',String(r.id));
+    }
+    if(old?.planId===demoPlan.id&&company.planId!==demoPlan.id)
+      db.prepare("UPDATE demo_requests SET progress='customer',revision=revision+1 WHERE company_id=? AND progress='active'").run(company.id);
     audit(db,actor,company.id,'company.saved',company.id);
     return company;
   });

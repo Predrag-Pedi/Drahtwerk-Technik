@@ -5,7 +5,7 @@ const row=(name,detail,value)=>`<div class="flow-row"><div><strong>${name}</stro
 const top=(label,title,status)=>`<div class="flow-head"><div><p>${label}</p><h4>${title}</h4></div>${status||''}</div>`;
 const note=(text,tone='')=>`<div class="flow-note ${tone}">${text}</div>`;
 const bar=(cuts,rest)=>`<div class="flow-bar" aria-label="${cuts} Stück à 1500 mm, Rest ${rest} mm">${Array.from({length:cuts},()=>'<span style="flex:1500">1500</span><i style="flex:3" title="3 mm Schnitt"></i>').join('')}<b style="flex:${rest}">${rest} mm</b></div>`;
-const quotePositions = [
+export const quotePositions = [
  {label:'Wandschrank', detail:'800 × 600 × 250 mm', quantity:1, unitPrice:680},
  {label:'FI/LS 1P+N', detail:'B13 · 30 mA', quantity:2, unitPrice:64},
  {label:'FI/LS 3P+N', detail:'C16 · 30 mA', quantity:1, unitPrice:185},

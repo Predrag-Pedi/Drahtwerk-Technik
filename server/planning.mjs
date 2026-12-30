@@ -1,3 +1,5 @@
+import {planningNotices} from './planning-notices.mjs';
+import {swissDay} from '../platform/model.mjs';
 import {retain} from './recycle.mjs';
 import {recordChanges,saveTrackedRecord} from './changes.mjs';
 import {bookingUndo} from './planning-undo.mjs';
@@ -54,8 +56,8 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
   const getView=db.prepare('SELECT staff_ids FROM planning_views WHERE company_id=? AND user_id=?');
   const setView=db.prepare(`INSERT INTO planning_views(company_id,user_id,staff_ids) VALUES (?,?,?)
     ON CONFLICT(company_id,user_id) DO UPDATE SET staff_ids=excluded.staff_ids`);
-  function snapshot(s) {
-    const company=s.company.id, writer=s.permissions.planning==='write', own=s.permissions.planning==='own';
+  function snapshot(s,personalOnly=false) {
+    const company=s.company.id, writer=s.permissions.planning==='write', own=personalOnly||s.permissions.planning==='own';
     const accounts=new Map(companyAccounts.all(company).map(a=>[a.id,a]));
     const staff=[];
     let myStaffId='';
@@ -114,12 +116,12 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
         start:order.deliveryDate,end:order.deliveryDate},order);
     }
     const assignedOrders=new Set(events.map(e=>e.orderId));
-    const view=!own&&getView.get(company,s.user.id);
+    const {notices,...view}=readView(!own&&getView.get(company,s.user.id));
     const visibleResources=own?{
       groups:[],vehicles:resources.vehicles.filter(v=>events.some(e=>e.vehicleId===v.id)),
       statuses:resources.statuses.filter(t=>events.some(e=>e.statusId===t.id))
     }:resources;
-    return {staff,events,myStaffId,own,schedule,years,resources:visibleResources,...readView(view),
+    return {staff,events,myStaffId,own,schedule,years,resources:visibleResources,...view,
       orders:canReadOrders(s)?orderRows.filter(o=>!own||assignedOrders.has(o.id)):[],
       ...(writer?{accounts:[...accounts.values()]}:{})};
   }
@@ -313,7 +315,25 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     return eventId;
   }
 
+  function alerts(s,state,ack) {
+    if(!state.myStaffId||s.support)return {dates:[]};
+    const company=s.company.id,view=readView(getView.get(company,s.user.id));
+    const {dates,days,current,token}=planningNotices(state,swissDay(new Date(clock())),view.notices);
+    if(ack!==undefined&&ack!==token)stale();
+    if(ack||!view.notices||Object.keys(days)[0]!==Object.keys(view.notices)[0]){
+      setView.run(company,s.user.id,JSON.stringify({...view,notices:ack?current:days}));
+    }
+    return {dates:ack?[]:dates,token};
+  }
+
   async function handle({req,res,s,path,method}) {
+    if(path===base+'/alerts'&&['GET','PUT'].includes(method)){
+      const input=method==='PUT'?await body(req,1024):null;
+      const current=method==='PUT'?freshSession(req,s):s;
+      requireArea(current,'planning');
+      if(method==='PUT'&&!input?.token)fail(400,'Bitte den Plan aktualisieren.');
+      return json(res,alerts(current,snapshot(current,true),input?.token));
+    }
     // A personal view never changes the shared schedule or the user's permissions.
     if (path===base+'/view' && method==='PUT') {
       const input=await body(req,512*1024);
@@ -324,10 +344,16 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       const groups=read(company,'planningCalendar').find(r=>r.id==='resources')?.groups||[];
       const view=nextView(readView(getView.get(company,current.user.id)),input,read(company,areas.staff),groups);
       setView.run(company,current.user.id,JSON.stringify(view));
-      return json(res,snapshot(current));
+      const state=snapshot(current);
+      if(state.myStaffId)state.alerts=alerts(current,state);
+      return json(res,state);
     }
     requireArea(s,'planning',method!=='GET');
-    if (path===base && method==='GET') return json(res,snapshot(s));
+    if (path===base && method==='GET') {
+      const state=snapshot(s);
+      if(state.myStaffId)state.alerts=alerts(s,state);
+      return json(res,state);
+    }
     if(path===base+'/holidays'&&method==='GET') {
       requireArea(s,'planning',true);
       const year=Number(new URL(req.url,'http://localhost').searchParams.get('year'));
@@ -355,6 +381,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
         if(!log)undo.discard(writer.company.id);
         result={...snapshot(writer),savedId,...(log?{undo:log.finish()}:{})};
       }
+      if(result.myStaffId)result.alerts=alerts(writer,result);
       db.exec('COMMIT');
     } catch(error) {
       db.exec('ROLLBACK');

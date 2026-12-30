@@ -76,7 +76,7 @@ function area([name,slug,image,copy]) {
   return `<article class="area" id="${slug}">
     <div class="area-intro"><h2>${name}</h2><p>${copy}</p><img src="/platform/demos/${image}.svg" alt=""></div>
     <div class="area-links">${items.slice(0,count).map(entry).join('\n')}
-      ${slug==='planung' ? '<a class="plan-example" href="#demo" data-show-demo="together"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg><span><small>Produktdemo</small>Vom Schema zur Dispo</span>'+icon('next')+'</a>' : ''}
+      ${slug==='planung' ? '<a class="plan-example" href="#demo" data-show-demo="pdf"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg><span><small>Produktdemo</small>Vom Schema-PDF zur Dispo</span>'+icon('next')+'</a>' : ''}
       ${additional.length ? `<details><summary>${icon('home')}<span>Weitere Werkzeuge</span>${icon('down')}</summary>${additional.map(entry).join('')}</details>` : ''}
     </div>
   </article>`.replace(/^ +$/gm,'').replace(/\n\n/g,'\n');

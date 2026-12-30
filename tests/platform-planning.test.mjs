@@ -965,3 +965,60 @@ test('deleted assignments are recoverable by the team without reusing an outdate
  assert.equal(restored.revision,event.revision+1);
  assert.deepEqual((await api(bin)).data,[]);
 });
+
+test('personal alerts survive filters, include reassignment and removal, and acknowledge only the seen version',async t=>{
+  const {api,add,db}=await setup(t);
+  const {swissDay}=await import('../platform/model.mjs');
+  const day=swissDay(),tomorrow=addDays(day,1),p=await add(),other=await add('Team 2');
+  await api('staff/'+p.id,'PUT',{revision:1,value:{...p,userId:'solo'}});
+  const alerts=async(user='solo')=>(await api('alerts','GET',undefined,user)).data;
+  const ack=token=>api('alerts','PUT',{token},'solo');
+  assert.deepEqual((await alerts()).dates,[]);
+  assert.equal((await api('alerts','GET',undefined,'denied')).status,403);
+  const job={...booking,start:day,end:day,staffIds:[other.id]};
+  const first=await api('events','POST',{revision:0,value:job});
+  assert.deepEqual((await alerts()).dates,[]);
+  const path='events/'+first.data.savedId;
+  const mine={...job,staffIds:[p.id],notes:'Nur für Test'};
+  assert.equal((await api(path,'PUT',{revision:1,value:mine})).status,200);
+  const notice=await alerts();
+  assert.deepEqual(notice.dates,[day]);
+  assert.deepEqual((await alerts('reader')).dates,[]);
+  assert.deepEqual((await api('','GET',undefined,'solo')).data.alerts,notice);
+  assert.equal((await api(path,'PUT',{revision:2,value:{...mine,start:tomorrow,end:tomorrow}})).status,200);
+  assert.equal((await ack(notice.token)).status,409);
+  const changed=await alerts();
+  assert.deepEqual(changed.dates,[tomorrow]);
+  assert.equal((await ack(changed.token)).status,200);
+  assert.deepEqual((await alerts()).dates,[]);
+  assert.equal((await api(path,'DELETE',{revision:3})).status,200);
+  assert.deepEqual((await alerts()).dates,[tomorrow]);
+  const stored=db.prepare("SELECT staff_ids FROM planning_views WHERE user_id='solo'").get();
+  assert.doesNotMatch(stored.staff_ids,/Nur für Test|Aufbau/);
+});
+
+test('tyre appointments reserve the vehicle, keep a personal login private and never create working hours',async t=>{
+  const {api}=await setup(t);
+  await api('resources','POST',{revision:0,value:catalog});
+  const value={kind:'vehicle',vehicleUse:'tyres',vehicleId:'v',title:'Reifenwechsel',start,end:start,staffIds:[]};
+  const saved=await api('events','POST',{revision:0,value});
+  assert.equal(saved.status,201);
+  assert.equal(plannedMinutes(value,calendarOf({})),0);
+  assert.equal((await api('events','POST',{revision:0,value:{...value,vehicleUse:'inspection'}})).status,409);
+  assert.equal((await api('','GET',undefined,'personal')).data.events.length,0);
+});
+
+test('weekly output uses the visible people and masks illness and private notes',async t=>{
+  const {printedWeek,personalWeek}=await import('../platform/planning-week.mjs');
+  const {rangeDays}=await import('../platform/planning-overviews.mjs');
+  globalThis.document={documentElement:{lang:'de-CH'}};
+  t.after(()=>{delete globalThis.document;});
+  const days=rangeDays(start,'week'),calendar=calendarOf({}),staff=[{...person,id:'p'}];
+  const events=[{...booking,kind:'sick',title:'private diagnosis',from:'',to:'',notes:'private notes'},
+    {...booking,kind:'work',staffIds:['other'],title:'other booking'}];
+  const view={days,staff,calendar,events,load:weekLoad(staff,events,days,calendar),today:start};
+  const printed=printedWeek(view);
+  assert.match(printed,/Abwesenheit/);
+  assert.doesNotMatch(printed,/private|other booking|Krankheit/);
+  assert.match(personalWeek(view),/Krankheit/);
+});

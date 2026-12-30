@@ -121,7 +121,40 @@ test('public pages and assets are accessible while tool applications require a l
     assert.equal(tool.headers.location,'/login.html',p.app);
   }
   for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg',
+    '/platform/demos/muster-offerte.pdf','/platform/demos/muster-schema.pdf','/platform/demos/muster-dispo.pdf',
     '/platform/legal.css','/platform/schaltbase-predrag.jpg','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
     assert.equal((await get(url)).status,200,url);
   }
+});
+
+test('the public sample PDF imports as the eleven advertised devices in the CAD parser',async()=>{
+  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const {analyseSchema}=await import('../cad/pdf-schema.mjs');
+  const task=getDocument({data:new Uint8Array(readFileSync(resolve(root,'platform/demos/muster-schema.pdf'))),useSystemFonts:true});
+  try{
+    const file=await task.promise,pages=[];
+    assert.equal(file.numPages,3);
+    for(let number=1;number<=file.numPages;number++){
+      const page=await file.getPage(number),view=page.getViewport({scale:1});
+      const items=(await page.getTextContent()).items.filter(i=>i.str?.trim()).map(i=>{
+        const [x,y]=view.convertToViewportPoint(i.transform[4],i.transform[5]);
+        return {str:i.str.trim(),x:Math.round(x/view.width*1000),y:Math.round(y/view.height*1000),w:Math.round(i.width/view.width*1000)};
+      });
+      pages.push({number,items});
+    }
+    const pdfSchema=analyseSchema(pages),{rows}=pdfSchema;
+    assert.equal(rows.length,11);
+    assert.equal(rows.filter(r=>r.kind==='fils').length,3);
+    assert.equal(rows.filter(r=>r.kind==='ls').length,8);
+    assert.deepEqual(rows.filter(r=>r.current===16&&r.poles===3).map(r=>r.tag),['10F3','12F2','12F3']);
+    const {project,addStandardPages}=await import('../cad/model.mjs');
+    const {dispoVariants,calculateDispoVariant,cachedDispoBuild}=await import('../cad/dispo-variants.mjs');
+    const {fetcher}=await import('./fixtures/smissline-project.mjs');
+    const example=addStandardPages({...project('UV Werkstatt'),pdfSchema});
+    const page=example.pages.find(p=>p.type==='dispo');
+    const {result,error}=await calculateDispoVariant(example,page,dispoVariants(page)[0],cachedDispoBuild(fetcher));
+    assert.ok(result,error);
+    const placed=new Set(result.elements.map(el=>el.dispoSource?.key));
+    for(const {tag} of rows)assert.ok(placed.has(tag),tag);
+  }finally{await task.destroy();}
 });

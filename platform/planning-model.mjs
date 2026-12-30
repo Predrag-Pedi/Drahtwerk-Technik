@@ -1,7 +1,7 @@
 import {validateWeek} from './planning-shifts.mjs';
 // Calendar dates are Swiss civil days. UTC arithmetic keeps DST out of week boundaries.
 export const kinds = {work:'Projektarbeit', delivery:'Lieferung', assembly:'Montage', conversion:'Umbau', holiday:'Ferien', compensation:'Kompensation', school:'Berufsschule', military:'Militär', sick:'Krankheit', accident:'Unfall', training:'Weiterbildung', away:'Abwesenheit'};
-export const vehicleUses={reservation:'Reservation',pickup:'Materialabholung',visit:'Baustellenbesuch',service:'Service',inspection:'MFK',block:'Gesperrt'};
+export const vehicleUses={reservation:'Reservation',pickup:'Materialabholung',visit:'Baustellenbesuch',service:'Service',inspection:'MFK',tyres:'Reifenwechsel',block:'Gesperrt'};
 export const fieldKinds = ['delivery','assembly','conversion'];
 export const activities = {build:'Aufbau',wiring:'Verdrahtung',test:'Prüfen',delivery:'Lieferung',deliveryAssembly:'Lieferung & Montage'};
 export const activityKind = key=>key==='delivery'||key==='deliveryAssembly'?'delivery':'work';

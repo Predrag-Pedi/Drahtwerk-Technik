@@ -1,0 +1,55 @@
+.planner .plan-head {flex-wrap:wrap;gap:8px}
+.planner .plan-foot {flex-wrap:wrap}
+.planner .personal-week {padding:0 16px;max-width:1120px;margin:auto}
+.agenda-head,.agenda-day,.planner .agenda-entry,.planner #weekAlerts,.fleet-dates,.fleet-dates>div {display:flex;align-items:center;gap:12px}
+.agenda-head,.planner #weekAlerts {padding:12px 0;flex-wrap:wrap;font-size:14px}
+.agenda-head>strong {margin-right:auto}
+.agenda-day {padding:10px 0;border-top:var(--stroke)}
+.agenda-day[data-changed] {box-shadow:inset 3px 0 var(--sb-blue);background:var(--selected);padding:10px 12px;border-radius:8px}
+.agenda-day h3 {flex:0 0 150px;font-size:14px;margin:0;line-height:1.5}
+.agenda-day h3 span {color:var(--sb-blue);margin-left:6px}
+.agenda-day h3 small {display:block;font-weight:500;color:var(--sb-muted)}
+.agenda-day h3 .over-limit {color:var(--danger)}
+.agenda-day>div {flex:1;min-width:0;display:grid;gap:6px}
+.planner .agenda-entry {text-align:left;min-width:0;justify-content:flex-start;padding:10px 14px;line-height:1.5;font-size:14px;font-weight:400;border-radius:9px;white-space:normal;background:var(--soft);color:var(--sb-ink);overflow-wrap:anywhere}
+.planner button.agenda-entry:hover {border-color:var(--sb-blue)}
+.agenda-entry>b {color:var(--sb-blue);flex:0 0 94px}
+.agenda-entry strong {margin-right:8px}
+.agenda-entry small {display:block;font-size:13px;color:var(--sb-muted)}
+.agenda-entry .delivery-status {background:var(--status);color:var(--status-ink);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:700;margin-left:auto}
+.planner #weekAlerts {padding:8px 12px;background:var(--selected);border-radius:9px;margin-bottom:8px;gap:6px}
+#weekAlerts button:last-child {margin-left:auto}
+.fleet-dates {padding:7px 12px;flex-wrap:wrap}
+.fleet-dates>div {flex:1 1 220px;overflow:auto;gap:6px}
+.fleet-dates button {white-space:nowrap;min-height:34px;font-size:12px}
+.fleet-dates button b {color:var(--sb-blue)}
+#weekPrint {display:none}
+@media(max-width:720px){
+  .planner .personal-week {padding:0 9px}
+  .agenda-head>strong {width:100%}
+  .agenda-day {display:block}
+  .agenda-day h3 {margin-bottom:7px}
+  .agenda-day h3 small {display:inline;margin-left:9px}
+  .planner .agenda-entry {display:grid;grid-template-columns:1fr;gap:3px;width:100%;padding:8px 11px}
+  .agenda-entry .delivery-status {margin:0;justify-self:start}
+  .planner .plan-tabs:has(#personal:not([hidden])) {display:grid;grid-template-columns:1fr 1fr}
+  .fleet-dates>div {flex-basis:100%}
+}
+@media print {
+  @page {size:A4 landscape;margin:10mm}
+  html:has(.print-week),body.print-week {display:block!important;overflow:visible!important;height:auto!important;background:#fff!important}
+  body.print-week>:not(#weekPrint) {display:none!important}
+  body.print-week #weekPrint {display:block!important;font:9pt/1.3 Arial,sans-serif;color:#17263e}
+  #weekPrint h1 {font-size:15pt;margin:0 0 10pt}
+  #weekPrint table {border-collapse:collapse;table-layout:fixed;width:100%}
+  #weekPrint thead {display:table-header-group}
+  #weekPrint tr,#weekPrint td div {break-inside:avoid}
+  #weekPrint :is(th,td) {text-align:left;vertical-align:top;padding:5pt;border:1px solid #9aabbe;overflow-wrap:anywhere;color:#17263e}
+  #weekPrint .person-sheet {font-size:10pt}
+  #weekPrint .person-sheet th:first-child {width:20%}
+  #weekPrint .person-sheet th small {display:block;margin-top:2pt;font-weight:400}
+  #weekPrint .person-sheet td div {display:grid;grid-template-columns:24% 1fr 22%}
+  #weekPrint .person-sheet td strong {display:inline;margin-right:5pt}
+  #weekPrint td div+div {border-top:1px dotted #9aabbe;padding-top:4pt;margin-top:4pt}
+  #weekPrint td :is(b,strong,small,.delivery-status) {display:block;color:#17263e}
+}
