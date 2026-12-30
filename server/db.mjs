@@ -18,6 +18,10 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
  CREATE TABLE IF NOT EXISTS remembered_sessions(session_hash TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE);
  CREATE TABLE IF NOT EXISTS records(company_id TEXT NOT NULL REFERENCES companies(id),area TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_by TEXT NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL,PRIMARY KEY(company_id,area,id));
+ CREATE TABLE IF NOT EXISTS proof_files(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE, order_id TEXT NOT NULL, plant_id TEXT NOT NULL,
+  id TEXT NOT NULL, kind TEXT NOT NULL, version INTEGER, name TEXT NOT NULL, created_at TEXT NOT NULL, pdf BLOB NOT NULL,
+  PRIMARY KEY(company_id,order_id,id), UNIQUE(company_id,order_id,plant_id,kind,version));
  CREATE TABLE IF NOT EXISTS proof_images(
   company_id TEXT NOT NULL REFERENCES companies(id),id TEXT NOT NULL,slot TEXT,image TEXT NOT NULL,
   PRIMARY KEY(company_id,id), UNIQUE(company_id,slot));

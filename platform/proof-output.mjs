@@ -8,7 +8,7 @@ function isSigned(order,plant,kind){
  return (kind==='all'?proofKinds:[kind]).some(key=>data[key].signed);
 }
 
-async function downloadPdf(order,plant,kind){
+export async function downloadPdf(order,plant,kind){
  try{
   const {pdf}=await api('/company/orders/'+encodeURIComponent(order.id)+'/proofs/preview',{
    method:'POST',body:{plantId:plant.id,revision:order._revision,kind}

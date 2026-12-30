@@ -4,7 +4,7 @@ import {confirmMessage as confirm,uiText} from '../ui/locale-text.mjs';
 import {assemblyDetails,baseStandard,blankMeasurement,checks,fieldLabels,maxLength,measurements,methodsFor,orderProofStatus,proofKinds,proofStatus,proofTitles,proofsFor,results,rowComplete} from './proof-model.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tone=s=>s.failed?'failed':s.complete?'done':'pending';
+const tone=s=>s.failed?'failed':s.signed?'done':s.complete?'unsigned':'pending';
 const label=s=>s.signed?'Unterschrieben':s.failed?'Nicht erfüllt':s.complete?'Ausgefüllt':'Offen';
 const options=(items,value)=>Object.entries(items).map(([key,title])=>`<option value="${key}" ${value===key?'selected':''}>${esc(title)}</option>`).join('');
 
@@ -12,21 +12,22 @@ export function proofBadge(order,i){
  if(!order.plants?.length)return '';
  const s=orderProofStatus(order);
  const hint=s.missing.map(k=>uiText(proofTitles[k])).join(' · ');
- return `<br><button type="button" class="proof-flag ${s.failed?'failed':s.open?'pending':'done'}" data-proof-open="${i}" title="${esc(hint)}">
-  ${s.failed?'<span>Mangel festgestellt</span> · ':''}<span>${s.open?'Unterlagen offen':'Unterlagen ausgefüllt'}</span>${s.open?` <b>${s.open}</b>`:''}</button>`;
+ return `<br><button type="button" class="proof-flag ${s.failed?'failed':s.open?'pending':s.unsigned?'unsigned':'done'}" data-proof-open="${i}" title="${esc(hint)}">
+  ${s.failed?'<span>Mangel festgestellt</span> · ':''}${s.open?`<span>Unterlagen offen</span> <b>${s.open}</b>`:''}${s.open&&s.unsigned?' · ':''}${s.unsigned?`<span>Unterschrift ausstehend</span> <b>${s.unsigned}</b>`:''}${!s.open&&!s.unsigned?'<span>Unterschrieben</span>':''}</button>`;
 }
 
 export function mountProofs(root,order,onSave){
  root.hidden=!order.plants?.length;
  if(root.hidden)return;
- root.innerHTML=`<h3>Anlagennachweise</h3>${order.plants.map((plant,i)=>{
+ root.innerHTML=`<div class="proof-title-line"><h3>Anlagennachweise</h3><button type="button" data-dossier>Anlagendokumentation exportieren</button></div>${order.plants.map((plant,i)=>{
   const state=proofStatus(proofsFor(order,plant),plant);
   return `<div class="proof-plant"><div><strong translate="no">${esc(plant.name||'Anlage '+(i+1))}</strong>
    ${plant.typeNumber?`<small>Typennummer <b translate="no">${esc(plant.typeNumber)}</b></small>`:''}</div>
    ${proofKinds.map(k=>`<button type="button" data-plant="${i}" data-proof="${k}"><span>${proofTitles[k]}</span>
-    <b class="proof-state ${tone(state[k])}">${label(state[k])}</b></button>`).join('')}</div>`;
+    <b class="proof-state ${tone(state[k])}">${label(state[k])}</b><small>Rev. ${proofsFor(order,plant).versions?.[k]||1}</small></button>`).join('')}</div>`;
  }).join('')}`;
  root.onclick=e=>{
+  if(e.target.closest('[data-dossier]'))return import('./dossier.mjs').then(m=>m.openDossier(order));
   const b=e.target.closest('[data-plant]');
   if(b)editProofs(order,Number(b.dataset.plant),b.dataset.proof,onSave);
  };
@@ -175,6 +176,8 @@ function editProofs(order,index,kind,onSave){
   const issues=$('#proofIssues');
   issues.hidden=s.complete;
   issues.querySelector('ul').innerHTML=s.issues.map(v=>`<li>${esc(v)}</li>`).join('');
+  $('#proofVersion').textContent='Rev. '+(forms.versions?.[kind]||1);
+  $('#proofHistory').hidden=!(forms.versions?.[kind]>1);
   signing(s);
   $('#proofHint').textContent=s.signed?'Unterschrieben':s.failed?'Mangel festgestellt':s.complete?'Bereit zur Unterschrift':'Als Entwurf gekennzeichnet';
   $('#proofHint').className='proof-state '+tone(s);
@@ -188,6 +191,7 @@ function editProofs(order,index,kind,onSave){
    <div class="proof-tabs" role="group" aria-label="Anlagennachweise">${proofKinds.map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${proofTitles[k]} <b></b></button>`).join('')}</div>
    </div>
    <div class="proof-scroll">
+    <div class="proof-version"><strong id="proofVersion"></strong> <button id="proofHistory" type="button" data-act="history">Frühere Unterschriften</button></div>
     <fieldset ${editable?'':'disabled'}>${common()}${kind==='declaration'?'':checklist()}${kind==='routine'?measured():''}${signature()}</fieldset>
     <details id="proofIssues" class="proof-group"><summary>Was fehlt noch?</summary><ul></ul></details>
    </div>
@@ -229,7 +233,7 @@ function editProofs(order,index,kind,onSave){
   modified(key==='confirmed',parts[0]==='common');
  };
  async function save(sign,invalidate){
-  const result=await api(url,{method:'PATCH',body:{revision:order._revision,plantId:plant.id,value:forms,release,sign,invalidate}});
+  const result=await api(url,{method:'PATCH',body:{revision:order._revision,plantRevision:order.proofEdits?.[index]||0,plantId:plant.id,value:forms,release,sign,invalidate}});
   order={...result.value,_revision:result.revision};
   Object.assign(forms,structuredClone(proofsFor(order,plant)));dirty=false;release=false;
   touched.clear();
@@ -241,6 +245,7 @@ function editProofs(order,index,kind,onSave){
   const {act,kind:next,remove}=button.dataset;
   openCommon=$('#proofCommon').open;
   if(act==='close')return close();
+  if(act==='history')return (await import('./dossier.mjs')).openDossier(order,{plant,kind});
   if(next){
    switchKind(next);$(`[data-kind="${kind}"]`).focus({preventScroll:true});return;
   }

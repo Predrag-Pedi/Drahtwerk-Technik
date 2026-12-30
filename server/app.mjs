@@ -209,6 +209,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     }
     if(path==='/api/company'&&method==='GET'){if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,s.company);}
     if(path==='/api/company'&&method==='PUT'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');const b=await body(req),current=freshSession(req,s);requireRole(current,'developer','admin');const c={...object(db,'companies',current.company.id),profile:profile(b)};
+     if(current.company.profile?.documentLayout)c.profile.documentLayout=current.company.profile.documentLayout;
      if(Object.hasOwn(b,'changeNoticeDays'))c.changeNoticeDays=noticeDays(b.changeNoticeDays);
      saveObject(db,'companies',c);audit(db,s.user.id,c.id,'profile.saved');return json(res,c);}
     if(path==='/api/company/changes')return json(res,changeHistory({db,s,method,url,requireArea,clock}));
@@ -306,7 +307,15 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){const reason=sessions.reason(req);res.writeHead(302,{Location:s?'/portal.html':'/login.html'+(reason?'?reason='+reason:'')});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
    // Expose just the browser builds, after the respective CAD / EW licence check.
    const pdfAsset=/^(?:cad|ew)\/pdfjs\/(pdf(?:\.worker)?\.min\.mjs)$/.exec(name);
-   const asset=pdfAsset?'node_modules/pdfjs-dist/legacy/build/'+pdfAsset[1]:name;
+   const documentAssets={
+    'platform/pdf-lib.mjs':'pdf-lib/dist/pdf-lib.esm.min.js',
+    'platform/fflate.mjs':'fflate/esm/browser.js',
+    'platform/lato.ttf':'@expo-google-fonts/lato/400Regular/Lato_400Regular.ttf',
+    'platform/lato-bold.ttf':'@expo-google-fonts/lato/700Bold/Lato_700Bold.ttf',
+    'platform/open-sans.ttf':'@expo-google-fonts/open-sans/400Regular/OpenSans_400Regular.ttf',
+    'platform/open-sans-bold.ttf':'@expo-google-fonts/open-sans/700Bold/OpenSans_700Bold.ttf'
+   };
+   const asset=pdfAsset?'node_modules/pdfjs-dist/legacy/build/'+pdfAsset[1]:documentAssets[name]?'node_modules/'+documentAssets[name]:name;
    const file=await realpath(resolve(root,asset)).catch(()=>null);if(!file||!file.startsWith(resolve(root)+sep))fail(404,'Datei nicht gefunden.');const info=await stat(file);if(!info.isFile())fail(404,'Datei nicht gefunden.');
    if(pageWithSlash||/\.(?:mjs|js)\/+$/i.test(name)){
     // Pages and relative module imports need a file URL, not a directory URL.
@@ -314,7 +323,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     const target=new URL(url);target.pathname=target.pathname.replace(/(?:\/|%2f)+$/gi,'');target.searchParams.set(pageWithSlash?'sb_page_path':'sb_module_path','1');
     res.writeHead(307,{Location:target.pathname+target.search});return res.end();
    }
-   let bytes=await readFile(file),type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.pdf':'application/pdf','.webmanifest':'application/manifest+json','.txt':'text/plain'}[extname(file)]||'application/octet-stream';
+   let bytes=await readFile(file),type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.pdf':'application/pdf','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.txt':'text/plain'}[extname(file)]||'application/octet-stream';
    if(name.endsWith('.html')){let html=bytes.toString();if(seo.isPublic(path)){res.setHeader('X-Robots-Tag','index, follow');html=html.replace(/<head>/i,'<head>'+seo.markup(path));}html=html.replace(/if\((['"]serviceWorker['"] in navigator|['"]serviceWorker['"]in navigator)/g,'if(!globalThis.__companyMode&&($1)').replaceAll('DRAHTWERK','SchaltBase').replaceAll('Drahtwerk','SchaltBase').replaceAll('TinLine','');html=html.replace(/<head>/i,()=>'<head>'+(s&&(module||tool||privatePage)?sessionMarkup(s):'')+'<script src="/platform/runtime.js"></script>'+(module||tool||privatePage?'<script type="module" src="/platform/shell.mjs"></script>':''));bytes=Buffer.from(html);}
    // The public brand favicon must not inherit the application's noindex rule.
    if(['platform/schaltbase-icon.png','platform/schaltbase-signatur.png'].includes(name)){

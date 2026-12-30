@@ -549,6 +549,18 @@ test('Only the named person can sign verified documents. Replacing templates ret
  assert.equal(changed.status,200);
  const forms=changed.data.value.plantProofs[0];
  assert.ok(forms.design.signed);assert.ok(!forms.routine.signed&&!forms.declaration.signed);
+ assert.deepEqual(forms.versions,{routine:2,declaration:2});
+ const archive=path.replace(/proofs$/,'proof-files');
+ const versionsSaved=(await request(archive,'GET',undefined,'reader')).data;
+ assert.deepEqual(versionsSaved.map(f=>f.kind).sort(),['declaration','routine']);
+ for(const f of versionsSaved){
+  assert.equal(f.version,1);assert.equal(f.name,'writer');
+  const resource=archive+'/'+f.id;
+  const old=await request(resource,'GET',undefined,'reader');
+  assert.equal(Buffer.from(old.data.pdf,'base64').subarray(0,4).toString(),'%PDF');
+  assert.equal((await request(resource,'GET',undefined,'other')).status,404);
+  assert.equal((await request(resource,'DELETE',{},'writer',{'Content-Length':2})).status,405);
+ }
  body.revision=changed.data.revision;
  value.common.voltage='415';
  assert.equal((await request(path,'PATCH',body)).status,200);
@@ -630,4 +642,69 @@ test('A proposed image cannot sign a document before approval or replace a previ
  assert.equal((await request(path+'/preview','POST',{plantId:value.plantId,kind:'routine',revision:signed.data.revision})).status,200);
  db.prepare("UPDATE users SET enabled=0 WHERE id='writer'").run();
  assert.equal((await request(signing+'/proposals/writer','PUT',{id:null,image:mark()},'admin')).status,404);
+});
+
+test('Two writers saving distinct assemblies keep both changes, including after a stale retry',async t=>{
+ const {request,order,add}=await setup(t);
+ const q=fixture('parallel');
+ q.plants.push({...q.plants[0],id:'uv',name:'Unterverteilung'});add(q);
+ const {id,value,revision}=(await order(q,'')).data;
+ const url='/api/company/orders/'+id+'/proofs';
+ const bodies=value.plantProofs.map((form,i)=>{
+  form.routine.notes='Messung '+i;
+  form.versions={design:122}; // cannot set server-owned numbers
+  return {revision,plantRevision:0,plantId:form.plantId,value:form};
+ });
+ const outcomes=await Promise.all([request(url,'PATCH',bodies[0]),request(url,'PATCH',bodies[1],'admin')]);
+ assert.deepEqual(outcomes.map(r=>r.status),[200,200]);
+ const last=outcomes.find(r=>r.data.revision===revision+2).data.value;
+ assert.deepEqual(last.plantProofs.map(f=>f.routine.notes),['Messung 0','Messung 1']);
+ assert.deepEqual(last.proofEdits,[1,1]);
+ assert.ok(!last.plantProofs[0].versions);
+ assert.equal((await request(url,'PATCH',bodies[0],'admin')).status,409);
+ assert.equal((await request(url,'PATCH',{...bodies[0],revision:revision+2},'admin')).status,409);
+});
+
+test('Protocols require write access and a readable PDF, remain scoped to the order and protect it from deletion',async t=>{
+ const {order,request}=await setup(t);
+ const {id,value,revision}=(await order(undefined,'')).data;
+ const path='/api/company/orders/'+id,plantId=value.plants[0].id,files=path+'/proof-files';
+ const {pdf}=(await request(path+'/proofs/preview','POST',{kind:'routine',plantId,revision})).data;
+ const body={plantId,name:'Prüfung.pdf',pdf};
+ for(const [actor,status] of [['reader',403],['other',404]])assert.equal((await request(files,'POST',body,actor)).status,status);
+ assert.equal((await request(files,'POST',{...body,pdf:'QUJD'})).status,400);
+ assert.equal((await request(files,'POST',{...body,plantId:'wrong'})).status,404);
+ assert.equal((await request(files,'POST',body)).status,200);
+ const [entry]=(await request(files)).data;
+ assert.equal(entry.kind,'protocol');assert.equal(entry.plantId,plantId);
+ assert.equal((await request(files+'/'+entry.id,'GET',undefined,'reader')).data.pdf,pdf);
+ assert.equal((await request('/api/company/recycle/orders','DELETE',{id,revision},'writer',{'Content-Length':Buffer.byteLength(JSON.stringify({id,revision}))})).status,409);
+});
+
+test('Company layouts preserve numbering and agreed terms, signatures are personal and opt-in',async t=>{
+ const {request,order,allocate}=await setup(t);
+ const settings='/api/company/document-settings';
+ const {value,revision,layout}=(await request(settings,'GET',undefined,'admin')).data;
+ Object.assign(layout,{accent:'#286048',font:'lato',payment:'30 Tage netto.',delivery:'Nach Vereinbarung.',orderSignature:true,offerSignature:true,stamp:true});
+ const save=(layout,actor='admin')=>request(settings,'PUT',{value,revision,layout},actor);
+ assert.equal((await save({...layout,logoSide:'wrong'})).status,400);
+ assert.equal((await save(layout,'writer')).status,403);
+ assert.equal((await save(layout)).status,200);
+ assert.equal((await save(layout)).status,409);
+ assert.equal((await request(settings,'GET',undefined,'other')).data.layout.payment,'');
+ assert.match((await allocate('new','')).data.template.closing,/30 Tage netto/);
+ const {data:o}=await order(undefined,'');
+ assert.deepEqual(o.value.companyProfile.documentLayout,layout);
+ assert.equal(o.value.closing,'');
+ await request(signing+'/signature','PUT',{id:null,image:mark()});
+ const endpoint='/api/company/document-mail/pdf';
+ const data={id:o.id,mode:'detail',area:'orders',revision:o.revision};
+ const {approval}=(await request(endpoint,'POST',{...data,approvalOnly:true})).data;
+ assert.ok(approval.signature);
+ assert.equal((await request(endpoint,'POST',{...data,sign:approval},'admin')).status,409);
+ const signed=await request(endpoint,'POST',{...data,sign:approval});
+ assert.equal(signed.status,200);
+ assert.equal(Buffer.from(signed.data.pdf,'base64').subarray(0,4).toString(),'%PDF');
+ await request(signing+'/signature','PUT',{id:approval.signature,image:mark('blue')});
+ assert.equal((await request(endpoint,'POST',{...data,sign:approval})).status,409);
 });

@@ -41,6 +41,12 @@ export function exportCompany(source,id,parent){
    rows('tool_changes','SELECT * FROM tool_changes WHERE company_id=? ORDER BY id',r=>({...r,details:JSON.parse(r.details)}));
   }
   rows('activity',`SELECT at,actor,action,target FROM audit WHERE company_id=? AND action NOT LIKE 'support.%' ORDER BY id`);
+  if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='proof_files'").get()){
+   rows('proof_files','SELECT * FROM proof_files WHERE company_id=?',({pdf,...row})=>{
+    const file='proof-'+(counts.proof_files+1)+'.pdf';
+    write(file,pdf);return {...row,file};
+   });
+  }
   rows('workshop_files','SELECT * FROM workshop_files WHERE company_id=?',({bytes,...row})=>{
    const ext={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[row.mime]||'bin';
    // Filenames from the customer are metadata only, never filesystem paths.

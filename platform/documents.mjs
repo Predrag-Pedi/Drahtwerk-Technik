@@ -1,3 +1,4 @@
+import {deliveryConflict} from './document-layout.mjs';
 import {mountRecycle,confirmTrash,watchList} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
 import {mountProofs,proofBadge} from './plant-proofs.mjs';
@@ -23,6 +24,8 @@ function matchesProofs(order){
  const filter=$('proofFilter').value;
  if(!filter)return true;
  const state=orderProofStatus(order);
+ if(filter==='pending-sign')return state.unsigned>0;
+ if(filter==='signed')return !state.open&&!state.unsigned&&order.plants?.length;
  return filter==='failed'?state.failed:filter==='open'?state.open>0:state.open===0;
 }
 function filtered(){const query=$('documentSearch').value.trim().toLocaleLowerCase(),from=$('dateFrom').value,to=$('dateTo').value,status=$('documentStatus').value;return state.orders.filter(d=>projects.matches(d.id)&&matchesProofs(d)&&(!query||[projects.label(d.id),d.number,d.customer,d.customerNumber,d.project,d.sourceOfferNumber,d.reference,...(d.plants||[]).flatMap(p=>[p.name,p.typeNumber])].join(' ').toLocaleLowerCase().includes(query))&&(!from||d.date>=from)&&(!to||d.date<=to)&&(!status||d.status===status));}
@@ -79,23 +82,31 @@ async function previewOrder(d){
  preview.textContent='Vorschau wird erstellt …';
  try{
   const {offerHTML}=await import('../offerten/offer-document.mjs?v=20261223');
-  if(selected===d)preview.innerHTML=offerHTML(d,d.outputMode||'plant',false,d.companyProfile);
+  if(selected===d)preview.innerHTML=offerHTML(d,d.outputMode||'plant',false,d.companyProfile,projects.get(d.id)?.name);
  }catch(error){
   if(selected===d)preview.textContent='Vorschau nicht verfügbar: '+error.message;
  }
 }
+let orderConflict=false;
 function showProofs(d){
  mountProofs($('plantProofs'),d,next=>{
   selected=next;
   state.orders=state.orders.map(row=>row.id===next.id?next:row);
-  // Updating a report must not discard unsaved changes to the order form.
+  // A simultaneous update to commercial fields must never be overwritten
+  // by stale form controls just because an independent proof was saved.
+  const changed=['status','reference','deliveryDate','internalNotes','materialReceipts'].some(key=>JSON.stringify(d[key])!==JSON.stringify(next[key]));
+  if(changed&&!dirty){openDocument(next,opener);render();return;}
+  if(changed){
+   orderConflict=true;
+   feedback('Der Auftrag wurde inzwischen geändert. Bitte neu laden.',true);
+  }
   showProofs(next);render();
  });
 }
 function openDocument(d,button){
  rememberDocument('orders',d.id);
  changeNotice($('projectOwner'),'orders',d.id);
- selected=d;dirty=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
+ selected=d;dirty=false;orderConflict=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
  projects.edit(d.id);
  showLinks(d);showProofs(d);
  const editable=can('orders',true);
@@ -122,6 +133,15 @@ function openDocument(d,button){
 
  $('orderState').innerHTML=Object.entries(orderStatuses).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('orderState').value=d.status;for(const [id,key] of [['deliveryDate','deliveryDate'],['customerReference','reference'],['orderNotes','internalNotes']])$(id).value=d[key]||'';for(const el of $('orderForm').querySelectorAll('input,select,textarea'))el.disabled=!editable;$('saveOrder').hidden=!editable;
  $('documentNotes').textContent='Die bestätigten Positionen, Preise und Firmendaten wurden bei der Auftragserstellung übernommen. Die Auftragsbestätigung ist keine Rechnung.';
+ let notice=$('deliveryConflict');
+ if(!notice){
+  notice=document.createElement('p');notice.id='deliveryConflict';notice.setAttribute('role','status');
+  notice.className='proof-state pending';notice.dataset.uiText='';
+  notice.textContent='Fixes Lieferdatum und Lieferfrist nach Vereinbarung. Bitte vor der Ausgabe mit der genehmigten Offerte abgleichen.';
+  $('orderForm').after(notice);
+ }
+ const check=()=>{notice.hidden=!deliveryConflict(d,$('deliveryDate').value);};
+ $('deliveryDate').oninput=check;check();
  previewOrder(d);
  if(!dialog.open)dialog.showModal();
 }
@@ -135,6 +155,7 @@ $('closeDocument').onclick=close;dialog.addEventListener('cancel',e=>{e.preventD
 $('orderForm').oninput=()=>{dirty=true;};
 window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
 async function saveOrder(){
+ if(orderConflict)throw Error('Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
  if(!selected||!can('orders',true))return false;
  const result=await api('/company/orders/'+encodeURIComponent(selected.id),{method:'PATCH',body:{revision:selected._revision,value:{status:$('orderState').value,deliveryDate:$('deliveryDate').value,reference:$('customerReference').value,internalNotes:$('orderNotes').value,received:Object.fromEntries([...$('receivedMaterials').querySelectorAll('[data-received]')].map(input=>[selected.customerMaterials[Number(input.dataset.received)].id,Number(input.value)]))}}});
  const next={...result.value,_revision:result.revision};state.orders=state.orders.map(d=>d.id===next.id?next:d);openDocument(next,opener);render();return true;

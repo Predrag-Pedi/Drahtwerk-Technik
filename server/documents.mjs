@@ -1,10 +1,12 @@
+import {addProofFile,previousProofs,proofFiles} from './proof-files.mjs';
 import {applySignatures,imageRequest,proofImages} from './proof-signing.mjs';
 import {saveTrackedRecord} from './changes.mjs';
 import {checkOrderTrips} from './planning-orders.mjs';
 import {receiveMaterials} from '../platform/material-model.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
-import {audit} from './db.mjs';
+import {audit,saveObject} from './db.mjs';
+import {validatedLayout,offerConditions,layoutDefaults} from '../platform/document-layout.mjs';
 import {fail,text,rateLimit} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 import {swissDay} from '../platform/model.mjs';
@@ -47,6 +49,10 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    return {...save(),number};
   });
  }
+ function offerTemplate(s){
+  const config=settings(s.company.id).value.offer;
+  return {...config,closing:offerConditions(config.closing,s.company.profile?.documentLayout)};
+ }
  async function handle({req,res,path,method,s}){
   if(path.startsWith('/api/company/numbering/'))return numbering.handle({req,res,path,method,s});
   if(path==='/api/company/document-settings'){
@@ -56,6 +62,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
      manager(s);
      info.editable=Object.keys(numberAreas).filter(k=>allowed(s,k));
      info.leaders=leadersFor(db,s.company.id);
+     if(allowed(s,'offer'))info.layout=s.company.profile?.documentLayout||layoutDefaults();
     }else if(!['read','write'].includes(s.permissions.offers))requireArea(s,'orders');else requireArea(s,'offers');
     json(res,info);return;
    }
@@ -73,13 +80,21 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
        fail(400,'Bitte zuerst unter Mitarbeitende einen aktiven Projektleiter mit den erforderlichen Nummern einrichten.');
       }
      }
-     const result=write(current,'documentSettings','settings',value);audit(db,current.user.id,current.company.id,'document.settings');return result;
+     const result=write(current,'documentSettings','settings',value);
+     if(b.layout!==undefined){
+      manager(current,'offer');
+      const layout=validatedLayout(b.layout);
+      if(offerConditions(value.offer.closing,layout).length>10000)fail(400,'Vorlagentexte dürfen höchstens 10’000 Zeichen enthalten.');
+      saveObject(db,'companies',{...current.company,profile:{...current.company.profile,documentLayout:layout}});
+      result.layout=layout;
+     }
+     audit(db,current.user.id,current.company.id,'document.settings');return result;
     }));return;
    }
   }
   if(path==='/api/company/offer-number'&&method==='POST'){
    requireArea(s,'offers',true);const b=await body(req,8192),current=freshSession(req,s);requireArea(current,'offers',true);const id=text(b.id,100);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail(400,'Ungültige Offerten-ID.');
-   json(res,atomic(()=>({number:numbering.allocate(current,'offer',id,b.leaderId),template:settings(current.company.id).value.offer})));return;
+   json(res,atomic(()=>({number:numbering.allocate(current,'offer',id,b.leaderId),template:offerTemplate(current)})));return;
   }
   if(path==='/api/company/orders/choices'&&method==='GET'){
    requireArea(s,'orders');requireArea(s,'reports');
@@ -137,6 +152,8 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    const [kind,employee]=signing[1]?.split('/')||[];
    return json(res,await imageRequest({db,s,req,method,kind,employee,body,freshSession,requireArea,atomic}));
   }
+  const files=path.match(/^\/api\/company\/orders\/([^/]+)\/proof-files(?:\/([^/]+))?$/);
+  if(files)return json(res,await proofFiles({db,s,req,method,id:files[1],file:files[2],record,body,freshSession,requireArea,atomic,clock}));
   const proofs=path.match(/^\/api\/company\/orders\/([^/]+)\/proofs(\/preview)?$/);
   if(proofs){
    const [,id,preview]=proofs;
@@ -153,10 +170,15 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    const stored=()=>{
     const row=record(current.company.id,'orders',id);
     if(!row)fail(404,'Auftrag nicht gefunden.');
-    if(row.revision!==b.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
     const order=JSON.parse(row.data);
     const plant=order.plants.find(p=>p.id===b.plantId);
     if(!plant)fail(404,'Anlage nicht gefunden.');
+    // Older clients and whole-order exports still require an exact order revision.
+    if(b.plantRevision===undefined){
+     if(row.revision!==b.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
+    }else if(b.plantRevision!==(order.proofEdits?.[order.plants.indexOf(plant)]||0)){
+     fail(409,'Die Nachweise dieser Anlage wurden inzwischen geändert. Bitte neu laden.');
+    }
     return {order,plant};
    };
    if(preview){
@@ -178,10 +200,21 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     stored(); // Never return a superseded declaration after an asynchronous render.
     return json(res,b.print===true?{pages:output}:{pdf:output.toString('base64')});
    }
+   const initial=stored(),before=proofsFor(initial.order,initial.plant);
+   const value=validateProofs(b.value,initial.plant,swissDay(new Date(clock())));
+   const archive=await previousProofs(db,current,initial.order,initial.plant,before,value,b);
    return json(res,atomic(()=>{
+    const writer=freshSession(req,current);
+    requireArea(writer,'orders',true);
     const {order,plant}=stored(),prior=proofsFor(order,plant);
-    const value=validateProofs(b.value,plant,swissDay(new Date(clock())));
-    applySignatures(db,current,clock,order,plant,prior,value,b);
+    applySignatures(db,writer,clock,order,plant,prior,value,b);
+    const index=order.plants.indexOf(plant);
+    order.proofEdits=order.plants.map((_,i)=>(order.proofEdits?.[i]||0)+Number(i===index));
+    if(archive.length||prior.versions)value.versions={...prior.versions};
+    for(const file of archive){
+     addProofFile(db,writer.company.id,id,plant.id,file);
+     value.versions[file.kind]=file.version+1;
+    }
     order.plantProofs=order.plants.map(p=>p.id===plant.id?value:proofsFor(order,p));
     const saved=write(current,'orders',id,order);
     audit(db,current.user.id,current.company.id,'order.proofsSaved',id);

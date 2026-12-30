@@ -1,5 +1,5 @@
 import {confirmMessage as confirm} from '../ui/locale-text.mjs';
-import {api} from './client.mjs';
+import {api,account} from './client.mjs';
 import {numberTitles,documentDefaults,eligible,formatDocumentNumber,scoped,validateNumberSetting} from './number-format.mjs';
 import {leaderText} from './project-leader-picker.mjs';
 import {swissDay} from './model.mjs';
@@ -19,14 +19,86 @@ export async function mountDocumentSettings(root){
  try{
   let saved=await api('/company/document-settings');
   if(!root.isConnected)return;
-  let kind=saved.editable[0],draft=structuredClone(saved.value),selected='',timer,sequence=0,dirty=false;
+  let layout=structuredClone(saved.layout),sample='offer';
+  let kind=layout&&new URLSearchParams(location.search).get('view')==='layout'?'layout':saved.editable[0],draft=structuredClone(saved.value),selected='',timer,sequence=0,dirty=false;
   const inactive=()=>!root.isConnected;
   const render=()=>{
+   const tabs=`<div role="group" class="number-tabs" aria-label="Dokumenttyp">${[...(layout?['layout']:[]),...saved.editable].map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${k==='layout'?'Firmenvorlagen':titles[k]}</button>`).join('')}</div>`;
+   const actions=`<div class="number-actions"><button class="primary" type="submit">Vorlagen speichern</button>
+    <button type="button" data-reload>Neu laden</button><span role="status" data-status>${dirty?'Ungespeicherte Änderungen':''}</span></div>`;
    const s=draft[kind],optional=['report','customer','plant'].includes(kind);
+   if(kind==='layout'){
+    ++sequence;clearTimeout(timer);
+    root.innerHTML=tabs+`<form id="documentSettingsForm">
+     <div class="layout-grid">
+      <section class="card layout-settings">
+       <h2>Briefkopf & Gestaltung</h2>
+       <div class="grid">
+        <label>Akzentfarbe<input type="color" name="accent" value="${layout.accent}"></label>
+        ${pick('font','Schriftart',[['open-sans','Open Sans'],['lato','Lato']],layout.font)}
+        ${pick('logoSide','Logoposition',[['left','Links'],['right','Rechts']],layout.logoSide)}
+        <label>Logogrösse<input type="range" min="32" max="64" step="1" name="logoSize" value="${layout.logoSize}"></label>
+       </div>
+       <label>Zusatz in der Fusszeile<input name="footer" translate="no" maxlength="145" value="${esc(layout.footer)}"></label>
+       <p class="number-help">Logo, Adresse und MWST-Nummer stammen aus den Firmendaten.</p>
+       <h3>Bedingungen für neue Offerten</h3>
+       <div class="grid">
+        <label>Zahlungsbedingungen<textarea translate="no" name="payment" rows="3" maxlength="600">${esc(layout.payment)}</textarea></label>
+        <label>Lieferbedingungen<textarea translate="no" name="delivery" rows="3" maxlength="600">${esc(layout.delivery)}</textarea></label>
+       </div>
+       <p class="number-help">Die Bedingungen ergänzen den Schlusstext. Bestehende Aufträge behalten ihre Vorlage.</p>
+       <h3>Unterschrift & Firmenstempel</h3>
+       ${check('offerSignature','Bei Offerten nach Unterschrift fragen',layout.offerSignature)}
+       ${check('orderSignature','Bei Auftragsbestätigungen nach Unterschrift fragen',layout.orderSignature)}
+       ${check('stamp','Firmenstempel zur Unterschrift ergänzen',layout.stamp)}
+       <p class="number-help">Bei zugeteilter Projektleitung kann nur diese Person mit ihrer eigenen bestätigten Unterschrift unterzeichnen.</p>
+       <div class="layout-links"><a href="/portal.html?section=personal" target="_blank" rel="noopener">Meine Unterschrift</a><a href="/portal.html?section=${account.company.internalWorkspace?'personal':'company'}" target="_blank" rel="noopener">Firmenstempel</a></div>
+       ${actions}
+      </section>
+      <section class="card layout-sample">
+       <div class="layout-controls">${pick('sample','Live-Vorschau',[['offer','Offerte'],['order','Auftragsbestätigung'],['routine','Stücknachweis'],['design','Bauartnachweis'],['declaration','Konformitätserklärung']],sample)}
+        <button type="button" data-zoom>Vergrössern</button></div>
+       <div data-layout-paper aria-live="polite"></div>
+       <p class="number-help">Muster mit Beispieldaten. Die Vorschau reserviert keine Nummer.</p>
+      </section>
+     </div></form>`;
+    const paper=root.querySelector('[data-layout-paper]');
+    const preview=()=>{
+     const seq=++sequence;
+     clearTimeout(timer);
+     timer=setTimeout(async()=>{
+      try{
+       const {layoutPreview}=await import('./layout-preview.mjs');
+       const pages=await layoutPreview(sample,layout,draft);
+       if(!inactive()&&seq===sequence)paper.replaceChildren(...pages);
+      }catch(error){if(seq===sequence)paper.textContent=error.message;}
+     },115);
+    };
+    root.querySelector('[data-zoom]').onclick=()=>{
+     const modal=document.createElement('dialog');
+     modal.className='layout-zoom';modal.dataset.uiText='';
+     modal.innerHTML='<button type="button">Schliessen</button>';
+     document.body.append(modal);
+     const parent=paper.parentNode;
+     modal.append(paper);modal.onclose=()=>{parent.insertBefore(paper,parent.lastElementChild);modal.remove();};
+     modal.querySelector('button').onclick=()=>modal.close();modal.showModal();
+    };
+    wire(root.querySelector('form'),root.querySelector('[data-status]'));
+    root.querySelector('form').oninput=event=>{
+     const input=event.target,key=input.name;
+     if(key==='sample')sample=input.value;
+     else if(Object.hasOwn(layout,key)){
+      layout[key]=input.type==='range'?Number(input.value):input.type==='checkbox'?input.checked:input.value;
+      dirty=true;root.querySelector('[data-status]').textContent='Ungespeicherte Änderungen';
+     }
+     preview();
+    };
+    preview();return;
+   }
    const leaders=saved.leaders.filter(l=>eligible(s,l));
    if(!leaders.some(l=>l.id===selected))selected=leaders[0]?.id||'';
    const active=s.enabled;
-   root.innerHTML=`<div role="group" class="number-tabs" aria-label="Dokumenttyp">${saved.editable.map(k=>`<button type="button" data-kind="${k}" aria-pressed="${k===kind}">${titles[k]}</button>`).join('')}</div>
+   root.innerHTML=tabs+`
    <form id="documentSettingsForm">
    <div class="number-layout">
     <section class="card number-config">
@@ -60,8 +132,7 @@ export async function mountDocumentSettings(root){
      <p class="number-help" data-check></p>
     </section>
    </div>
-   <div class="number-actions"><button class="primary" type="submit">Vorlagen speichern</button>
-    <button type="button" data-reload>Neu laden</button><span role="status" data-status>${dirty?'Ungespeicherte Änderungen':''}</span></div>
+   ${actions}
    <p class="number-help">Bestehende Nummern und Texte bleiben erhalten. Die Vorschau reserviert keine Nummer.</p></form>`;
    const form=root.querySelector('form'),status=root.querySelector('[data-status]');
    const el=name=>form.elements.namedItem(name);
@@ -96,7 +167,7 @@ export async function mountDocumentSettings(root){
     },180);
    };
    preview();
-   root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render();});
+   wire(form,status);
    form.oninput=event=>{
     const input=event.target,key=input.name;
     if(!key)return;
@@ -120,12 +191,15 @@ export async function mountDocumentSettings(root){
      render();root.querySelector(`[name="${key}"]`)?.focus({preventScroll:true});
     }else if(!['intro','closing'].includes(key))preview();
    };
+  };
+  function wire(form,status){
+   root.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render();});
    form.onsubmit=async event=>{
     event.preventDefault();root.inert=true;
     try{
-     const result=await api('/company/document-settings',{method:'PUT',body:{value:draft,revision:saved.revision}});
+     const result=await api('/company/document-settings',{method:'PUT',body:{value:draft,revision:saved.revision,layout}});
      if(inactive())return;
-     saved={...saved,...result};draft=structuredClone(saved.value);dirty=false;render();
+     saved={...saved,...result};layout=structuredClone(saved.layout);if(layout)account.company.profile.documentLayout=layout;draft=structuredClone(saved.value);dirty=false;render();
      root.querySelector('[data-status]').textContent='Dokumentvorlagen gespeichert.';
     }catch(error){status.textContent=error.message;}
     finally{root.inert=false;}

@@ -164,5 +164,6 @@ export function proofStatus(forms,plant){
 export function orderProofStatus(order){
  const list=(order.plants||[]).map(plant=>proofStatus(proofsFor(order,plant),plant));
  const missing=proofKinds.filter(k=>list.some(s=>!s[k].complete));
- return {missing,open:list.reduce((n,s)=>n+proofKinds.filter(k=>!s[k].complete).length,0),failed:list.some(s=>s.routine.failed||s.design.failed)};
+ const unsigned=list.reduce((n,s)=>n+proofKinds.filter(k=>s[k].complete&&!s[k].signed).length,0);
+ return {missing,unsigned,open:list.reduce((n,s)=>n+proofKinds.filter(k=>!s[k].complete).length,0),failed:list.some(s=>s.routine.failed||s.design.failed)};
 }
