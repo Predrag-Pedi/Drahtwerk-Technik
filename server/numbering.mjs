@@ -5,6 +5,8 @@ import {checkLeaderNumbers,leadersFor} from './project-leaders.mjs';
 
 const normal=value=>String(value??'').trim().toLowerCase();
 function usedNumbers(db,company,kind){
+ // Type numbers only exist as permanent reservations, never as manual order numbers.
+ if(kind==='plant')return new Set();
  const rows=kind==='offer'
   ? db.prepare("SELECT data FROM records WHERE company_id=? AND area='offers' AND id='offers'").get(company)
   : null;
@@ -73,25 +75,41 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
    leader=leadersFor(db,company).find(l=>l.id===leaderId);
    if(!leader)fail(400,'Projektleiter ist nicht mehr verfügbar. Bitte neu wählen.');
   }
-  const {scope,results}=calculate(company,kind,setting,leader,1,setting.fromOffer?offer:null);
-  if(!results.length)fail(409,'Nummernkreis ausgeschöpft. Bitte in den Dokumentvorlagen mehr Stellen wählen.');
-  const {serial,number}=results[0];
-  db.prepare('INSERT INTO document_numbers(company_id,kind,number,document_id) VALUES (?,?,?,?)').run(company,kind,number,id);
-  db.prepare('INSERT INTO number_details(company_id,kind,document_id,scope,serial,leader_id) VALUES (?,?,?,?,?,?)').run(company,kind,id,scope,serial,leader?.id||null);
+  return assign(s,config,kind,[id],leader,setting.fromOffer?offer:null)[0];
+ }
+ // Only called for the freshly generated plant IDs inside the conversion transaction.
+ function numberPlants(s,plants,leaderId){
+  const config=settings(s.company.id).value;
+  if(!config.plant.enabled)return;
+  const leader=resolveLeader(db,s.company.id,config.plant,leaderId);
+  const numbers=assign(s,config,'plant',plants.map(p=>p.id),leader);
+  plants.forEach((plant,i)=>{plant.typeNumber=numbers[i];});
+ }
+ function assign(s,config,kind,ids,leader,source){
+  const company=s.company.id,setting=config[kind];
+  const {scope,results}=calculate(company,kind,setting,leader,ids.length,source);
+  if(results.length!==ids.length)fail(409,'Nummernkreis ausgeschöpft. Bitte in den Dokumentvorlagen mehr Stellen wählen.');
+  const reserve=db.prepare('INSERT INTO document_numbers(company_id,kind,number,document_id) VALUES (?,?,?,?)');
+  const details=db.prepare('INSERT INTO number_details(company_id,kind,document_id,scope,serial,leader_id) VALUES (?,?,?,?,?,?)');
+  results.forEach(({serial,number},i)=>{
+   reserve.run(company,kind,number,ids[i]);
+   details.run(company,kind,ids[i],scope,serial,leader?.id||null);
+  });
   if(!setting.fromOffer){
-   if(scope)db.prepare('INSERT INTO document_series VALUES (?,?,?,?) ON CONFLICT(company_id,kind,scope) DO UPDATE SET next=excluded.next').run(company,kind,scope,serial+1);
-   else setting.next=serial+1;
+   const next=results.at(-1).serial+1;
+   if(scope)db.prepare('INSERT INTO document_series VALUES (?,?,?,?) ON CONFLICT(company_id,kind,scope) DO UPDATE SET next=excluded.next').run(company,kind,scope,next);
+   else setting.next=next;
   }
   write(s,'documentSettings','settings',config);
-  return number;
+  return results.map(r=>r.number);
  }
  async function handle({req,res,s,method,path}){
-  const match=path.match(/^\/api\/company\/numbering\/(offer|order|customer|report)(\/preview)?$/);
+  const match=path.match(/^\/api\/company\/numbering\/(offer|order|customer|report|plant)(\/preview)?$/);
   if(!match)fail(404,'Unbekannter Nummernkreis.');
   const [,kind,preview]=match;
   const b=method==='POST'?await body(req,64000):null;
   const current=freshSession(req,s),company=current.company.id;
-  const setting=settings(company).value[kind];
+  const config=settings(company).value,setting=config[kind];
   if(preview&&method==='POST'){
    manager(current,kind);
    const draft=validateNumberSetting(kind,b.setting);
@@ -102,8 +120,9 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
   }
   requireArea(current,numberAreas[kind],true);
   if(method==='GET'){
-   const choose=setting.enabled&&setting.mode!=='plain';
-   const leaders=choose?leadersFor(db,company).filter(l=>eligible(setting,l)):
+   const required=(kind==='order'?[setting,config.plant]:[setting]).filter(v=>v.enabled&&v.mode!=='plain');
+   const choose=required.length>0;
+   const leaders=choose?leadersFor(db,company).filter(l=>required.every(v=>eligible(v,l))):
     ['offer','order'].includes(kind)?leadersFor(db,company):[];
    return json(res,{enabled:setting.enabled,choose,leaders,fromOffer:setting.fromOffer});
   }
@@ -117,7 +136,7 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
   }
   fail(405,'Methode nicht erlaubt.');
  }
- return {allocate,handle};
+ return {allocate,numberPlants,handle};
 }
 
 // Validate submitted numbers at the write boundary, including older browser tabs.

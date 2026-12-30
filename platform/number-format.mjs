@@ -1,12 +1,13 @@
-export const numberAreas={offer:'offers',order:'orders',report:'reports',customer:'customers'};
-export const numberTitles={offer:'Offerte',order:'Auftrag',report:'Regierapport',customer:'Kunde'};
-const optional=kind=>kind==='report'||kind==='customer';
+export const numberAreas={offer:'offers',order:'orders',report:'reports',customer:'customers',plant:'orders'};
+export const numberTitles={offer:'Offerte',order:'Auftrag',report:'Regierapport',customer:'Kunde',plant:'Typennummer'};
+const optional=kind=>kind==='report'||kind==='customer'||kind==='plant';
 const base=prefix=>({prefix,digits:5,includeYear:false,yearDigits:4,separator:'-',annual:false,mode:'plain',next:1,enabled:true,fromOffer:false,intro:'',closing:''});
 export const documentDefaults=()=>({
  offer:{...base('AN-'),intro:'Wir offerieren Ihnen die nachfolgend beschriebenen Schaltanlagen.'},
  order:{...base('AU-'),intro:'Vielen Dank für Ihren Auftrag. Wir bestätigen Ihnen die folgenden Leistungen gemäss Ihrer Bestellung.'},
  report:{...base('RR-'),enabled:false},
- customer:{...base('KD-'),enabled:false}
+ customer:{...base('KD-'),enabled:false},
+ plant:{...base('T-'),enabled:false}
 });
 export function settingsWithDefaults(saved){
  const out=documentDefaults();
@@ -39,6 +40,7 @@ export function validateNumberSetting(kind,raw){
 }
 export function validateDocumentSettings(input,previous=documentDefaults()){
  const result={};
+ previous=settingsWithDefaults(previous);
  for(const kind of Object.keys(numberAreas)){
   const raw=input?.[kind];
   if(!raw&&!optional(kind))invalid('Vorlagen für Offerten und Aufträge erforderlich.');

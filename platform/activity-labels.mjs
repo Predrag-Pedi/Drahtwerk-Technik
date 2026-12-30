@@ -16,6 +16,7 @@ export const actionLabels={
  'login':'Angemeldet',
  'offers.leader':'Projektleitung Offerte',
  'order.created':'Auftrag erstellt',
+ 'order.proofsSaved':'Anlagennachweise gespeichert',
  'order.updated':'Auftrag geändert',
  'orders.leader':'Projektleitung Auftrag',
  'password.changed':'Passwort geändert',

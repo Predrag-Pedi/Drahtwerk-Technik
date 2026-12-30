@@ -377,3 +377,91 @@ test('Company admins see a low series and the effect of losing their only eligib
  assert.match((await team()).data.warnings[0],/Kein aktiver Projektleiter/);
  assert.equal((await request('/api/company/project-view/offers')).data.scope,'all');
 });
+
+test('Optional type series is only consumed by conversion, once per plant and once per Swiss year',async t=>{
+ const {request,configure,order,add,newYear,db,leaders}=await setup(t);await leaders();
+ const count=()=>db.prepare("SELECT count(*) AS n FROM document_numbers WHERE kind='plant'").get().n;
+ const legacy=await order();
+ assert.equal(legacy.status,201);
+ assert.equal(legacy.data.value.plants[0].typeNumber,undefined);
+ assert.equal(legacy.data.value.plantProofs.length,1);
+ assert.equal(count(),0);
+ const setting={enabled:true,prefix:'TAG/',includeYear:true,yearDigits:2,separator:'-',digits:3,annual:true,next:4};
+ assert.equal((await configure({plant:setting})).status,200);
+ const preview=await request('/api/company/numbering/plant/preview','POST',{setting},'admin');
+ assert.deepEqual(preview.data.next,['TAG/26-004','TAG/26-005','TAG/26-006']);
+ assert.equal((await request('/api/company/numbering/plant','POST',{id:'invented'})).status,405);
+ assert.equal((await order()).data.value.plants[0].typeNumber,undefined);
+ const q=fixture('multiple');
+ q.plants.push({...structuredClone(q.plants[0]),id:'B',name:'UV'});
+ q.plants[0].typeNumber='client number';
+ q.plantProofs=[{declaration:{confirmed:true}}];
+ add(q);
+ assert.equal(count(),0);
+ const results=await Promise.all([order(q),order(q)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,201]);
+ for(const {data:{value}} of results){
+  assert.deepEqual(value.plants.map(p=>p.typeNumber),['TAG/26-004','TAG/26-005']);
+  assert.deepEqual(value.plantProofs.map(f=>f.plantId),value.plants.map(p=>p.id));
+  assert.ok(value.plantProofs.every(f=>f.declaration.confirmed===false&&f.routine.rows.every(r=>r.result==='open')));
+ }
+ assert.equal(count(),2);
+ newYear();
+ assert.equal((await order(add(fixture('next')))).data.value.plants[0].typeNumber,'TAG/27-004');
+ assert.equal((await configure({plant:{enabled:false}})).status,200);
+ assert.equal((await order(add(fixture('off')))).data.value.plants[0].typeNumber,undefined);
+ assert.equal(count(),3);
+});
+
+test('Plant series can require a leader separately and rolls back the entire order if exhausted',async t=>{
+ const {leaders,order,add,configure,request,db}=await setup(t);
+ await leaders();
+ assert.equal((await configure({plant:{...byLeader,enabled:true,prefix:'T.',next:9,digits:1}})).status,200);
+ assert.equal((await request('/api/company/numbering/order')).data.choose,true);
+ const q=fixture('two');
+ q.plants.push({...q.plants[0],id:'other'});
+ add(q);
+ assert.equal((await order(q,'')).status,400);
+ assert.equal((await order(q)).status,409);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM document_numbers WHERE kind IN ('order','plant')").get().n,0);
+ const single=await order();
+ assert.equal(single.status,201);
+ assert.equal(single.data.value.plants[0].typeNumber,'T.0100.1009');
+ assert.equal(single.data.value.number,'AU-00001');
+});
+
+test('Proofs use order rights, isolate plants, block stale data and leave commercial terms unchanged',async t=>{
+ const {order,add,request,configure,db}=await setup(t);
+ await configure({plant:{enabled:true}});
+ const q=fixture('plants');
+ q.plants.push({...q.plants[0],id:'uv',name:'UV'});add(q);
+ const {data:{id,value:original,revision}}=await order(q,'');
+ const path='/api/company/orders/'+id+'/proofs';
+ const value=structuredClone(original.plantProofs[0]),plantId=value.plantId;
+ value.routine.rows[0].result='fail';
+ value.routine.notes='Privater Prüfvermerk';
+ const body={revision,plantId,value};
+ assert.equal((await request(path,'PATCH',body,'reader')).status,403);
+ assert.equal((await request(path,'PATCH',body,'other')).status,404);
+ assert.equal((await request(path,'PATCH',{...body,plantId:'no'})).status,404);
+ assert.equal((await request(path,'PATCH',{...body,plantId:original.plants[1].id})).status,400);
+ const [a,b]=await Promise.all([request(path,'PATCH',body),request(path,'PATCH',body)]);
+ assert.deepEqual([a.status,b.status].sort(),[200,409]);
+ const saved=[a,b].find(r=>r.status===200).data;
+ assert.deepEqual(saved.value.plants,original.plants);
+ assert.deepEqual(saved.value.plantProofs[1],original.plantProofs[1]);
+ assert.deepEqual(saved.value.plantProofs[0],value);
+ const preview={plantId,revision:saved.revision,kind:'all'};
+ assert.equal((await request(path+'/preview','POST',{...preview,revision},'reader')).status,409);
+ assert.equal((await request(path+'/preview','POST',preview,'other')).status,404);
+ const file=await request(path+'/preview','POST',preview,'reader');
+ assert.equal(file.status,200);
+ assert.equal(Buffer.from(file.data.pdf,'base64').subarray(0,4).toString(),'%PDF');
+ const history=db.prepare("SELECT details FROM tool_changes WHERE tool='orders' AND record_key=?").get(id);
+ assert.match(history.details,/Stücknachweis/);assert.doesNotMatch(history.details,/Privater Prüfvermerk/);
+ const updated=await request('/api/company/orders/'+id,'PATCH',{revision:saved.revision,value:{status:'progress',plantProofs:[],plants:[]}});
+ assert.deepEqual(updated.data.value.plantProofs,saved.value.plantProofs);
+ const deletion={id,revision:updated.data.revision};
+ const denied=await request('/api/company/recycle/orders','DELETE',deletion,'writer',{'Content-Length':Buffer.byteLength(JSON.stringify(deletion))});
+ assert.equal(denied.status,409);assert.match(denied.data.error,/Mängel/);
+});

@@ -4,10 +4,11 @@ import {receiveMaterials} from '../platform/material-model.mjs';
 import {randomUUID} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {audit} from './db.mjs';
-import {fail,text} from './security.mjs';
+import {fail,text,rateLimit} from './security.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 import {swissDay} from '../platform/model.mjs';
 import {validateOffer,totals} from '../offerten/core.mjs';
+import {newProofs,proofKinds,proofsFor,validateProofs} from '../platform/proof-model.mjs';
 import {validateOrderUpdate} from '../platform/document-model.mjs';
 import {numberAreas,settingsWithDefaults,validateDocumentSettings} from '../platform/number-format.mjs';
 import {numberingService} from './numbering.mjs';
@@ -124,9 +125,62 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     if(!snapshot.customer.trim()||!snapshot.number.trim()||!snapshot.plants.some(p=>p.parts.some(t=>t.items.some(i=>i.qty>0))))fail(400,'Kunde, Offertennummer und mindestens eine Position mit Menge ausfüllen.');
     const id=randomUUID(),config=settings(current.company.id).value.order;
     const value={...snapshot,id,documentType:'order',draft:true,status:'open',number:numbering.allocate(current,'order',id,b.leaderId,source),date:swissDay(new Date(clock())),validUntil:'',sourceOfferId:sourceId,sourceOfferNumber:source.number,sourceOfferDate:source.date,sourceOfferSnapshot:structuredClone(source),companyProfile:structuredClone(current.company.profile||{}),intro:config.intro,closing:source.closing||config.closing,deliveryDate:'',reference:'',internalNotes:'',createdAt:new Date(clock()).toISOString()};
+    numbering.numberPlants(current,value.plants,b.leaderId);
+    value.plantProofs=value.plants.map(plant=>newProofs(value,plant));
     value.inventory=inventory.bookOrder(current,value);
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
+  }
+  const proofs=path.match(/^\/api\/company\/orders\/([^/]+)\/proofs(\/preview)?$/);
+  if(proofs){
+   const [,id,preview]=proofs;
+   if(!preview&&method==='GET'){
+    requireArea(s,'orders');
+    const row=record(s.company.id,'orders',id);
+    if(!row)fail(404,'Auftrag nicht gefunden.');
+    return json(res,{revision:row.revision});
+   }
+   if(method!==(preview?'POST':'PATCH'))fail(405,'Methode nicht erlaubt.');
+   requireArea(s,'orders',!preview);
+   const b=await body(req,preview?4096:256*1024),current=freshSession(req,s);
+   requireArea(current,'orders',!preview);
+   const stored=()=>{
+    const row=record(current.company.id,'orders',id);
+    if(!row)fail(404,'Auftrag nicht gefunden.');
+    if(row.revision!==b.revision)fail(409,'Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
+    const order=JSON.parse(row.data);
+    const plant=order.plants.find(p=>p.id===b.plantId);
+    if(!plant)fail(404,'Anlage nicht gefunden.');
+    return {order,plant};
+   };
+   if(preview){
+    const {order,plant}=stored();
+    if(![...proofKinds,'all'].includes(b.kind))fail(400,'Unbekannter Nachweis.');
+    rateLimit(db,'doc-preview:'+current.user.id,90);
+    let pdf;
+    try{
+     const {proofPdf}=await import('./document-pdf.mjs');
+     pdf=await proofPdf(order,plant,b.kind);
+    }catch(error){
+     if(['ERR_MODULE_NOT_FOUND','MODULE_NOT_FOUND','ERR_DLOPEN_FAILED'].includes(error.code)||error.message?.includes('native binding'))
+      fail(503,'PDF-Dienst nicht installiert. Bitte die Serverinstallation prüfen.');
+     fail(422,'PDF konnte nicht erstellt werden. Bitte Firmenlogo und Dokumentumfang prüfen.');
+    }
+    if(pdf.length>10*1024*1024)fail(413,'Das PDF ist grösser als 10 MB.');
+    requireArea(freshSession(req,current),'orders');
+    stored(); // Never return a superseded declaration after an asynchronous render.
+    return json(res,{pdf:pdf.toString('base64')});
+   }
+   return json(res,atomic(()=>{
+    const {order,plant}=stored(),prior=proofsFor(order,plant);
+    const value=validateProofs(b.value,plant,swissDay(new Date(clock())));
+    if(value.declaration.confirmed&&!isDeepStrictEqual(prior,value)&&b.release!==true)
+     fail(409,'Die Konformitätserklärung muss nach Änderungen erneut freigegeben werden.');
+    order.plantProofs=order.plants.map(p=>p.id===plant.id?value:proofsFor(order,p));
+    const saved=write(current,'orders',id,order);
+    audit(db,current.user.id,current.company.id,'order.proofsSaved',id);
+    return {id,...saved};
+   }));
   }
   const order=path.match(/^\/api\/company\/orders\/([^/]+)$/);
   if(order&&method==='PATCH'){
