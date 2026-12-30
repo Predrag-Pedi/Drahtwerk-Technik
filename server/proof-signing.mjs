@@ -13,16 +13,28 @@ function collect(db,company){
   AND NOT EXISTS (SELECT 1 FROM proof_seals WHERE company_id=proof_images.company_id AND signature=proof_images.id)
   AND NOT EXISTS (SELECT 1 FROM proof_seals WHERE company_id=proof_images.company_id AND stamp=proof_images.id)`).run(company);
 }
-export function retireProofImage(db,company,user){
- const slot=user===null?'stamp':'user:'+user;
+function retireSlot(db,company,slot){
  if(db.prepare('UPDATE proof_images SET slot=NULL WHERE company_id=? AND slot=?').run(company,slot).changes)collect(db,company);
+}
+export function retireProofImage(db,company,user){
+ retireSlot(db,company,'user:'+user);
+ retireSlot(db,company,'pending:'+user);
+}
+
+// The company directory only needs the status. No images or approval tokens.
+export function employeeSignatureStates(db,s,employees){
+ if(s.user.role!=='admin'||s.support||s.permissions.orders!=='write')return employees;
+ const slots=new Set(db.prepare('SELECT slot FROM proof_images WHERE company_id=? AND slot IS NOT NULL')
+  .all(s.company.id).map(row=>row.slot));
+ return employees.map(user=>({...user,signatureState:slots.has('pending:'+user.id)?'pending':slots.has('user:'+user.id)?'active':'none'}));
 }
 function allowed(s,stamp=false){
  if(s.support||stamp&&!['admin','developer'].includes(s.user.role))fail(403,'Keine Berechtigung für diese Aktion.');
 }
 function versions(db,s){
  const query=db.prepare('SELECT id FROM proof_images WHERE company_id=? AND slot=?');
- return {signature:query.get(s.company.id,'user:'+s.user.id)?.id||null,stamp:query.get(s.company.id,'stamp')?.id||null};
+ const pending=query.get(s.company.id,'pending:'+s.user.id);
+ return {signature:query.get(s.company.id,'user:'+s.user.id)?.id||null,stamp:query.get(s.company.id,'stamp')?.id||null,...(pending?{pending:true}:{})};
 }
 
 // The client re-encodes PNG/JPEG/WebP as a compact PNG. Bound the bitmap
@@ -47,27 +59,63 @@ async function normalizedImage(data){
  if(image.length>700000)fail(413,'Das Bild ist zu gross. Bitte enger zuschneiden.');
  return image;
 }
-export async function imageRequest({db,s,req,method,kind,body,freshSession,requireArea,atomic}){
- const stamp=kind==='stamp';
- requireArea(s,'orders',true);allowed(s,stamp);
+function checkEmployee(db,s,id){
+ if(s.user.role!=='admin'||id===s.user.id)fail(403,'Keine Berechtigung für diese Aktion.');
+ if(!db.prepare("SELECT 1 FROM users WHERE id=? AND company_id=? AND enabled=1 AND deleted_at IS NULL AND role!='developer'")
+  .get(id,s.company.id))fail(404,'Benutzer nicht gefunden.');
+}
+const conflict=()=>fail(409,'Die Vorlage wurde inzwischen geändert. Bitte neu laden.');
+
+export async function imageRequest({db,s,req,method,kind,employee,body,freshSession,requireArea,atomic}){
+ const stamp=kind==='stamp',proposal=kind==='proposals';
+ function check(session){
+  requireArea(session,'orders',true);
+  allowed(session,stamp);
+  if(proposal)checkEmployee(db,session,employee);
+ }
+ check(s);
  if(!kind&&method==='GET')return versions(db,s);
- if(!kind||!['GET','PUT'].includes(method))fail(405,'Methode nicht erlaubt.');
- const slot=stamp?'stamp':'user:'+s.user.id;
- const template=()=>db.prepare('SELECT id,image FROM proof_images WHERE company_id=? AND slot=?').get(s.company.id,slot)??{id:null,image:null};
+ const review=method==='PATCH'&&kind==='signature';
+ if(!kind||!review&&!['GET','PUT'].includes(method))fail(405,'Methode nicht erlaubt.');
+ const company=s.company.id,user=s.user.id;
+ const slot=proposal?'pending:'+employee:stamp?'stamp':'user:'+user;
+ const idOf=key=>db.prepare('SELECT id FROM proof_images WHERE company_id=? AND slot=?').get(company,key)?.id??null;
+ const picture=key=>db.prepare('SELECT id,image FROM proof_images WHERE company_id=? AND slot=?').get(company,key);
+ function template(){
+  // Admins can withdraw their company's proposal, never retrieve a colleague's scan.
+  if(proposal)return {id:idOf(slot),active:Boolean(idOf('user:'+employee))};
+  const current=picture(slot)??{id:null,image:null};
+  const pending=!stamp&&picture('pending:'+user);
+  if(pending)current.proposal=pending;
+  return current;
+ }
  if(method==='GET')return template();
- const b=await body(req,710000);
- rateLimit(db,'proof-image:'+s.user.id,30);
- const image=b.image===null?null:await normalizedImage(b.image);
+ const b=await body(req,review?2048:710000);
+ rateLimit(db,'proof-image:'+user,30);
+ const image=review||b.image===null?null:await normalizedImage(b.image);
  const current=freshSession(req,s);
- requireArea(current,'orders',true);allowed(current,stamp);
  return atomic(()=>{
-  if(template().id!==b.id)fail(409,'Die Vorlage wurde inzwischen geändert. Bitte neu laden.');
-  retireProofImage(db,s.company.id,stamp?null:s.user.id);
-  if(image){
-   if(companyStorageBytes(db,s.company.id)+image.length>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');
-   db.prepare('INSERT INTO proof_images(company_id,id,slot,image) VALUES (?,?,?,?)').run(s.company.id,randomUUID(),slot,image);
+  check(current);
+  if(idOf(slot)!==b.id)conflict();
+  if(review){
+   const pending='pending:'+user;
+   if(!b.proposalId||idOf(pending)!==b.proposalId)conflict();
+   if(typeof b.accept!=='boolean')fail(400,'Ungültiger Status.');
+   if(b.accept){
+    // Promote the exact version the owner inspected. Old signed PDFs keep their references.
+    retireSlot(db,company,slot);
+    db.prepare('UPDATE proof_images SET slot=? WHERE company_id=? AND slot=? AND id=?').run(slot,company,pending,b.proposalId);
+   }else retireSlot(db,company,pending);
+   audit(db,user,company,b.accept?'user.signatureAccepted':'user.signatureDeclined',user);
+   return template();
   }
-  audit(db,s.user.id,s.company.id,'proof.'+kind+(image?'Saved':'Removed'));
+  retireSlot(db,company,slot);
+  if(image){
+   if(companyStorageBytes(db,company)+image.length>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');
+   db.prepare('INSERT INTO proof_images(company_id,id,slot,image) VALUES (?,?,?,?)').run(company,randomUUID(),slot,image);
+  }
+  if(proposal)audit(db,user,company,image?'user.signatureProposed':'user.signatureWithdrawn',employee);
+  else audit(db,user,company,'proof.'+kind+(image?'Saved':'Removed'));
   return template();
  });
 }

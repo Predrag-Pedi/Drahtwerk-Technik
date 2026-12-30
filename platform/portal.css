@@ -350,8 +350,20 @@
 
 .portal-page .proof-template { align-self:start; }
 .portal-page section > .proof-template { margin-top:20px; }
-.portal-page .proof-template img { width:100%; max-width:340px; height:112px; object-fit:contain; background:white; border:1px solid var(--theme-line,#d6e2ef); padding:8px; border-radius:8px; margin-bottom:12px; }
-.portal-page .proof-template input { display:block; max-width:100%; margin-top:6px; }
+.portal-page .proof-template img { width:100%; max-width:340px; height:112px; object-fit:contain; background:repeating-conic-gradient(#fff 0 25%,#eaf0f5 0 50%) 0 0 / 16px 16px; border:1px solid var(--theme-line,#d6e2ef); padding:8px; border-radius:8px; margin-bottom:12px; box-sizing:border-box; }
+.portal-page .proof-template input[type=file] { display:block; max-width:100%; margin-top:6px; }
 .portal-page .proof-template div { display:flex; flex-wrap:wrap; gap:8px; }
 .portal-page .proof-template [hidden], .portal-page .proof-template [role=status]:empty { display:none; }
 .portal-page .proof-template [role=status] { font-size:.9rem; margin-bottom:0; }
+
+.portal-page .proof-template .proof-clean:not([hidden]) { display:flex; align-items:center; gap:10px; margin:12px 0; }
+.portal-page .proof-template .proof-clean input { margin:0; min-height:20px; }
+.portal-page .proof-template .proof-caption { margin-bottom:6px; font-size:.88rem; font-weight:650; }
+.portal-page .proof-template .proof-review { padding:16px; background:var(--theme-inset,#f3f7fc); border:1px solid var(--theme-line,#d6e2ef); border-radius:12px; margin-bottom:20px; }
+.portal-page .proof-template .proof-review h3 { margin:0; font-size:1rem; }
+.portal-page .proof-template .proof-admin-state { color:var(--theme-muted,#46617a); font-size:.9rem; }
+.portal-page #editor .proof-template { margin:0; padding:0; border:none; box-shadow:none; }
+.portal-page #editor .proof-template h2 { font-size:1.12rem; }
+.portal-page [data-signature-state] { font-size:.8rem; color:var(--theme-muted,#46617a); }
+.portal-page [data-signature-state=pending] { color:var(--theme-warning,#824009); font-weight:650; }
+.portal-page [data-signature-state=active] { color:var(--theme-teal,#096148); }
