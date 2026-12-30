@@ -1,3 +1,4 @@
+import {bindFiles} from './filing-files.mjs';
 import {deliveryConflict} from './document-layout.mjs';
 import {mountRecycle,confirmTrash,watchList} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
@@ -104,6 +105,7 @@ function showProofs(d){
  });
 }
 function openDocument(d,button){
+ bindFiles($('projectFiles'),'orders',d.id);
  rememberDocument('orders',d.id);
  changeNotice($('projectOwner'),'orders',d.id);
  selected=d;dirty=false;orderConflict=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';

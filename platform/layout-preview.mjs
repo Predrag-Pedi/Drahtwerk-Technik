@@ -1,6 +1,6 @@
 import {companyProfile} from './client.mjs';
 import {offer,plant} from '../offerten/core.mjs?v=20261111-16';
-import {renderOfferPages} from '../offerten/offer-pdf.mjs';
+import {renderOfferPages,renderReportPages} from '../offerten/offer-pdf.mjs';
 import {renderProofPages} from './proof-pages.mjs';
 import {newProofs,proofKinds,methodsFor,checks} from './proof-model.mjs';
 import {offerConditions} from './document-layout.mjs';
@@ -32,6 +32,12 @@ export async function layoutPreview(kind,layout,templates){
     return canvas;
    };
   }
+  if(kind==='report')return renderReportPages({...d,number:'RR-2027-0041',orderNumber:'AU-0100-100000',
+   customerAddress:d.recipientAddress,employee:'SchaltBase Demo',location:'Werkhalle · Hauptverteilung',intro:'',status:'draft',
+   work:[{employee:'SchaltBase Demo',date:d.date,activity:'Abgänge verdrahtet und beschriftet',hours:3.5},
+    {employee:'SchaltBase Demo',date:d.date,activity:'Funktion geprüft und dokumentiert',hours:1.25}],
+   materials:[{article:'K-02',description:'Durchgangsklemme 2,5 mm²',unit:'Stk.',quantity:12}],
+   completed:true,notes:'Funktionskontrolle gemeinsam durchgeführt.',travelHours:.75,km:34,expenses:18},env);
   return renderOfferPages(d,'detail',env);
  }
  const forms=newProofs(d,p);d.plantProofs=[forms];

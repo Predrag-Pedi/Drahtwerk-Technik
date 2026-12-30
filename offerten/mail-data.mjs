@@ -11,7 +11,7 @@ export function mailFields(doc,profile){
  const order=doc.documentType==='order',title=documentTitle(doc);
  const subject=[title,doc.project].filter(Boolean).join(' – ').replace(/\s+/g,' ').trim().slice(0,200).toWellFormed();
  const greeting=doc.contact?'Guten Tag '+doc.contact:'Guten Tag';
- const intro=order?'Vielen Dank für Ihren Auftrag. Im Anhang erhalten Sie unsere Auftragsbestätigung.':'Vielen Dank für Ihre Anfrage. Im Anhang erhalten Sie unsere Offerte.';
+ const intro=doc.documentType==='report'?'Im Anhang erhalten Sie unseren Regierapport zu den ausgeführten Arbeiten.':order?'Vielen Dank für Ihren Auftrag. Im Anhang erhalten Sie unsere Auftragsbestätigung.':'Vielen Dank für Ihre Anfrage. Im Anhang erhalten Sie unsere Offerte.';
  const message=[greeting,intro,'Bei Fragen stehen wir Ihnen gerne zur Verfügung.','Freundliche Grüsse'+(profile.name?'\n'+profile.name:'')].join('\n\n');
  return {to:(doc.customerEmail||'').trim(),subject,message};
 }

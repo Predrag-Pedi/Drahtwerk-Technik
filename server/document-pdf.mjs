@@ -1,5 +1,5 @@
 import {fileURLToPath} from 'node:url';
-import {renderOfferPages,a4} from '../offerten/offer-pdf.mjs';
+import {renderOfferPages,renderReportPages,a4} from '../offerten/offer-pdf.mjs';
 import {documentTitle} from '../offerten/document-data.mjs';
 
 let driver;
@@ -20,6 +20,9 @@ async function graphics(){
 // hosts without the optional native binding, including local offline copies.
 export async function documentPdf(doc,mode,profile,author={}){
  return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,{...env,...author}));
+}
+export async function reportPdf(report,profile,author={},print=false){
+ return renderPdf('Regierapport '+report.number,report.company||profile,env=>renderReportPages(report,{...env,...author}),print);
 }
 export async function proofPdf(order,plant,kind,images={},print=false){
  const {renderProofPages}=await import('../platform/proof-pages.mjs');

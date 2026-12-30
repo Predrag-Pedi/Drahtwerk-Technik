@@ -1,7 +1,7 @@
 import {offerPricing,offerText,priceMode,money} from './core.mjs?v=20261111-16';
 
 export const localDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('.'):value;
-export const documentName=d=>d.documentType==='order'?'Auftragsbestätigung':'Offerte';
+export const documentName=d=>d.documentType==='report'?'Regierapport':d.documentType==='order'?'Auftragsbestätigung':'Offerte';
 export const documentTitle=d=>[documentName(d),d.number].filter(Boolean).join(' ');
 export function attachmentName(d){
  const name=[documentTitle(d),d.project||d.customer].filter(Boolean).join(' - ');

@@ -49,3 +49,12 @@
 .report-order-link+small{display:block}
 
 @media screen and (max-height:600px){.report-editor-heading{position:relative;top:auto}}
+
+#reportConsent:not([hidden]){display:flex;gap:10px;align-items:center;border-radius:10px;padding:12px 14px;background:var(--theme-blue-soft,#eff5fd);font-weight:600}
+#reportConsent input{width:19px;flex:none;height:19px}
+@media print{
+ @page report{size:A4;margin:0}
+ body.suite-reports:has(.report-sheet),#reportPrint:has(.report-sheet){margin:0!important;padding:0!important;width:100%!important;page:report}
+ #reportPrint .report-sheet{page:report;display:block;width:209.9mm;height:296.8mm;break-after:page}
+ #reportPrint .report-sheet:last-child{break-after:auto}
+}

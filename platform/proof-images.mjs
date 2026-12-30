@@ -9,13 +9,14 @@ export const signatureStates={active:'Unterschrift aktiv',pending:'Bestätigung 
 
 export function mountProofImage(parent,kind,{employee,onChange}={}){
  const stamp=kind==='stamp',personal=kind==='signature',proposal=kind==='proposals';
- if(!canSign()||proposal&&(!canPrepareSignature()||!employee?.enabled||employee.id===account.user.id))return;
+ const reportOnly=(personal||stamp&&account?.user?.role==='admin')&&can('reports',true)&&!account?.support&&account?.company?.profile?.documentLayout?.reportSignature;
+ if(!canSign()&&!reportOnly||proposal&&(!canPrepareSignature()||!employee?.enabled||employee.id===account.user.id))return;
  const path=signingPath+'/'+kind+(proposal?'/'+encodeURIComponent(employee.id):'');
  const card=document.createElement('section');
  card.className='card proof-template';card.dataset.uiText='';
  const title=stamp?'Firmenstempel':personal?'Meine Unterschrift':'Unterschrift vorbereiten';
  const intro=stamp?'Beim Unterschreiben eines Anlagennachweises wird der Firmenstempel automatisch ergänzt.':
-  personal?'Nur du kannst diese Vorlage zum Unterschreiben deiner Anlagennachweise verwenden. Das Bild ist keine qualifizierte elektronische Signatur.':
+  personal?'Nur du kannst diese Vorlage zum Unterschreiben deiner Dokumente verwenden. Das Bild ist keine qualifizierte elektronische Signatur.':
   'Die Person prüft das Bild unter «Mein Konto». Erst nach ihrer Bestätigung kann sie damit unterschreiben.';
  card.innerHTML=`<h2>${title}</h2><p class="muted">${intro}</p>
   ${proposal?'<p class="proof-admin-state" hidden></p>':''}
