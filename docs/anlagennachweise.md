@@ -13,6 +13,16 @@
 9. Bei hinterlegter Unterschrift schlägt SchaltBase in einem leeren Personenfeld den Namen der angemeldeten Person vor. Mit **Speichern & unterschreiben** jedes vollständige Dokument einzeln bestätigen. SchaltBase setzt die persönliche Unterschrift und den vorhandenen Firmenstempel automatisch ein und protokolliert Person und Zeitpunkt. Eine fremde Unterschrift ist nicht auswählbar. Bei Supportzugriff bleiben die Vorlagen und das Unterschreiben gesperrt.
 10. **Dieses Dokument** oder **Alle drei Dokumente** auswählen und als PDF herunterladen oder drucken. Die Ausgabe ist deutsch und für A4 ausgelegt. Fehlende Angaben werden als Entwurf gekennzeichnet. Alternativ von Hand unterschreiben. Die unterzeichnete Fassung zusammen mit den Belegen gemäss den geltenden Aufbewahrungspflichten archivieren.
 
+### Scan für eine andere Person vorbereiten
+
+1. Als Firmenadmin mit Schreibrechten für Aufträge **Firmenportal → Mitarbeitende → Mitarbeiter bearbeiten → Unterschrift** öffnen. Den Scan der betreffenden Person wählen, die Vorschau prüfen und **Zur Bestätigung hinterlegen** anklicken. Die Liste zeigt an, ob die Unterschrift fehlt, eine Bestätigung aussteht oder die Vorlage aktiv ist.
+2. Die Person öffnet **Mein Konto → Meine Unterschrift** und bestätigt den Vorschlag oder lehnt ihn ab. Dafür und zum Unterzeichnen braucht sie Schreibrechte für Aufträge. Bei den Anlagennachweisen verlinkt ein Hinweis auf den offenen Vorschlag.
+3. Der Firmenadmin kann einen offenen Vorschlag zurückziehen oder ersetzen. Er sieht nach dem Speichern den Status und kann die persönliche Vorlage der anderen Person weder abrufen noch zum Unterzeichnen verwenden. Eine bestehende Unterschrift bleibt aktiv, bis die Person das neue Bild bestätigt. Danach muss sie jedes Dokument weiterhin einzeln unterschreiben.
+
+### Papierhintergrund und Zuschnitt
+
+Bei neuen Bildern für Unterschriften und Firmenstempel erkennt SchaltBase im Browser helle Papierflächen und schneidet leere Ränder ab. Das Karomuster in der Vorschau zeigt transparente Bereiche und wird nicht gedruckt. Besonders bei blasser Tinte alle Linien prüfen. Falls nötig, **Papierhintergrund entfernen und Ränder zuschneiden** abwählen, um das Bild ohne diese Bearbeitung zu verwenden. Bei unsicherem Hintergrund bleibt die Bearbeitung aus. Erst beim Speichern wird die gewählte Version als PNG übertragen. Bereits gespeicherte Vorlagen können bei Bedarf neu hochgeladen werden.
+
 ### Unterschriften und Änderungen
 
 Die Bilder sind auf dem fertigen Dokument sichtbar und können wie andere PDF-Inhalte kopiert werden. Eine eingefügte Bildunterschrift ist keine qualifizierte elektronische Signatur. Die Firma prüft vor dem Einsatz, welche Unterschriftsform erforderlich ist und wer für sie zeichnen darf.

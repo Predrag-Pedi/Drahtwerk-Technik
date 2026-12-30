@@ -6,14 +6,14 @@ import {mountTeam,checkTeam} from './team.mjs';
 import {mountActivity} from './activity.mjs';
 import {wireNewPermissions} from './new-permissions.mjs';
 import {projectCode} from './number-format.mjs';
-import {mountProofImage} from './proof-images.mjs';
+import {canPrepareSignature,mountProofImage,signatureStates} from './proof-images.mjs';
 import {mountDocumentSettings} from './document-settings.mjs';
 import {mountSupportPanel} from './support.mjs';
 import {managedCompany} from './session-context.mjs';
 import {templateTools} from './workshop-model.mjs';
 import {api,account,refreshAccount,serverMode,addressLines,can} from './client.mjs';
 import {mountWorkshopEditor} from './workshop-editor.mjs';
-import {demoPlan,permissionLabels,licenseModule,modules,profileFields,licenseActive,swissDay,planAllows} from './model.mjs';
+import {demoPlan,permissionLabels,licenseModule,modules,profileFields,licenseActive,swissDay,planAllows,permissionsFor} from './model.mjs';
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let section=new URLSearchParams(location.search).get('section')||'overview',admin=null,users=[],submit=null,statusTimer,workshopEditor=null,supportPanelDispose=null,managedUserId=null,disposeActivity=null;
 const selectedCompany=()=>managedCompany(account);
@@ -101,7 +101,7 @@ function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.
   wireDuration();
   $('profileForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),b=Object.fromEntries(Object.keys(profileFields).map(k=>[k,f.get(k)||'']));b.changeNoticeDays=f.get('noticeUnit')==='always'?0:Number(f.get('noticeAmount'))*(f.get('noticeUnit')==='weeks'?7:1);b.logo=f.has('removeLogo')?'':p.logo;try{const file=$('logoFile').files[0];if(file){if(file.size>500*1024)throw Error('Logo darf maximal 500 KB gross sein.');b.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}await api('/company',{method:'PUT',body:b});await refreshAccount();render();notify('Firmendaten gespeichert. Geöffnete Werkzeuge neu laden, um die Angaben zu übernehmen.');}catch(error){notify(error.message);}};
  }else if(section==='users'){
-  $('main').innerHTML=heading('Mitarbeitende · '+esc(c.name),'Benutzerkonten und Administratorrollen legt der Plattformbetreiber fest. Firmenadministratoren verwalten Projektleiter und Werkzeugrechte.',developer()?(c.loginPrefix?button('Benutzer anlegen','user-new','','primary'):button('Firmenkürzel festlegen','company-prefix',c.id,'primary')):'')+`<p class="muted">${c.loginPrefix?`<span class="login-badge" translate="no">${esc(c.loginPrefix)}</span> `:''}${users.filter(u=>u.enabled).length} von ${c.seats} Benutzerplätzen belegt · ${users.length} Konten insgesamt · ${users.filter(u=>!u.enabled).length} deaktiviert</p>`+table(['Mitarbeiter','Rolle','Status','Aktionen'],users.map(u=>`<tr><td><strong translate="no">${esc(u.name)}</strong><small translate="no">${esc(u.login||u.email)}</small></td><td>${roleLabel(u)}</td><td>${userStatus(u)}<small data-ui-text>${u.session?'Angemeldet':'Abgemeldet'}</small></td><td>${button('Mitarbeiter bearbeiten','user-manage',u.id)}</td></tr>`),'portal-users-table portal-employees-table');
+  $('main').innerHTML=heading('Mitarbeitende · '+esc(c.name),'Benutzerkonten und Administratorrollen legt der Plattformbetreiber fest. Firmenadministratoren verwalten Projektleiter und Werkzeugrechte.',developer()?(c.loginPrefix?button('Benutzer anlegen','user-new','','primary'):button('Firmenkürzel festlegen','company-prefix',c.id,'primary')):'')+`<p class="muted">${c.loginPrefix?`<span class="login-badge" translate="no">${esc(c.loginPrefix)}</span> `:''}${users.filter(u=>u.enabled).length} von ${c.seats} Benutzerplätzen belegt · ${users.length} Konten insgesamt · ${users.filter(u=>!u.enabled).length} deaktiviert</p>`+table(['Mitarbeiter','Rolle','Status','Aktionen'],users.map(u=>`<tr><td><strong translate="no">${esc(u.name)}</strong><small translate="no">${esc(u.login||u.email)}</small></td><td>${roleLabel(u)}${signatureLabel(u)}</td><td>${userStatus(u)}<small data-ui-text>${u.session?'Angemeldet':'Abgemeldet'}</small></td><td>${button('Mitarbeiter bearbeiten','user-manage',u.id)}</td></tr>`),'portal-users-table portal-employees-table');
   const team=document.createElement('div');team.id='companyTeam';$('main').append(team);
   mountTeam(team,users,esc).catch(e=>team.textContent=e.message);
  }else if((section==='history'&&account.user.role==='admin')||(section==='audit'&&developer())){
@@ -154,6 +154,26 @@ function wireRole(){
 }
 const roleData=f=>({role:f.get('role'),costCenter:projectCode(f.get('costCenter')||''),leaderNumber:projectCode(f.get('leaderNumber')||'')});
 const userStatus=u=>`<span class="badge ${u.enabled?'':'off'}">${u.enabled?'Aktiv':'Deaktiviert'}</span>`;
+function signatureLabel(u){
+ if(!canPrepareSignature()||!u.enabled)return '';
+ return `<small data-ui-text data-signature-user="${esc(u.id)}" data-signature-state="${u.signatureState}">${signatureStates[u.signatureState]||''}</small>`;
+}
+function manageSignature(id){
+ const employee=users.find(u=>u.id===id);
+ if(!canPrepareSignature()||!employee?.enabled)return;
+ const own=id===account.user.id,canUse=permissionsFor(employee,account.company,account.plan).orders==='write';
+ modal('Unterschrift',`<p translate="no"><strong>${esc(employee.name)}</strong> · ${esc(employee.login||employee.email)}</p>
+  ${canUse?'':'<p data-ui-text>Zum Bestätigen und Unterschreiben benötigt diese Person Schreibrechte für Aufträge.</p>'}`,
+  null,'',backToUser(id));
+ const label=$('main').querySelector(`[data-signature-user="${CSS.escape(id)}"]`);
+ mountProofImage($('fields'),own?'signature':'proposals',{employee,onChange(data){
+  employee.signatureState=(own?data.proposal:data.id)?'pending':(own?data.id:data.active)?'active':'none';
+  if(label){
+   label.dataset.signatureState=employee.signatureState;
+   label.textContent=signatureStates[employee.signatureState];
+  }
+ }});
+}
 function manageUser(id){
  const u=users.find(u=>u.id===id)||(developer()?admin.users.find(u=>u.id===id):null);
  if(!manager()||!u||u.role==='developer')return;
@@ -163,6 +183,7 @@ function manageUser(id){
  modal(section==='allUsers'?'Benutzer bearbeiten':'Mitarbeiter bearbeiten',
   `<div class="user-management-summary"><div><h3 translate="no">${esc(u.name)}</h3><p translate="no">${esc(u.login||u.email)}</p><p class="muted">${roleLabel(u)} · ${esc(company?.name||'')}</p></div>${userStatus(u)}</div><div class="user-management-actions">`
   +(inCompany?option('Rechte bearbeiten','Rolle, Projektleiternummer und Werkzeugrechte festlegen.','user-edit')+option(u.enabled?'Deaktivieren':'Aktivieren',u.enabled?'Zugang sperren und den Lizenzplatz freigeben.':'Zugang wieder freigeben und einen Lizenzplatz belegen.','user-status'):option('Betrieb öffnen','Werkzeugrechte und Kontostatus im Betrieb verwalten.','company-open',u.companyId))
+  +(inCompany&&u.enabled&&canPrepareSignature()?option('Unterschrift',id===account.user.id?'Eigene Unterschrift verwalten.':'Scan hochladen oder offenen Vorschlag zurückziehen.','user-signature'):'')
   +(inCompany&&u.session&&id!==account.user.id?option('Sitzung beenden',`${u.session.remembered?'Angemeldet bleiben · ':''}Letzte Aktivität · ${new Date(u.session.lastSeen).toLocaleString('de-CH')}`,'end-session'):'')
   +(developer()&&company?.loginPrefix?option('Anmeldename ändern','Das Firmenkürzel bleibt gleich.','user-login'):'')
   +(developer()?option('Passwort zurücksetzen','Ein neues Startpasswort festlegen oder erzeugen.','user-reset')+option('Benutzer entfernen','Konto endgültig entfernen. Firmendaten bleiben erhalten.','user-remove',id,'danger'):'')+'</div>',null);
@@ -194,6 +215,7 @@ async function handleAction(e){const action=e.target.closest('[data-action]');if
   },'Sitzung beenden',backToUser(id));
  }
  if(kind==='user-manage')manageUser(id);
+ if(kind==='user-signature')manageSignature(id);
  if(kind==='company-open'){await api('/session/company',{method:'POST',body:{companyId:id}});location.assign('/portal.html?section=users');}
  if(kind==='demo-new'||kind==='company-new'||kind==='company-edit'||kind==='company-prefix'){
   const c=admin.companies.find(c=>c.id===id)||{name:'',planId:'price:'+admin.pricing.packages[0].id,startsOn:swissDay(),endsOn:swissDay(new Date(Date.now()+30*86400000)),enabled:true,seats:admin.pricing.included};

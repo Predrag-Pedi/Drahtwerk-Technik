@@ -132,8 +132,11 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
   }
-  const signing=path.match(/^\/api\/company\/orders\/signing(?:\/(signature|stamp))?$/);
-  if(signing)return json(res,await imageRequest({db,s,req,method,kind:signing[1],body,freshSession,requireArea,atomic}));
+  const signing=path.match(/^\/api\/company\/orders\/signing(?:\/(signature|stamp|proposals\/[^/]+))?$/);
+  if(signing){
+   const [kind,employee]=signing[1]?.split('/')||[];
+   return json(res,await imageRequest({db,s,req,method,kind,employee,body,freshSession,requireArea,atomic}));
+  }
   const proofs=path.match(/^\/api\/company\/orders\/([^/]+)\/proofs(\/preview)?$/);
   if(proofs){
    const [,id,preview]=proofs;

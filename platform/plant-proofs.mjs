@@ -154,6 +154,10 @@ function editProofs(order,index,kind,onSave){
   }else if(templates){
    content='<span>Auf Papier unterschreiben oder eine eigene Unterschrift hinterlegen.</span><a href="/portal.html?section=personal" target="_blank" rel="noopener">Unterschrift hinterlegen</a>';
   }
+  if(!signed&&templates?.pending){
+   const prompt='<a href="/portal.html?section=personal" target="_blank" rel="noopener">Vorgeschlagene Unterschrift in «Mein Konto» prüfen</a>';
+   content=templates.signature?content+prompt:prompt;
+  }
   if(block.dataset.content!==content){block.innerHTML=content;block.dataset.content=content;}
   block.hidden=!content;
  }
@@ -269,7 +273,7 @@ function editProofs(order,index,kind,onSave){
   let sign;
   if(act==='sign'){
    if(!templates?.signature||!confirm('Dieses Dokument mit meiner hinterlegten Unterschrift bestätigen?'))return;
-   sign={kind,...templates};
+   sign={kind,signature:templates.signature,stamp:templates.stamp};
   }
   busy=true;dialog.inert=true;
   try{

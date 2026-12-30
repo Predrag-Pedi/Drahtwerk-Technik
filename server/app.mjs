@@ -18,7 +18,7 @@ import {projectRole} from './project-leaders.mjs';
 import {planningHandler} from './planning.mjs';
 import {inventoryService} from './inventory.mjs';
 import {documentsHandler} from './documents.mjs';
-import {retireProofImage} from './proof-signing.mjs';
+import {employeeSignatureStates,retireProofImage} from './proof-signing.mjs';
 import {supportService} from './support.mjs';
 import {managementRequest} from '../platform/session-context.mjs';
 import {publicSEO} from './seo.mjs';
@@ -214,7 +214,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(path==='/api/company/changes')return json(res,changeHistory({db,s,method,url,requireArea,clock}));
     if(path==='/api/company/workspace'||path.startsWith('/api/company/workspace/'))return await workspace({req,res,s,method,path,url});
     if(path.startsWith('/api/company/project-view/')||path==='/api/company/users/project-team')return await projects({req,res,s,path,method});
-    if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,sessions.employees(s.company.id));}
+    if(path==='/api/company/users'&&method==='GET'){requireRole(s,'developer','admin');if(!s.company)fail(404,'Kein Betrieb ausgewählt.');return json(res,employeeSignatureStates(db,s,sessions.employees(s.company.id)));}
     const endSession=path.match(/^\/api\/company\/users\/([^/]+)\/session$/);
     if(endSession&&method==='DELETE'){
      requireRole(s,'developer','admin');
