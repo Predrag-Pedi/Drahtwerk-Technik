@@ -29,6 +29,9 @@ export function openDatabase(path){
   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,template TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,
   provider TEXT,secret TEXT,root TEXT,drive TEXT,path TEXT,connector TEXT);
  CREATE UNIQUE INDEX IF NOT EXISTS filing_agent ON filing(secret) WHERE provider='local';
+ CREATE TABLE IF NOT EXISTS filing_devices(
+  company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,host TEXT NOT NULL,folder TEXT NOT NULL,
+  version TEXT NOT NULL,paired INTEGER NOT NULL,seen INTEGER,transfer INTEGER,fault TEXT);
  CREATE TABLE IF NOT EXISTS filing_links(
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,connector TEXT NOT NULL,project TEXT NOT NULL,
   template TEXT NOT NULL,base TEXT NOT NULL,remote_id TEXT NOT NULL,order_id TEXT,PRIMARY KEY(company_id,connector,project));

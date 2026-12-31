@@ -102,3 +102,52 @@
   @media(max-width:1050px){.filing-grid{grid-template-columns:minmax(0,1fr)}.filing-preview{position:static}}
   @media(max-width:550px){.filing-top,.filing-body{padding:14px}.filing-row button{flex:auto}.filing-top h2{font-size:1rem}.filing-tree ul ul{padding-left:7px;margin-left:5px}.filing-tree{padding:9px}}
 }
+@media screen {
+  .win-head,.win-title,.win-actions,.win-hint,.win-stats dt,.win-download,.win-state,#filingSettings [data-op=probe]{display:flex;gap:10px;align-items:center}
+  .win-head,.win-actions{flex-wrap:wrap;gap:14px}
+  .win-head{justify-content:space-between}
+  .win-title{gap:14px}
+  .win-title>span{background:var(--f-tint);color:var(--f-link);width:48px;height:48px;display:grid;place-items:center;border-radius:13px;flex:none}
+  #filingSettings .win-title small{margin:1px 0 0}
+  .win-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 14px}
+  .win-steps>div{padding:18px;border:1px solid var(--f-line);border-radius:13px;display:flex;flex-direction:column;align-items:flex-start}
+  .win-steps b{background:var(--f-tint);color:var(--f-link);border-radius:50%;height:27px;width:27px;display:grid;place-items:center;font-size:14px;margin-bottom:10px}
+  #filingSettings .win-steps small{margin:6px 0 15px}
+  #filingSettings .win-download,.win-steps>div>button,.win-hint,.win-code{margin-top:auto}
+  #filingSettings .win-download{background:var(--theme-primary,#2358cf);color:#fff;font-size:.91rem;line-height:1.35;text-decoration:none;border-radius:9px;font-weight:600;min-height:42px;padding:9px 14px}
+  .win-download:hover{filter:brightness(1.12)}
+  .win-download svg,.win-hint svg,.win-stats svg{flex-shrink:0}
+  .win-hint{font-size:.85rem;color:var(--f-link);font-weight:600;min-height:42px}
+  .win-code strong{font:bold 1.01rem monospace;letter-spacing:.04em;color:var(--f-link);user-select:all}
+  #filingSettings .win-code button{padding:7px 9px;margin:0 5px 5px 0}
+  .win-setup{margin:15px 0}
+  .win-state{border-radius:20px;font-weight:700;font-size:.9rem;padding:6px 13px;background:#fff0df;color:#983d09}
+  .win-state.ok{background:#e1f7ed;color:#086746}
+  .win-state:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+  .win-stats{display:grid;grid-template-columns:1fr 1.4fr .78fr 1fr;border:1px solid var(--f-line);border-radius:12px;padding:16px 0;margin:20px 0}
+  .win-stats div{padding:0 20px}
+  .win-stats div+div{border-left:1px solid var(--f-line)}
+  .win-stats dt{color:var(--f-muted);font-size:.86rem;line-height:1.35;min-height:20px;gap:7px}
+  .win-stats dd{margin:7px 0 0;font-size:1.06rem;font-weight:700}
+  #filingSettings .win-actions [data-op=disconnect]{margin-left:auto}
+  @media(max-width:1140px){
+   .win-steps{gap:10px}.win-steps>div{padding:13px}
+   .win-stats div{padding:0 12px}.win-stats dd{font-size:1rem}
+  }
+  @media(max-width:960px){
+   .win-steps{grid-template-columns:1fr}
+   .win-steps>div{position:relative;padding-left:54px}
+   .win-steps b{position:absolute;left:13px;top:13px}
+   .win-stats{grid-template-columns:1fr 1fr;row-gap:18px}
+   .win-stats div:nth-child(3){border-left:0}
+  }
+  @media(max-width:540px){
+   .win-title{gap:10px}.win-title>span{width:39px;height:39px}
+   #filingSettings .win-title h2{font-size:1.06rem}
+   .win-stats dt svg{display:none}
+   .win-stats dd{font-size:.92rem}.win-stats dt{font-size:.8rem}
+   #filingSettings .win-actions button{width:100%;justify-content:center}
+   #filingSettings .win-actions small{margin:0}
+   .win-code strong{font-size:.92rem;letter-spacing:0}
+  }
+}

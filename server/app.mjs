@@ -35,6 +35,7 @@ import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
 import {digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
 import {demoPlan,modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
+import {connectorRelease} from './connector.mjs';
 import {filingService} from './filing.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
@@ -55,8 +56,8 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  const cookieName=secure?'__Host-session':'test-session';
  const sessions=sessionControl({db,clock,cookieName,support});
  const cookie=(res,value,age)=>res.setHeader('Set-Cookie',`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict${age===undefined?'':'; Max-Age='+age}${secure?'; Secure':''}`);
- function session(req,{management=false,touch=true}={}){
-  const hash=sessions.key(req);if(!hash)return null;
+ function session(req,{management=false,touch=true,hash=sessions.key(req)}={}){
+  if(!hash)return null;
   const s=db.prepare('SELECT s.*,r.session_hash IS NOT NULL AS remembered FROM sessions s LEFT JOIN remembered_sessions r ON r.session_hash=s.hash WHERE s.hash=?').get(hash);if(!s)return null;
   const user=db.prepare('SELECT * FROM users WHERE id=?').get(s.user_id);
   const now=clock(),idle=s.last_seen<=now-idleMs;
@@ -78,7 +79,8 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!mayReadTool(areas[area]||area,permission)||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const demo=demoRequests({db,clock,sendDemo,body,json,requireRole,freshSession});
- const filing=filingService({db,origin,body,json,requireArea,freshSession});
+ const release=connectorRelease(root,origin,secure);
+ const filing=filingService({db,origin,body,json,requireArea,freshSession,release,pairSession:hash=>session(null,{hash,touch:false})});
  const handleDocumentPreview=documentPreview({db,json,body,requireArea,freshSession});
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
  const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
@@ -111,6 +113,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    if(path==='/health'&&method==='GET')return json(res,{ok:true,service:'company-planning-platform'});
    if(path==='/platform/runtime.js'&&method==='GET'){res.setHeader('Content-Type','text/javascript');return res.end('globalThis.__companyMode=true;\n'+await readFile(resolve(root,'platform/startup.js'),'utf8'));}
    if(path.startsWith('/api/')){
+    if(path.startsWith('/api/connector/'))return await filing.connector(req,res,path);
     if(path==='/api/filing-agent'&&method==='POST')return await filing.poll(req,res);
     if(path==='/api/filing-return'&&method==='GET')return filing.returned(url,res);
     if(!['GET','POST','PUT','PATCH','DELETE'].includes(method))fail(405,'Methode nicht erlaubt.');
@@ -126,7 +129,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      return json(res,{ok:true,mustChangePassword:login.mustChangePassword});
     }
     const checking=path==='/api/session/status'&&method==='GET';
-    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&path!=='/api/support/state'});
+    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&path!=='/api/support/state'&&!(path==='/api/company/filing'&&url.searchParams.has('background'))});
     if(!s)return json(res,{error:'Bitte anmelden.',reason:sessions.reason(req)||undefined},401);
     if(checking)return json(res,{current:s.csrf===req.headers['x-csrf-token']});
     if(method!=='GET'&&req.headers['x-csrf-token']!==s.csrf)fail(403,'Sicherheitsprüfung fehlgeschlagen. Seite neu laden.');

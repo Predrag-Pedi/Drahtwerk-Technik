@@ -23,11 +23,20 @@ export function folderBridge({db,body,json}){
   const c=channel(id);
   if(!connected(id))db.prepare('UPDATE filing_jobs SET scheduled=?,error=NULL WHERE company_id=? AND error=?').run(Date.now(),id,'Warte auf Ordnerdienst');
   c.seen=Date.now();
+  const device=result.device;
+  if(device&&/^\d+\.\d+\.\d+$/.test(device.version)&&device.version.length<=24){
+   const fault=['folder','write','read'].includes(device.fault)?device.fault:null;
+   db.prepare(`UPDATE filing_devices SET seen=?,version=?,fault=? WHERE company_id=?
+    AND (seen IS NULL OR seen<? OR version<>? OR fault IS NOT ?)`).run(c.seen,device.version,fault,id,c.seen-30000,device.version,fault);
+  }
   if(result.ticket){
    const job=c.pending.get(result.ticket);
    if(job?.sent){
     if(result.error)job.reject(Object.assign(Error('Ordnerdienst meldet einen Fehler. Pfad, Zugriffsrechte und Dateinamen prüfen.'),{status:409}));
-    else job.resolve(result.value);
+    else{
+     if(['write','move','read'].includes(job.payload.op))db.prepare('UPDATE filing_devices SET transfer=?,seen=? WHERE company_id=?').run(c.seen,c.seen,id);
+     job.resolve(result.value);
+    }
    }
   }
   if(c.wait)c.wait({});

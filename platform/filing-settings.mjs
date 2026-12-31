@@ -1,3 +1,4 @@
+import {installConnector,connectorStatus} from './connector-ui.mjs';
 import {api} from './client.mjs';
 import {defaults,folderLabels,scopeKeys,baseKeys,editableTemplate,editDirectory,parentOf,sample,folderPlan,validateTemplate} from './filing-model.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
@@ -44,16 +45,55 @@ export async function mountFiling(el){
  <section class="card filing-preview"><div class="filing-row"><h2>Vorschau</h2><select aria-label="Vorschau" data-preview><option value="order">Auftrag</option><option value="offer">Offerte</option><option value="cancelled">Archiv</option><option value="report">Regierapport</option></select></div>
  <div class="filing-tree" data-tree></div><small>Bei der Auftragserstellung zieht der Offertordner mit allen Dateien um. SchaltBase legt den aktuellen PDF-Entwurf automatisch ab.</small></section></div>`;
  let template,baseline,scope='project';
- let settings,provider='sharepoint',picker,busy=false;
+ let settings,provider='sharepoint',picker,busy=false,pair,pollTimer;
  const message=(err='',section='message')=>{
   const box=$('[data-'+section+']');box.textContent=err?.message||err;box.className=err?.message?'filing-error':'filing-note';
  };
+ const connection=$('[data-connection]');
+ function monitor(){
+  clearTimeout(pollTimer);
+  if(!pair&&!settings.device)return;
+  pollTimer=setTimeout(async()=>{
+   if(!connection.isConnected)return;
+   if(pair&&Date.now()>=pair.expires){
+    pair=null;showConnection();message('Kopplungscode abgelaufen. Bitte einen neuen Code erstellen.');return;
+   }
+   if(busy||document.hidden)return monitor();
+   const before=settings,code=pair;
+   try{
+    const next=await api('/company/filing?background=1',{method:'POST',body:{action:'settings'},timeoutMs:12000});
+    if(!connection.isConnected||busy||before!==settings||code!==pair)return;
+    if(next.version!==before.version&&!(pair&&next.device&&next.version===before.version+1)){
+     pair=null;message(Error('Die Einstellungen wurden geändert. Bitte neu laden.'));
+     connection.replaceChildren();return;
+    }
+    if(pair&&!next.device&&next.pairExpires!==pair.expires){
+     pair=null;showConnection();message('Der Code ist nicht mehr gültig. Bitte einen neuen Code erstellen.');return;
+    }
+    if(next.device&&JSON.stringify(next)!==JSON.stringify(before)){
+     if(pair)message('Connector gekoppelt.');
+     settings=next;pair=null;showConnection();
+    }
+   }catch(e){
+    if(!connection.isConnected||before!==settings)return;
+    if(e.status===401||e.status===403){pair=null;connection.replaceChildren();return;}
+    if(settings.online){settings={...settings,online:false};showConnection();}
+   }finally{if(connection.isConnected&&connection.firstChild)monitor();}
+  },pair?3000:10000);
+ }
  function showConnection(){
+  monitor();
+  if(settings.device){
+   const op=connection.contains(document.activeElement)?document.activeElement.dataset.op:null;
+   connection.innerHTML=connectorStatus(settings);
+   if(op)connection.querySelector('[data-op="'+op+'"]')?.focus({preventScroll:true});
+   return;
+  }
   const {path,online,waiting,failed}=settings;
   const setup=`<div class="filing-row"><label>Speicher wählen<select data-provider>${Object.entries(providers).map(([k,v])=>`<option value="${k}" ${k===provider?'selected':''}>${v}</option>`).join('')}</select></label>
   ${provider==='sharepoint'?'<label>SharePoint-Website<input type="url" placeholder="https://firma.sharepoint.com/sites/Projekte" data-site></label>':''}
-  <button type="button" class="primary" data-op="${provider==='local'?'local':'begin'}" ${provider!=='local'&&!settings.available[provider]?'disabled':''}>${provider==='local'?'Dienstschlüssel erstellen':'Anmelden & Ordner wählen'}</button></div>
-  ${provider==='local'?'<p>Der Ordnerdienst läuft auf einem eingeschalteten Firmenrechner oder Server. Er verbindet sich von dort aus mit SchaltBase.</p>':!settings.available[provider]?'<p class="filing-note">Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.</p>':'<p>Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.</p>'}`;
+  ${provider==='local'?'':'<button type="button" class="primary" data-op="begin" '+(!settings.available[provider]?'disabled':'')+'>Anmelden & Ordner wählen</button>'}</div>
+  ${provider==='local'?installConnector(settings,pair):!settings.available[provider]?'<p class="filing-note">Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.</p>':'<p>Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.</p>'}`;
   const agent=`<details ${settings.key||!online?'open':''}><summary>Ordnerdienst einrichten</summary>
    <p>Installiere Node.js 24 auf dem Firmenrechner. Lege einen eigenen Ordner an und richte den Dienst mit den folgenden Umgebungsvariablen ein.</p>
    <p><code>SCHALTBASE_ORDNER</code> · Vollständiger Ordnerpfad<br><code>SCHALTBASE_SCHLUESSEL</code> · Geheimer Dienstschlüssel</p>
@@ -67,7 +107,17 @@ export async function mountFiling(el){
     `<strong translate="no">${esc(picker.path)}</strong><div class="filing-picker">${picker.names.map((x,i)=>`<button type="button" data-op="open" data-index="${i}" translate="no">${treeIcon} ${esc(x)}</button>`).join('')||'Keine Unterordner'}</div>
     <div class="filing-row">${picker.back?'<button type="button" data-op="up">Zurück</button>':''}<button type="button" data-op="cancel">Abbrechen</button>${picker.canBind?'<button type="button" class="primary" data-op="bind">Diesen Ordner verwenden</button>':''}</div>`:settings.provider?active:setup}
     <small>Verwende einen eigenen Ordner für diesen Betrieb. Mitarbeitende greifen mit ihren Werkzeugrechten über die Firmenverbindung darauf zu. Externe Dateien bleiben beim Trennen erhalten.</small></details>`;
-  if($('[data-provider]'))$('[data-provider]').onchange=e=>{provider=e.target.value;showConnection();};
+  if($('[data-provider]'))$('[data-provider]').onchange=async e=>{
+   const next=e.target.value;
+   if(busy){e.target.value=provider;return;}
+   if(pair){
+    busy=true;
+    try{settings=await post('cancelPair',{expires:pair.expires});pair=null;}
+    catch(err){message(err);e.target.value=provider;return;}
+    finally{busy=false;}
+   }
+   message();provider=next;showConnection();
+  };
  }
  const dirty=()=>JSON.stringify(template)!==baseline;
  function preview(){
@@ -180,16 +230,29 @@ export async function mountFiling(el){
 
  el.onclick=async e=>{
   const btn=e.target.closest('[data-op]');if(!btn||busy||!settings)return;
-  const action=btn.dataset.op;
-  if((action==='save'||action==='begin')&&!finishName())return;
+  // Keep the native file download independent of pairing. A second download
+  // must not invalidate the code already entered on the Windows machine.
+  const download=btn.dataset.op==='download';
+  if(download&&(pair&&pair.expires>Date.now()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented))return;
+  const action=download?'pair':btn.dataset.op;
+  if((action==='save'||action==='begin'||action==='pair')&&!finishName())return;
   busy=true;btn.disabled=true;message();
   try{
    const version=settings.version;
+   if(action==='pair'){
+    if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
+    pair=await post('pair',{version});showConnection();return;
+   }
+   if(action==='copyPair'){
+    try{await navigator.clipboard.writeText(pair.code);message('Code kopiert.');}
+    catch{window.getSelection()?.selectAllChildren($('[data-pair-code]'));message('Bitte den markierten Code kopieren.');}
+    return;
+   }
    if(action==='reset'){forms(defaults());changed();return;}
    if(action==='save'){
     $('[data-editor]').inert=true;
     settings={...await post('save',{version,template:validateTemplate(template)}),key:settings.key};
-    forms(settings.template);baseline=JSON.stringify(template);
+    forms(settings.template);baseline=JSON.stringify(template);pair=null;showConnection();
     message('Ordnervorlage gespeichert.','saved');return;
    }
    if(action==='copy'){
@@ -205,17 +268,31 @@ export async function mountFiling(el){
     if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
     const {url}=await post(action,{provider,site:$('[data-site]')?.value});location.assign(url);return;
    }
+   if(action==='probe')message('Verbindung und Ordner werden geprüft …');
    if(action==='disconnect'&&!confirmMessage('Verbindung trennen? Offene Übertragungen werden gestoppt. Externe Dateien bleiben erhalten.'))return;
    if(action==='cancel')picker=null;
    else if(['up','open'].includes(action))picker=await post(action,{state:picker.state,index:Number(btn.dataset.index)});
    else{
-    const next=await post(action,{state:picker?.state,version});
+    const next=await post(action,{state:picker?.state,version,expires:pair?.expires});
+    if(action==='probe')message('Verbindung und Schreibzugriff erfolgreich geprüft.');
+    if(['disconnect','cancelPair','local'].includes(action))pair=null;
     if(action==='settings'&&next.version!==settings.version)throw Error('Die Einstellungen wurden geändert. Bitte neu laden.');
     if(['settings','retry'].includes(action))next.key=settings.key;
     settings=next;picker=null;
    }
    showConnection();
-  }catch(e){message(e,action==='save'?'saved':'message');}
+  }catch(e){
+   if(action==='probe'){
+    try{
+     const current=await post('settings');
+     if(current.version===settings.version){
+      settings=current;showConnection();
+      if(settings.device?.fault||!settings.online){message();return;}
+     }
+    }catch{}
+   }
+   message(e,action==='save'?'saved':'message');
+  }
   finally{busy=false;btn.disabled=false;if(action==='save')$('[data-editor]').inert=false;preview();}
  };
  try{

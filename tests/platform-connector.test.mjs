@@ -1,0 +1,171 @@
+import {request as http} from 'node:http';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {openDatabase,saveObject} from '../server/db.mjs';
+import {createApp} from '../server/app.mjs';
+import {connectorRelease,releaseBundle} from '../server/connector.mjs';
+import {digest,token} from '../server/security.mjs';
+
+async function setup(t) {
+ const db=openDatabase(':memory:'),auth={};
+ const app=createApp({db,root:resolve(import.meta.dirname,'..'),origin:'http://localhost'});
+ await new Promise(r=>app.listen(0,'127.0.0.1',r));
+ t.after(()=>{app.closeAllConnections();app.close();db.close();});
+ for(const id of ['a','b'])saveObject(db,'companies',{id,name:'Firma '+id,planId:'komplett',startsOn:'2000-01-01',endsOn:'2099-12-31',enabled:true,seats:10,profile:{}});
+ for(const [id,company,role] of [['one','a','admin'],['two','b','admin'],['user','a','member']]){
+  db.prepare('INSERT INTO users(id,company_id,email,name,role,permissions,password,must_change,created_at) VALUES (?,?,?,?,?,?,?,0,?)').run(id,company,id,id,role,'{"reports":"write"}','unused',new Date().toISOString());
+  const sid=token();
+  db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(sid),id,company,'csrf',Date.now()+3600000,Date.now());
+  auth[id]={Cookie:'test-session='+sid,'X-CSRF-Token':'csrf','X-User-Id':id,'X-Company-Id':company};
+ }
+ const request=(path,b,headers={})=>new Promise((resolve,reject)=>{
+  const req=http({hostname:'127.0.0.1',port:app.address().port,path:'/api/'+path,method:'POST',
+   headers:{Host:'localhost',Origin:'http://localhost','Content-Type':'application/json',...headers}},res=>{
+   const parts=[];res.on('data',chunk=>parts.push(chunk));
+   res.on('end',()=>resolve({status:res.statusCode,...JSON.parse(Buffer.concat(parts))}));
+  });
+  req.on('error',reject);req.end(JSON.stringify(b));
+ });
+ const admin=(action,fields={},id='one',background=false)=>request('company/filing'+(background?'?background=1':''),{action,version:0,...fields},auth[id]);
+ const agent=(path,key,body={})=>request(path,body,{Authorization:'Bearer '+key});
+ const inspect=code=>request('connector/pair',{action:'inspect',code});
+ const connect=(code,key)=>agent('connector/pair',key,{action:'connect',code,version:'1.0.0',host:'SRV-WERKSTATT',folder:'Projekte'});
+ return {db,admin,agent,inspect,connect};
+}
+
+test('connector limits pairing to the current administrator, session, tenant and ten-minute window',async t=>{
+ const {db,admin,inspect,connect}=await setup(t);
+ assert.equal((await admin('pair',{},'user')).status,403);
+ const first=await admin('pair');
+ assert.match(first.code,/^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/);
+ assert.equal((await inspect(first.code.toLowerCase())).company,'Firma a');
+ const next=await admin('pair');
+ assert.equal((await inspect(first.code)).status,403);
+ await admin('cancelPair',{expires:next.expires},'two');
+ assert.equal((await inspect(next.code)).status,200);
+ await admin('cancelPair',{expires:next.expires});
+ assert.equal((await inspect(next.code)).status,403);
+ const exp=await admin('pair');
+ const now=Date.now;
+ try{Date.now=()=>exp.expires+1;assert.equal((await inspect(exp.code)).status,403);}
+ finally{Date.now=now;}
+ const third=await admin('pair');
+ db.prepare("UPDATE users SET permissions='{}', role='member' WHERE id='one'").run();
+ assert.equal((await connect(third.code,token())).status,403);
+ const last=await admin('pair',{},'two');
+ db.prepare("DELETE FROM sessions WHERE user_id='two'").run();
+ assert.equal((await connect(last.code,token())).status,403);
+ assert.equal(db.prepare('SELECT count(*) n FROM filing_devices').get().n,0);
+});
+
+test('connector redeems once, checks the folder and revokes the device without exposing a credential',async t=>{
+ const {db,admin,inspect,connect,agent}=await setup(t);
+ const {code}=await admin('pair');
+ const keys=[token(),token()];
+ const pair=await Promise.all(keys.map(key=>connect(code,key)));
+ assert.deepEqual(pair.map(x=>x.status).sort(),[200,403]);
+ const key=keys[pair.findIndex(x=>x.status===200)];
+ assert.equal((await inspect(code)).status,403);
+ assert.equal((await admin('pair',{version:1})).status,409);
+ assert.equal((await admin('settings',{},'two')).device,undefined);
+ const view=await admin('settings');
+ assert.equal(view.device.folder,'Projekte');
+ assert.equal(view.online,false);
+ assert.equal(JSON.stringify(view).includes(key),false);
+ assert.equal(db.prepare("SELECT secret FROM filing WHERE company_id='a'").get().secret,digest(key));
+ assert.equal((await admin('probe')).status,409);
+ assert.equal((await agent('connector/status',token())).status,403);
+ const poll=(result={},fault='')=>agent('filing-agent',key,{...result,device:{version:'1.0.1',fault}});
+ const first=poll({},'folder');
+ for(let i=0;i<60&&!db.prepare('SELECT seen FROM filing_devices').get()?.seen;i++)await new Promise(r=>setTimeout(r,10));
+ const bad=await admin('settings');
+ assert.equal(bad.online,true);
+ assert.equal(bad.device.fault,'folder');
+ const probe=admin('probe'),job=await first;
+ assert.equal(job.op,'probe');
+ const last=poll({ticket:job.ticket,value:true});
+ const good=await probe;
+ assert.equal(good.device.fault,null);
+ assert.equal(good.device.version,'1.0.1');
+ assert.equal(good.device.transfer,null);
+ const before=Date.now()-3000;
+ db.prepare("UPDATE sessions SET last_seen=? WHERE user_id='one'").run(before);
+ await admin('settings',{},'one',true);
+ assert.equal(db.prepare("SELECT last_seen FROM sessions WHERE user_id='one'").get().last_seen,before);
+ assert.equal((await admin('disconnect',{version:1})).status,200);
+ await last;
+ assert.equal((await agent('connector/status',key)).status,403);
+ assert.equal((await poll()).status,403);
+ assert.equal((await admin('settings')).device,undefined);
+});
+
+test('an existing cloud connection survives all connector setup attempts',async t=>{
+ const {db,admin,connect}=await setup(t);
+ const {code}=await admin('pair');
+ db.prepare("INSERT INTO filing(company_id,provider,version,template) VALUES ('a','microsoft',1,'{}')").run();
+ assert.equal((await connect(code,token())).status,403);
+ assert.equal((await admin('pair',{version:1})).status,409);
+ assert.equal((await admin('settings')).provider,'microsoft');
+});
+
+test('only a correctly signed Windows package is published',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'sb-package-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+ const pub=publicKey.export({format:'der',type:'spki'}).toString('base64');
+ const exe=Buffer.from('MZtest'),sha256=createHash('sha256').update(exe).digest('hex');
+ const signature=sign(null,Buffer.from('SchaltBase/windows-amd64/1.0.0/'+sha256),privateKey).toString('base64');
+ writeFileSync(join(dir,'release.json'),JSON.stringify({version:'1.0.0',sha256,signature}));
+ writeFileSync(join(dir,'SchaltBase-Setup.exe'),exe);
+ assert.deepEqual(releaseBundle(dir,pub).exe,exe);
+ assert.equal(releaseBundle(dir,null),null);
+ writeFileSync(join(dir,'SchaltBase-Setup.exe'),'MZaltered');
+ assert.equal(releaseBundle(dir,pub),null);
+});
+
+test('the production portal serves a verified, standalone Windows x64 GUI installer',async t=>{
+ const root=resolve(import.meta.dirname,'..'),origin='https://schaltbase.ch';
+ const db=openDatabase(':memory:');
+ const app=createApp({db,root,origin});
+ await new Promise(r=>app.listen(0,'127.0.0.1',r));
+ t.after(()=>{app.closeAllConnections();app.close();db.close();});
+ const get=(path,method='GET')=>new Promise((resolve,reject)=>{
+  const req=http({hostname:'127.0.0.1',port:app.address().port,path,method,headers:{Host:'schaltbase.ch'}},res=>{
+   const chunks=[];
+   res.on('data',chunk=>chunks.push(chunk));
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,data:Buffer.concat(chunks)}));
+  });
+  req.on('error',reject);req.end();
+ });
+ const path='/api/connector/SchaltBase-Setup.exe';
+ const head=await get(path,'HEAD'),download=await get(path),exe=download.data;
+ assert.equal(head.status,200);
+ assert.equal(head.data.length,0);
+ assert.equal(download.status,200);
+ assert.equal(Number(head.headers['content-length']),exe.length);
+ assert.equal(download.headers['content-disposition'],'attachment; filename="SchaltBase-Setup.exe"');
+ assert.equal(download.headers['content-type'],'application/octet-stream');
+ const release=JSON.parse((await get('/api/connector/release.json')).data);
+ assert.equal(release.test,false);
+ assert.equal(createHash('sha256').update(exe).digest('hex'),release.sha256);
+ assert.equal(exe.toString('ascii',0,2),'MZ');
+ const pe=exe.readUInt32LE(60);
+ assert.equal(exe.readUInt32LE(pe),0x4550);
+ assert.equal(exe.readUInt16LE(pe+4),0x8664);
+ assert.equal(exe.readUInt16LE(pe+24+68),2);
+ assert.ok(exe.includes('https://schaltbase.ch'));
+ assert.ok(!exe.includes('http://127.0.0.1:4173'));
+ assert.equal((await get('/connector/bundle/SchaltBase-Setup.exe.gz')).status,404);
+ assert.equal((await get('/server/connector-key.mjs')).status,404);
+});
+
+test('the built-in package never masks a missing external release or points a staging server at production',()=>{
+ const root=resolve(import.meta.dirname,'..');
+ assert.equal(connectorRelease(root,'https://test.schaltbase.ch',true,{}),null);
+ assert.equal(connectorRelease(root,'http://localhost',false,{}),null);
+ assert.equal(connectorRelease(root,'https://schaltbase.ch',true,{SCHALTBASE_CONNECTOR_PUBLIC_KEY:'invalid'}),null);
+});
