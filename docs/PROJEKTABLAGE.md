@@ -55,6 +55,17 @@ Voraussetzung ist ein NAS mit [Synology Container Manager](https://www.synology.
 5. Unter **Container Manager → Projekt → Erstellen** den Namen `schaltbase` und den Ordner mit `docker-compose.yml` wählen. Die dort vorhandene Datei verwenden, Web Station ausgeschaltet lassen und das Projekt starten. Auf einem Linux-Server im entpackten Ordner `docker compose up -d` ausführen. Der angegebene Datenordner muss bereits existieren.
 6. Im Portal auf **NAS / Linux · Verbunden** warten und **Verbindung testen** ausführen. Bei einer Übernahme zuerst einen vorhandenen Auftrag und ein PDF prüfen. Danach den alten PC-Dienst beenden. Auf dem Handy bei ausgeschaltetem PC eine Datei öffnen, ein Testfoto hochladen und in File Station kontrollieren.
 
+#### Bestehenden NAS-Connector aktualisieren
+
+1. Unter **Projektablage → NAS-Update laden** das Update herunterladen. Das geht auch bei «Offline». Die bestehende Kopplung behalten. Das Update enthält Programmdateien, eine Anleitung und eine pro Download neu erzeugte Prüfdatei. Es enthält weder Anmeldedaten noch einen Kopplungscode.
+2. Laufende Übertragungen abwarten. Im Container Manager den bestehenden Container stoppen. Den Installationsordner sichern und das ZIP dort entpacken, z. B. in `docker/schaltbase`. Die Dateien im Unterordner `app` ersetzen. Die Einbindung, `docker-compose.yml` und `privat` unverändert lassen. Der bisherige Container wird weiterhin verwendet.
+3. Nur wenn Version 1.0.0 nach einem Neustart «Anderer Projektordner erkannt» gemeldet hat, die Zuordnung von `/projekte` in den Volumes mit dem bekannten Ordner in File Station vergleichen. Bei einer Abweichung zuerst den ursprünglichen Pfad wiederherstellen. Bei gleichem Ordner `app/SchaltBase-Ordnerpruefung.txt` aus genau diesem Update direkt in den bisherigen Projektordner kopieren, z. B. nach `Server/SchaltBase`. Dort keine bestehende Datei überschreiben.
+4. Den Container starten. Unter **Projektablage → Verbindung testen** den Schreibzugriff prüfen und ein bisheriges PDF öffnen. Nach erfolgreicher Bestätigung kann die kopierte Prüfdatei wieder aus dem Projektordner entfernt werden. Die versteckte Datei `.schaltbase-ordner-…` bei der Sicherung des Ordners einschliessen und erhalten.
+
+Manche Linux-Dateisysteme liefern für die Erstellungszeit die letzte Änderung der Ordnermetadaten. Nach einem Schreibtest war die gespeicherte Kennung von 1.0.0 dann veraltet. Die Wiederherstellung verlangt dasselbe Volume, dieselbe Inode-Nummer, einen solchen Ersatzzeitstempel und die passende Prüfdatei. Liegt bereits eine versteckte Kennung vor, muss sie zum gespeicherten Wert passen. Bei einer Abweichung die ursprüngliche Einbindung und die Sicherung prüfen. Den Geräteschlüssel niemals weitergeben.
+
+Bei Verbindungsabbrüchen nennt das Containerprotokoll ab Version 1.0.1 die Fehlerkategorie oder den HTTP-Status. Nach einem Abbruch verwendet der Connector vorübergehend kürzere Anfragen. Bei «Status unbekannt» konnte der Browser die Statusmeldung nicht abrufen. Das Portal aktualisiert die Anzeige automatisch.
+
 #### Übernahme und Fehlersuche
 
 - Während der Übernahme keine Dateien von Hand ändern. Eine temporäre Zufallsdatei prüft, ob beide Connectoren denselben Ordner sehen. Anschliessend vergleicht SchaltBase die bisher zugeordneten Ordner und Dateien anhand von Pfad, Art und bisheriger Kennung, bei Dateien auch Grösse und Änderungszeit. Die Übernahme kopiert oder verschiebt keine Projekte. Es werden höchstens 10 000 Zuordnungen und 3 000 Einträge pro Verzeichnis geprüft.

@@ -6027,5 +6027,12 @@
   "Projektordner und Berechtigungen im Container Manager prüfen.": "Vérifiez le dossier des projets et les droits dans Container Manager.",
   "Bitte den vollständigen lokalen Pfad zu einem Projektunterordner eingeben.": "Indiquez le chemin local complet d’un sous-dossier de projet.",
   "Bitte zuerst den Windows-Connector verbinden und den Ordner prüfen.": "Connectez d’abord le connecteur Windows et vérifiez le dossier.",
-  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "Le dossier d’origine ou ses fichiers ne correspondent pas. La connexion reste inchangée."
+  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "Le dossier d’origine ou ses fichiers ne correspondent pas. La connexion reste inchangée.",
+  "Im Container Manager das Protokoll prüfen. Die Kopplung bleibt bei einem Neustart erhalten.": "Consultez le journal dans Container Manager. Le redémarrage conserve l’association.",
+  "NAS-Update laden": "Télécharger la mise à jour NAS",
+  "NAS-Paket laden": "Télécharger le paquet NAS",
+  "Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.": "Arrêtez le conteneur, décompressez le ZIP dans le dossier d’installation et redémarrez le même conteneur. L’association est conservée.",
+  "Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.": "Le guide du ZIP explique la vérification du dossier après un redémarrage. Laissez le dossier «privat» intact.",
+  "Status unbekannt": "État inconnu",
+  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "La vérification de l’état a échoué. Le portail réessayera automatiquement."
 }

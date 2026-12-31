@@ -6007,5 +6007,12 @@
   "Projektordner und Berechtigungen im Container Manager prüfen.": "Check the project folder and permissions in Container Manager.",
   "Bitte den vollständigen lokalen Pfad zu einem Projektunterordner eingeben.": "Enter the full local path to a project subfolder.",
   "Bitte zuerst den Windows-Connector verbinden und den Ordner prüfen.": "Connect the Windows connector and check the folder first.",
-  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "The original folder or its files do not match. The connection is unchanged."
+  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "The original folder or its files do not match. The connection is unchanged.",
+  "Im Container Manager das Protokoll prüfen. Die Kopplung bleibt bei einem Neustart erhalten.": "Check the log in Container Manager. Restarting keeps the pairing intact.",
+  "NAS-Update laden": "Download NAS update",
+  "NAS-Paket laden": "Download NAS package",
+  "Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.": "Stop the container, extract the ZIP into the installation folder and start the same container. The pairing is preserved.",
+  "Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.": "The guide in the ZIP explains how to verify the folder after a restart. Keep the “privat” folder unchanged.",
+  "Status unbekannt": "Status unknown",
+  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "The status check failed. The portal will retry automatically."
 }

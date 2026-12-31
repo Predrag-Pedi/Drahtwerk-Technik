@@ -1,4 +1,4 @@
-import {downloadServer,projectDirectory} from './server-setup.mjs';
+import {downloadServer,downloadServerUpdate,projectDirectory} from './server-setup.mjs';
 import {installConnector,connectorStatus,serverDialog} from './connector-ui.mjs';
 import {api} from './client.mjs';
 import {defaults,folderLabels,scopeKeys,baseKeys,editableTemplate,editDirectory,parentOf,sample,folderPlan,validateTemplate} from './filing-model.mjs';
@@ -47,7 +47,10 @@ export async function mountFiling(el){
  <div class="filing-tree" data-tree></div><small>Bei der Auftragserstellung zieht der Offertordner mit allen Dateien um. SchaltBase legt den aktuellen PDF-Entwurf automatisch ab.</small></section></div>`;
  let template,baseline,scope='project';
  let settings,provider='sharepoint',picker,busy=false,pair,pollTimer;
+ const probeOK='Verbindung und Schreibzugriff erfolgreich geprüft.';
+ let showingProbeOK=false;
  const message=(err='',section='message')=>{
+  if(section==='message')showingProbeOK=err===probeOK;
   const box=$('[data-'+section+']');box.textContent=err?.message||err;box.className=err?.message?'filing-error':'filing-note';
  };
  const connection=$('[data-connection]');
@@ -77,12 +80,13 @@ export async function mountFiling(el){
    }catch(e){
     if(!connection.isConnected||before!==settings)return;
     if(e.status===401||e.status===403){pair=null;connection.replaceChildren();return;}
-    if(settings.online){settings={...settings,online:false};showConnection();}
+    if(settings.device&&!settings.statusUnknown){settings={...settings,statusUnknown:true};showConnection();}
    }finally{if(connection.isConnected&&connection.firstChild)monitor();}
   },pair?3000:10000);
  }
  function showConnection(){
   monitor();
+  if(showingProbeOK&&(!settings.online||settings.statusUnknown||settings.device?.fault))message();
   if(settings.device){
    const op=connection.contains(document.activeElement)?document.activeElement.dataset.op:null;
    connection.innerHTML=connectorStatus(settings,pair);
@@ -267,6 +271,11 @@ export async function mountFiling(el){
   try{
    const version=settings.version;
    if(action==='openServer'){openServer();return;}
+   if(action==='serverUpdate'){
+    await downloadServerUpdate(await post('serverUpdate',{version}));
+    message('Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.');
+    return;
+   }
    if(action==='pair'){
     if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
     pair=await post('pair',{version});showConnection();return;
@@ -302,7 +311,7 @@ export async function mountFiling(el){
    else if(['up','open'].includes(action))picker=await post(action,{state:picker.state,index:Number(btn.dataset.index)});
    else{
     const next=await post(action,{state:picker?.state,version,expires:pair?.expires});
-    if(action==='probe')message('Verbindung und Schreibzugriff erfolgreich geprüft.');
+    if(action==='probe')message(probeOK);
     if(['disconnect','cancelPair','local'].includes(action))pair=null;
     if(action==='settings'&&next.version!==settings.version)throw Error('Die Einstellungen wurden geändert. Bitte neu laden.');
     if(['settings','retry'].includes(action))next.key=settings.key;

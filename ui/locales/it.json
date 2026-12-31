@@ -6047,5 +6047,12 @@
   "Projektordner und Berechtigungen im Container Manager prüfen.": "Controlla la cartella dei progetti e le autorizzazioni in Container Manager.",
   "Bitte den vollständigen lokalen Pfad zu einem Projektunterordner eingeben.": "Inserisci il percorso locale completo di una sottocartella di progetto.",
   "Bitte zuerst den Windows-Connector verbinden und den Ordner prüfen.": "Prima collega il connettore Windows e verifica la cartella.",
-  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "La cartella originale o i suoi file non corrispondono. La connessione rimane invariata."
+  "Der bisherige Ordner oder seine Dateien stimmen nicht überein. Die Verbindung bleibt unverändert.": "La cartella originale o i suoi file non corrispondono. La connessione rimane invariata.",
+  "Im Container Manager das Protokoll prüfen. Die Kopplung bleibt bei einem Neustart erhalten.": "Controlla il registro in Container Manager. Il riavvio mantiene l’associazione.",
+  "NAS-Update laden": "Scarica aggiornamento NAS",
+  "NAS-Paket laden": "Scarica pacchetto NAS",
+  "Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.": "Arresta il container, estrai lo ZIP nella cartella di installazione e avvia lo stesso container. L’associazione viene mantenuta.",
+  "Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.": "La guida nello ZIP spiega come verificare la cartella dopo un riavvio. Lascia invariata la cartella «privat».",
+  "Status unbekannt": "Stato sconosciuto",
+  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "Verifica dello stato non riuscita. Il portale riproverà automaticamente."
 }

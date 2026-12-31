@@ -1,6 +1,8 @@
 import {request as http} from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {syncBuiltinESMExports} from 'node:module';
 import {mkdtempSync,rmSync,writeFileSync,readFileSync,mkdirSync,readdirSync,statSync} from 'node:fs';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {tmpdir} from 'node:os';
@@ -9,9 +11,9 @@ import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {connectorStatus} from '../platform/connector-ui.mjs';
 import {connectorRelease,releaseBundle} from '../server/connector.mjs';
-import {prepare} from '../server/server-agent.mjs';
+import {prepare,serve,connectionIssue,version} from '../server/server-agent.mjs';
 import {localDrive} from '../server/folder-agent.mjs';
-import {projectDirectory,packageFiles} from '../platform/server-setup.mjs';
+import {projectDirectory,packageFiles,updateFiles} from '../platform/server-setup.mjs';
 import {digest,token} from '../server/security.mjs';
 
 async function setup(t) {
@@ -268,6 +270,158 @@ test('NAS cancellation revokes the package and an interrupted setup resumes only
  assert.equal((await nas.post('connector/status')).company,'Firma a');
  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),active);
  assert.equal((await admin('serverSetup',{version:1})).status,409);
+});
+
+// Older NAS kernels report change time instead of file creation time.
+// Exercise the actual disk checks and permissions, substituting only that field.
+function emulateNAS(t,root){
+ const original=fs.lstat;
+ const mock=t.mock.method(fs,'lstat',async(path,opts)=>{
+  const st=await original(path,opts);
+  if(path===root&&opts?.bigint)st.birthtimeNs=st.ctimeNs;
+  return st;
+ });
+ syncBuiltinESMExports();
+ t.after(()=>{mock.mock.restore();syncBuiltinESMExports();});
+}
+
+test('NAS update is restricted to its company, works offline and cannot overwrite private state',async t=>{
+ const {admin,origin}=await setup(t);
+ const {dir,config}=serverFolders(t);
+ assert.equal((await admin('serverUpdate')).status,409);
+ const pack=await admin('serverSetup');
+ const nas=await prepare(dir('projects'),config('privat',origin,pack));
+ const before=await admin('settings');
+ assert.equal(before.online,false);
+ assert.match(connectorStatus({...before,device:{...before.device,version:'1.0.0'}}),/NAS-Update laden/);
+ assert.match(connectorStatus({...before,statusUnknown:true}),/Status unbekannt/);
+ assert.doesNotMatch(connectorStatus({...before,serverDevice:false}),/serverUpdate/);
+ const cfg={version:before.version};
+ assert.equal((await admin('serverUpdate',cfg,'user')).status,403);
+ assert.equal((await admin('serverUpdate',cfg,'two')).status,409);
+ assert.equal((await admin('serverUpdate')).status,409);
+ const update=await admin('serverUpdate',cfg);
+ assert.equal(update.status,200);
+ assert.equal(update.nasVersion,version);
+ assert.deepEqual(Object.keys(update).sort(),['agent','drive','nasVersion','status']);
+ const files=updateFiles(update);
+ assert.deepEqual(Object.keys(files).sort(),['Anleitung-Update.txt','app/SchaltBase-Ordnerpruefung.txt','app/folder-agent.mjs','app/server-agent.mjs']);
+ assert.equal(Buffer.from(files['app/server-agent.mjs']).toString(),pack.agent);
+ assert.ok(!Object.values(files).some(data=>Buffer.from(data).includes(pack.code)));
+ assert.deepEqual(await admin('settings'),before);
+ assert.equal((await nas.post('connector/status')).company,'Firma a');
+});
+
+test('NAS with fallback creation time survives probes, writes and restart, but rejects missing or copied anchors',async t=>{
+ const {admin,origin}=await setup(t);
+ const {dir,config}=serverFolders(t),root=dir('project'),other=dir('wrong');
+ emulateNAS(t,root);
+ const priv=config('private',origin,await admin('serverSetup'));
+ const worker=await prepare(root,priv);
+ const file=join(priv,'.geraet.json'),original=readFileSync(file,'utf8');
+ const [anchor]=readdirSync(root);
+ assert.match(anchor,/^\.schaltbase-ordner-/);
+ assert.deepEqual(await worker.run({op:'list'}),[]);
+ await worker.run({op:'probe'});
+ const doc=await worker.run({op:'write',name:'Test.pdf',data:Buffer.from('Original').toString('base64')});
+ const rebooted=await prepare(root,priv);
+ assert.equal((await rebooted.run({op:'list'}))[0].uid,doc.uid);
+ assert.equal(readFileSync(file,'utf8'),original);
+ await fs.copyFile(join(root,anchor),join(other,anchor));
+ await assert.rejects(prepare(other,priv),/Anderer Projektordner/);
+ await fs.unlink(join(root,anchor));
+ await assert.rejects(prepare(root,priv),/Anderer Projektordner/);
+ await fs.symlink(join(other,anchor),join(root,anchor));
+ await assert.rejects(prepare(root,priv),/Anderer Projektordner/);
+ assert.equal(readFileSync(file,'utf8'),original);
+});
+
+test('1.0.0 recovery requires the correct volume, inode and matching update proof before pinning the original directory',async t=>{
+ const {admin,origin}=await setup(t);
+ const {dir,config}=serverFolders(t),root=dir('root'),app=dir('app'),wrong=dir('wrong');
+ const priv=config('private',origin,await admin('serverSetup'));
+ const old=await prepare(root,priv);
+ const doc=await old.run({op:'write',name:'Auftrag.pdf',data:Buffer.from('Original').toString('base64')});
+ const file=join(priv,'.geraet.json'),saved=JSON.parse(readFileSync(file,'utf8'));
+ // Model the old pre-probe ctime. Never change the device key or the inode.
+ const st=await fs.lstat(root,{bigint:true});
+ saved.root=(st.ctimeNs-10000000n)+'-'+st.ino;
+ delete saved.anchor;
+ writeFileSync(file,JSON.stringify(saved));
+ emulateNAS(t,root);
+ const source='SchaltBase-Ordnerpruefung.txt',proof=join(root,source);
+ const update=await admin('serverUpdate',{version:1});
+ const makeProof=()=>updateFiles(update)['app/'+source];
+ const valid=makeProof();
+ writeFileSync(join(app,source),valid);
+ await assert.rejects(prepare(root,priv,app),/Ordnerprüfung erforderlich/);
+ writeFileSync(proof,makeProof());
+ await assert.rejects(prepare(root,priv,app),/Ordnerprüfung erforderlich/);
+ writeFileSync(proof,valid);
+ writeFileSync(join(wrong,source),valid);
+ await assert.rejects(prepare(wrong,priv,app),/Anderer Projektordner/);
+ assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),saved);
+ writeFileSync(file,JSON.stringify({...saved,volume:'wrong'}));
+ await assert.rejects(prepare(root,priv,app),/Anderer Projektordner/);
+ writeFileSync(file,JSON.stringify(saved));
+ const fixed=await prepare(root,priv,app);
+ assert.equal((await fixed.post('connector/status')).company,'Firma a');
+ const {anchor,...retained}=JSON.parse(readFileSync(file,'utf8'));
+ assert.ok(anchor);
+ assert.deepEqual(retained,saved);
+ await fs.unlink(proof);
+ const next=await prepare(root,priv,app);
+ assert.equal(Buffer.from(await next.run({op:'read',id:doc.id,uid:doc.uid}),'base64').toString(),'Original');
+ assert.ok(await next.run({op:'probe'}));
+});
+
+test('NAS reports bounded network diagnostics and retries the same result with short polling',async t=>{
+ assert.equal(connectionIssue({status:504}),'HTTP 504');
+ assert.match(connectionIssue({cause:{code:'EAI_AGAIN'}}),/DNS/);
+ assert.match(connectionIssue({cause:{code:'CERT_HAS_EXPIRED'}}),/TLS/);
+ assert.match(connectionIssue({name:'TimeoutError'}),/Zeitüberschreitung/);
+ assert.equal(connectionIssue({message:'private-key',cause:{code:'secret'}}),'Netzwerkfehler');
+ const warnings=[],log=[],posts=[],runs=[],controller=new AbortController();
+ t.mock.method(console,'warn',line=>warnings.push(line));
+ t.mock.method(console,'log',line=>log.push(line));
+ const worker={
+  run:async job=>{runs.push(job.op);return 'private-file';},
+  post:async(route,data)=>{
+   assert.equal(route,'filing-agent');
+   posts.push(data);
+   if(posts.length===1)return {ticket:'test',op:'read'};
+   if(posts.length===2)throw Object.assign(Error('private-key'),{status:504});
+   controller.abort();
+   return {ticket:'other',op:'probe'};
+  }
+ };
+ const delays=[];
+ await serve(worker,controller.signal,async ms=>{delays.push(ms);});
+ assert.deepEqual(delays,[10000]);
+ assert.deepEqual(posts.map(x=>x.shortPoll),[false,false,true]);
+ assert.equal(posts[2].ticket,'test');
+ assert.equal(posts[2].value,'private-file');
+ assert.deepEqual(runs,['probe','read','probe']);
+ assert.match(warnings[0],/HTTP 504/);
+ assert.match(log[0],/wiederhergestellt/);
+ assert.doesNotMatch([...warnings,...log].join(' '),/private/);
+});
+
+test('the portal answers short NAS polls before a proxy timeout and accepts the next folder check',async t=>{
+ const {admin,origin}=await setup(t);
+ const {dir,config}=serverFolders(t);
+ const worker=await prepare(dir('projects'),config('private',origin,await admin('serverSetup')));
+ const poll=reply=>worker.post('filing-agent',{device:{version,fault:''},shortPoll:true,...reply});
+ const started=Date.now();
+ assert.deepEqual(await poll(),{});
+ assert.ok(Date.now()-started<10000);
+ assert.ok((await admin('settings')).online);
+ const check=admin('probe');
+ const job=await poll();
+ assert.equal(job.op,'probe');
+ const answer=poll({ticket:job.ticket,value:await worker.run(job)});
+ assert.equal((await check).status,200);
+ assert.deepEqual(await answer,{});
 });
 
 test('Windows transfer verifies the same folder, maps SMB identities and retires the old key only on success',async t=>{
