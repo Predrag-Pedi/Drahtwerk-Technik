@@ -105,7 +105,7 @@ function render() {
     .sort((a,b)=>a.start.localeCompare(b.start)||a.from.localeCompare(b.from)||a.title.localeCompare(b.title));
   const includes=v=>(v||'').toLocaleLowerCase().includes(q);
   const matches=new Set(state.staff.filter(p=>q&&(includes(p.name)||includes(p.role))).map(p=>p.id));
-  const matchesJob=e=>[e.title,e.number,e.project,e.plantName,e.vehicle?.name,e.vehicle?.plate,e.vehicle?.purpose,e.status?.name,e.location,uiText(activities[e.activity]||vehicleUses[e.vehicleUse])].some(includes);
+  const matchesJob=e=>[e.title,e.number,...(e.deliveryNotes||[]).map(n=>n.number),e.project,e.plantName,e.vehicle?.name,e.vehicle?.plate,e.vehicle?.purpose,e.status?.name,e.location,uiText(activities[e.activity]||vehicleUses[e.vehicleUse])].some(includes);
   // A search selects vehicles, never a subset of their reservations.
   const fleetMatches=new Set(all.filter(e=>e.vehicleId&&(!q||matchesJob(e)||e.staffIds.some(id=>matches.has(id)))).map(e=>e.vehicleId));
   const events=fleet?all.filter(e=>fleetMatches.has(e.vehicleId)):all.filter(e=>(!month||fieldKinds.includes(e.kind)) && (!orderId||orderId===e.orderId) &&

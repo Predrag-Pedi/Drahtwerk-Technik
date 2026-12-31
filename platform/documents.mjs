@@ -1,9 +1,9 @@
-import {bindFiles} from './filing-files.mjs';
 import {deliveryConflict} from './document-layout.mjs';
 import {mountRecycle,confirmTrash,watchList} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
-import {mountProofs,proofBadge} from './plant-proofs.mjs';
-import {orderProofStatus} from './proof-model.mjs';
+import {deliveryProgress,deliveryLabels} from './delivery-model.mjs';
+import {icon} from './tool-icons.mjs';
+import {orderProofStatus,proofTitles} from './proof-model.mjs';
 import {projectView} from './project-view.mjs';
 import {confirmMessage as confirm,uiText} from '../ui/locale-text.mjs';
 import {materialStatus,materialLabel} from './material-model.mjs';
@@ -29,7 +29,96 @@ function matchesProofs(order){
  if(filter==='signed')return !state.open&&!state.unsigned&&order.plants?.length;
  return filter==='failed'?state.failed:filter==='open'?state.open>0:state.open===0;
 }
-function filtered(){const query=$('documentSearch').value.trim().toLocaleLowerCase(),from=$('dateFrom').value,to=$('dateTo').value,status=$('documentStatus').value;return state.orders.filter(d=>projects.matches(d.id)&&matchesProofs(d)&&(!query||[projects.label(d.id),d.number,d.customer,d.customerNumber,d.project,d.sourceOfferNumber,d.reference,...(d.plants||[]).flatMap(p=>[p.name,p.typeNumber])].join(' ').toLocaleLowerCase().includes(query))&&(!from||d.date>=from)&&(!to||d.date<=to)&&(!status||d.status===status));}
+function matchesDelivery(d){
+ const filter=$('deliveryFilter').value;
+ if(!filter)return true;
+ const p=deliveryProgress(d);
+ return filter==='unsigned'?p.unsigned>0:p.status===filter;
+}
+function progress(p){
+ return `<span class="dispatch-progress ${p.status}"><span>${deliveryLabels[p.status]}</span>
+  <span class="dispatch-track"><i style="width:${p.total?100*p.count/p.total:0}%"></i></span>
+  <small>${p.count} <span>von</span> ${p.total} <span>${p.total===1?'Anlage':'Anlagen'}</span></small></span>`;
+}
+function hints(d,i){
+ const stock=materialStatus(d),missing=d.inventory?.lines?.some(l=>l.missing>0);
+ const proof=orderProofStatus(d);
+ const tip=proof.missing.map(k=>uiText(proofTitles[k])).join(' · ');
+ const item=(target,title,tone='warning')=>`<button type="button" class="order-hint ${tone}" data-jump="${target}" data-row="${i}" title="${target==='plantProofs'?esc(tip):''}"><span>${title}</span></button>`;
+ return `<div class="order-hints">
+  ${stock==='pending'?item('receivedMaterials','Kundenmaterial fehlt'):''}
+  ${missing?item('orderStock','Lagermaterial fehlt'):''}
+  ${proof.failed?item('plantProofs','Mangel festgestellt','danger'):''}
+  ${proof.open?item('plantProofs','<b>'+proof.open+'</b> <span>'+(proof.open===1?'Unterlage offen':'Unterlagen offen')+'</span>'):''}
+  ${proof.unsigned?item('plantProofs','<b>'+proof.unsigned+'</b> <span>'+(proof.unsigned===1?'Nachweis unsigniert':'Nachweise unsigniert')+'</span>'):''}
+  ${!missing&&stock!=='pending'&&!proof.failed&&!proof.open&&!proof.unsigned?item('plantProofs','Vollständig','ok'):''}
+ </div>`;
+}
+function orderRow(d,i){
+ let amounts;
+ try{
+  const t=totals(d);
+  amounts='CHF '+money(t.total)+'<small>CHF '+money(t.gross)+' inkl. MWST</small>';
+ }catch{amounts='Betrag prüfen';}
+ const p=deliveryProgress(d);
+ return `<tr>
+  <td><button class="document-open" data-open="${i}">${esc(d.number||'Ohne Nummer')}<small>${esc(d.project||'Ohne Projektbezeichnung')}</small></button>
+   ${projects.label(d.id)?'<small class="project-line" translate="no">'+esc(projects.label(d.id))+'</small>':''}
+   ${d.sourceOfferNumber?'<small>Offerte '+esc(d.sourceOfferNumber)+'</small>':''}</td>
+  <td>${d.customer?esc(d.customer):'<span data-ui-text>Noch kein Kunde</span>'}<small>${esc(d.contact||'')}</small></td>
+  <td><span class="document-status ${esc(d.status)}">${esc(d.draft?'Entwurf':orderStatuses[d.status]||d.status)}</span>
+   <small>${esc(date(d.date))}</small></td>
+  <td>${hints(d,i)}</td>
+  <td><button type="button" data-jump="orderDeliveries" data-row="${i}" class="dispatch-quick">${progress(p)}
+   ${p.unsigned?`<small class="dispatch-pending">${icon('pen')}${p.unsigned} <span>${p.unsigned===1?'Unterschrift offen':'Unterschriften offen'}</span></small>`:''}
+   ${d.deliveryDate?`<small><span>Lieferung</span> ${esc(date(d.deliveryDate))}</small>`:''}</button></td>
+  <td class="document-amount">${amounts}</td>
+ </tr>`;
+}
+function deliveryChanged({note,revision}){
+ const notes=selected.deliveryNotes||[];
+ const deliveryNotes=notes.some(n=>n.id===note.id)?notes.map(n=>n.id===note.id?note:n):[...notes,note];
+ const next={...selected,deliveryNotes,_revision:revision};
+ state.orders=state.orders.map(row=>row.id===next.id?next:row);
+ openDocument(next,opener);render();
+}
+function showDeliveries(d){
+ const panel=$('orderDeliveries'),p=deliveryProgress(d);
+ panel.hidden=!p.total;
+ const canCreate=p.count<p.total&&can('orders',true)&&!account?.support&&d.status!=='cancelled';
+ panel.innerHTML=`<div class="dispatch-bar"><h3>${icon('truck')}Lieferungen</h3>${progress(p)}
+  ${canCreate?`<button type="button" data-create-delivery class="dispatch-primary">${icon('plus')}Lieferung erstellen</button>`:''}</div>
+  ${(d.deliveryNotes||[]).map((n,i)=>`<button class="dispatch-link" type="button" data-note="${i}">
+   ${icon('file')}<b translate="no">${esc(n.number)}</b><time>${esc(date(n.date))}</time>
+   <span class="dispatch-names" translate="no">${esc(n.plants.map(p=>p.name).join(' · '))}</span>
+   <span class="${n.signature?'dispatch-signed':'dispatch-pending'}">${n.signature?'Unterschrieben':'Unterschrift ausstehend'}</span></button>`).join('')}
+  <div role="alert"></div>`;
+ panel.onclick=async e=>{
+  const button=e.target.closest('button');
+  if(!button||busy)return;
+  const id=d.deliveryNotes?.[button.dataset.note]?.id;
+  if(!id&&$('orderState').value==='cancelled'){
+   panel.querySelector('[role=alert]').textContent='Der Auftrag ist storniert.';
+   return;
+  }
+  if((dirty||d.draft)&&can('orders',true)){
+   if(!confirm('Auftragsangaben zuerst speichern und fortfahren?'))return;
+   await run(saveOrder);
+   if(dirty||selected.draft)return;
+  }
+  if(!dialog.open||selected?.id!==d.id)return;
+  try{
+   busy=true;dialog.inert=true;
+   panel.querySelector('[role=alert]').textContent='';
+   const {createDelivery,openDelivery}=await import('./deliveries.mjs').catch(()=>import('/order-modules/platform/deliveries.mjs'));
+   if(id)await openDelivery(d.id,id,deliveryChanged,'',selected._revision);
+   else if(canCreate&&selected.status!=='cancelled')await createDelivery(selected,deliveryChanged);
+  }catch(err){panel.querySelector('[role=alert]').textContent=err.message;}
+  finally{busy=false;dialog.inert=false;}
+ };
+}
+
+function filtered(){const query=$('documentSearch').value.trim().toLocaleLowerCase(),from=$('dateFrom').value,to=$('dateTo').value,status=$('documentStatus').value;return state.orders.filter(d=>projects.matches(d.id)&&matchesProofs(d)&&matchesDelivery(d)&&(!query||[projects.label(d.id),d.number,d.customer,d.customerNumber,d.project,d.sourceOfferNumber,d.reference,...(d.deliveryNotes||[]).map(n=>n.number),...(d.plants||[]).flatMap(p=>[p.name,p.typeNumber])].join(' ').toLocaleLowerCase().includes(query))&&(!from||d.date>=from)&&(!to||d.date<=to)&&(!status||d.status===status));}
 function render(){
  shown=filtered().sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.number).localeCompare(String(b.number),undefined,{numeric:true}));
  $('documentCount').textContent=shown.length;$('collectionTitle').textContent='Aufträge';
@@ -39,11 +128,12 @@ function render(){
  $('statAmountLabel').textContent='Nettowert · Auswahl';
  for(const id of ['exportSummary','exportDetails','exportJSON'])$(id).disabled=!loaded||!shown.length;
  $('documentList').setAttribute('aria-busy',String(!loaded));
- $('documentList').innerHTML=shown.length?`<div class="documents-table-wrap"><table class="documents-table"><thead><tr><th>NUMMER / PROJEKT</th><th>KUNDE</th><th>DATUM</th><th>STATUS</th><th class="document-amount">NETTO / BRUTTO</th></tr></thead><tbody>${shown.map((d,i)=>{let amounts;try{const t=totals(d);amounts='CHF '+money(t.total)+'<small>CHF '+money(t.gross)+' inkl. MWST</small>';}catch{amounts='Betrag prüfen';}return `<tr><td><button class="document-open" data-open="${i}">${esc(d.number||'Ohne Nummer')}<small>${esc(d.project||'Ohne Projektbezeichnung')}</small></button>${projects.label(d.id)?'<small class="project-line" translate="no">'+esc(projects.label(d.id))+'</small>':''}${d.sourceOfferNumber?'<small>Offerte '+esc(d.sourceOfferNumber)+'</small>':''}</td><td>${d.customer?esc(d.customer):'<span data-ui-text>Noch kein Kunde</span>'}<small>${esc(d.contact||'')}</small></td><td>${esc(date(d.date))}${d.deliveryDate?'<small><span data-ui-text>Lieferung</span> '+esc(date(d.deliveryDate))+'</small>':''}</td><td><span class="document-status ${esc(d.status)}">${esc(d.draft?'Entwurf':orderStatuses[d.status]||d.status)}</span>${materialStatus(d)!=='none'?'<br><span class="stock-status '+materialStatus(d)+'">'+materialLabel(d)+'</span>':''}${d.inventory?.lines?.some(l=>l.missing>0)?'<br><span class="stock-status pending">Lagermaterial fehlt</span>':''}${proofBadge(d,i)}</td><td class="document-amount">${amounts}</td></tr>`;}).join('')}</tbody></table></div>`:`<div class="documents-empty"><h3>${state.orders.length?'Keine passenden Dokumente':'Hier erscheinen deine Aufträge.'}</h3><p>${state.orders.length?'Prüfe die Projektfilter, die Suche oder den Zeitraum.':'Öffne eine genehmigte Offerte und wähle «Auftrag erstellen».'}</p></div>`;
- for(const button of $('documentList').querySelectorAll('[data-proof-open]'))button.onclick=()=>{
-  openDocument(shown[Number(button.dataset.proofOpen)],button);
-  $('plantProofs').scrollIntoView({block:'center'});
-  $('plantProofs').querySelector('button')?.focus({preventScroll:true});
+ $('documentList').innerHTML=shown.length?`<div class="documents-table-wrap"><table class="documents-table"><thead><tr><th>NUMMER / PROJEKT</th><th>KUNDE</th><th>STATUS / DATUM</th><th>MATERIAL &amp; NACHWEISE</th><th>LIEFERUNG</th><th class="document-amount">NETTO / BRUTTO</th></tr></thead><tbody>${shown.map(orderRow).join('')}</tbody></table></div>`:`<div class="documents-empty"><h3>${state.orders.length?'Keine passenden Dokumente':'Hier erscheinen deine Aufträge.'}</h3><p>${state.orders.length?'Prüfe die Projektfilter, die Suche oder den Zeitraum.':'Öffne eine genehmigte Offerte und wähle «Auftrag erstellen».'}</p></div>`;
+ for(const button of $('documentList').querySelectorAll('[data-jump]'))button.onclick=()=>{
+  openDocument(shown[Number(button.dataset.row)],button);
+  const target=$(button.dataset.jump);
+  target.scrollIntoView({block:'center'});
+  target.querySelector('button')?.focus({preventScroll:true});
  };
  for(const button of document.querySelectorAll('[data-open]'))button.onclick=()=>openDocument(shown[Number(button.dataset.open)],button);
 }
@@ -90,8 +180,21 @@ async function previewOrder(d){
  }
 }
 let orderConflict=false;
-function showProofs(d){
- mountProofs($('plantProofs'),d,next=>{
+async function showProofs(d){
+ const root=$('plantProofs');
+ root.hidden=!d.plants?.length;
+ if(root.hidden)return;
+ root.onclick=null;
+ root.textContent='Nachweise werden geladen …';
+ let mountProofs;
+ try{
+  ({mountProofs}=await import('./plant-proofs.mjs').catch(()=>import('/order-modules/platform/plant-proofs.mjs')));
+ }catch{
+  if(selected===d)root.textContent='Nachweise konnten nicht geladen werden. Bitte die Seite neu laden.';
+  return;
+ }
+ if(selected!==d)return;
+ mountProofs(root,d,next=>{
   selected=next;
   state.orders=state.orders.map(row=>row.id===next.id?next:row);
   // A simultaneous update to commercial fields must never be overwritten
@@ -102,16 +205,21 @@ function showProofs(d){
    orderConflict=true;
    feedback('Der Auftrag wurde inzwischen geändert. Bitte neu laden.',true);
   }
-  showProofs(next);render();
+  showProofs(next);showDeliveries(next);render();
  });
 }
 function openDocument(d,button){
- bindFiles($('projectFiles'),'orders',d.id);
+ const files=$('projectFiles');
+ files.hidden=!serverMode||!d.id||!!account?.support;
+ files.onclick=async()=>{
+  try{const {openFiles}=await import('./filing-files.mjs').catch(()=>import('/order-modules/platform/filing-files.mjs'));if(dialog.open&&selected?.id===d.id)await openFiles('orders',d.id);}
+  catch(e){feedback('Projektdateien konnten nicht geöffnet werden. '+e.message,true);}
+ };
  rememberDocument('orders',d.id);
  changeNotice($('projectOwner'),'orders',d.id);
  selected=d;dirty=false;orderConflict=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
  projects.edit(d.id);
- showLinks(d);showProofs(d);
+ showLinks(d);showProofs(d);showDeliveries(d);
  const editable=can('orders',true);
  if(d.draft)$('documentTitle').textContent+=' · '+uiText('Entwurf');
  if(editable&&!$('trashOrder')){
@@ -163,7 +271,13 @@ async function saveOrder(){
  const result=await api('/company/orders/'+encodeURIComponent(selected.id),{method:'PATCH',body:{revision:selected._revision,value:{status:$('orderState').value,deliveryDate:$('deliveryDate').value,reference:$('customerReference').value,internalNotes:$('orderNotes').value,received:Object.fromEntries([...$('receivedMaterials').querySelectorAll('[data-received]')].map(input=>[selected.customerMaterials[Number(input.dataset.received)].id,Number(input.value)]))}}});
  const next={...result.value,_revision:result.revision};state.orders=state.orders.map(d=>d.id===next.id?next:d);openDocument(next,opener);render();return true;
 }
-async function run(action){if(busy)return;busy=true;for(const b of dialog.querySelectorAll('button'))b.disabled=true;try{await action();}catch(error){feedback(error.message,true);}finally{busy=false;for(const b of dialog.querySelectorAll('button'))b.disabled=false;}}
+async function run(action){
+ if(busy)return;
+ busy=true;dialog.inert=true;
+ try{await action();}
+ catch(error){feedback(error.message,true);}
+ finally{busy=false;dialog.inert=false;}
+}
 $('orderForm').onsubmit=e=>{e.preventDefault();run(async()=>{await saveOrder();feedback('Auftragsangaben gespeichert.');});};
 $('draftActions').hidden=!mayMail('orders');
 function outputDocument(action){
@@ -181,7 +295,7 @@ $('editDraft').onclick=()=>outputDocument('edit');
 $('exportDocument').onclick=()=>run(async()=>{if(dirty&&!await saveOrder())return;download((selected.number||'Dokument')+'.json',JSON.stringify({format:'schaltbase-dokument',version:1,company:state.company,document:selected},null,2),'application/json');});
 function exportSelection(type){try{if(!loaded)throw Error('Dokumente zuerst laden.');if(type==='json'){const data=shown.map(({_revision,...d})=>d);download('SchaltBase-orders.json',JSON.stringify({format:'schaltbase-abrechnungsunterlagen',version:1,exportedAt:new Date().toISOString(),company:state.company,kind:'orders',documents:data},null,2),'application/json');}else download('SchaltBase-orders-'+type+'.csv',type==='positionen'?positionsCSV(shown):summaryCSV(shown),'text/csv;charset=utf-8');message('Export erstellt: '+shown.length+' Dokumente aus der aktuellen Auswahl.');}catch(error){message('Export fehlgeschlagen: '+error.message);}}
 $('exportSummary').onclick=()=>exportSelection('uebersicht');$('exportDetails').onclick=()=>exportSelection('positionen');$('exportJSON').onclick=()=>exportSelection('json');
-for(const id of ['documentSearch','dateFrom','dateTo','documentStatus','proofFilter'])$(id).addEventListener('input',render);
+for(const id of ['documentSearch','dateFrom','dateTo','documentStatus','proofFilter','deliveryFilter'])$(id).addEventListener('input',render);
 $('refreshDocuments').onclick=load;
 if(!serverMode){message('Dieses Werkzeug benötigt den Firmenzugang auf SchaltBase.');$('documentList').textContent='Bitte auf schaltbase.ch anmelden.';}
 else{$('documentStatus').innerHTML='<option value="">Alle Status</option>'+Object.entries(orderStatuses).map(([v,l])=>`<option value="${v}">${l}</option>`).join('');render();await load();}

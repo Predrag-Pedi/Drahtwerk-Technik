@@ -85,7 +85,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
  const workspace=workspaceHandler({db,body,json,freshSession,requireArea,clock});
  const projects=projectService({db,body,json,freshSession,requireArea,requireRole,clock});
- const {handle:handleDocuments,saveRecord,setDeliveryDate}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory});
+ const {handle:handleDocuments,saveRecord,setDeliveryDate}=documentsHandler({db,body,json,freshSession,requireArea,clock,inventory,planningView:s=>handlePlanning.snapshot(s)});
  const handlePlanning=planningHandler({db,body,json,freshSession,requireArea,clock,setDeliveryDate});
  const handleCatalog=catalogHandler({db,body,json,freshSession,requireArea,clock});
  const handleWorkshop=workshopHandler({db,root,body,json,freshSession,requireArea,clock});
@@ -316,7 +316,11 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    if(path==='/sw.js'){res.setHeader('Content-Type','text/javascript');return res.end("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(Promise.all([caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))),self.registration.unregister()])));");}
    // Normalize before route/permission checks; redirect only verified page files.
    const pageWithSlash=/\.html\/+$/i.test(path);
-   let name=path==='/'?'home.html':path.slice(1);if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|impressum|datenschutz|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
+   let name=path==='/'?'home.html':path.slice(1);
+   // A second base URL lets the orders page retry a failed module graph
+   // without reusing cached redirects. Apply the normal permissions below.
+   if(/^order-modules\/(?:platform|ui|offerten)\/[\w-]+\.mjs$/.test(name)||name==='order-modules/platform/change-notice.css')name=name.slice('order-modules/'.length);
+   if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|impressum|datenschutz|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
    const sharedDocumentAsset=/^offerten\/(core|sbr|offer-document|offer-pdf|image-pdf|document-data|document-mail|mail-data)\.(mjs|css)$/.test(name);
    const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){const reason=sessions.reason(req);res.writeHead(302,{Location:s?'/portal.html':'/login.html'+(reason?'?reason='+reason:'')});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
    // Expose just the browser builds, after the respective CAD / EW licence check.

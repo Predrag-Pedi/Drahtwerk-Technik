@@ -32,29 +32,37 @@ export function drawReport(r,g){
   }
   g.repeat=null;g.y+=15;
  }
- if(r.location)paragraph('Einsatzort: '+r.location,9,false,slate,10);
- table('Ausgeführte Arbeiten',['Datum','Mitarbeitende','Tätigkeit','Stunden'],
-  r.work.map(x=>[day(x.date),x.employee,x.activity,num(x.hours)]),[72,119,264,64]);
- if(r.materials.length)table('Verwendetes Material',['Artikel-Nr.','Bezeichnung','Menge / Einheit'],
-  r.materials.map(x=>[x.article,x.description,num(x.quantity)+' '+x.unit]),[112,302,105]);
- else paragraph('Kein Material erfasst.',9,false,slate,9);
- ensure(82);
- rect(L,g.y,W,42,tint);rect(L,g.y,2,42,layout.accent);
- [['Arbeitszeit',num(r.work.reduce((s,x)=>s+x.hours,0))+' h'],['Anfahrt',num(r.km)+' km'],
-  ['Fahrzeit',num(r.travelHours)+' h'],['Spesen','CHF '+num(r.expenses,true)]].forEach(([name,value],i)=>{
-  text(name,L+12+i*129,g.y+6,8.5,false,slate);
-  text(value,L+12+i*129,g.y+18,12,true,blue,false,114);
- });
- g.y+=56;
- paragraph(r.completed?'Arbeiten abgeschlossen':'Weitere Arbeiten offen',10,true,ink,4);
- paragraph(r.notes,9,false,ink,6);
+ const delivery=r.documentType==='delivery';
+ if(delivery){
+  if(r.location)paragraph('Lieferadresse: '+r.location,10,false,ink,10);
+  table('Gelieferte Anlagen',['Pos.','Anlage','Typennummer'],
+   r.plants.map((p,i)=>[String(i+1),p.name||'Anlage',p.typeNumber||'–']),[42,312,165]);
+  if(r.notes)paragraph(r.notes,10,false,ink,8);
+ }else{
+  if(r.location)paragraph('Einsatzort: '+r.location,9,false,slate,10);
+  table('Ausgeführte Arbeiten',['Datum','Mitarbeitende','Tätigkeit','Stunden'],
+   r.work.map(x=>[day(x.date),x.employee,x.activity,num(x.hours)]),[72,119,264,64]);
+  if(r.materials.length)table('Verwendetes Material',['Artikel-Nr.','Bezeichnung','Menge / Einheit'],
+   r.materials.map(x=>[x.article,x.description,num(x.quantity)+' '+x.unit]),[112,302,105]);
+  else paragraph('Kein Material erfasst.',9,false,slate,9);
+  ensure(82);
+  rect(L,g.y,W,42,tint);rect(L,g.y,2,42,layout.accent);
+  [['Arbeitszeit',num(r.work.reduce((s,x)=>s+x.hours,0))+' h'],['Anfahrt',num(r.km)+' km'],
+   ['Fahrzeit',num(r.travelHours)+' h'],['Spesen','CHF '+num(r.expenses,true)]].forEach(([name,value],i)=>{
+   text(name,L+12+i*129,g.y+6,8.5,false,slate);
+   text(value,L+12+i*129,g.y+18,12,true,blue,false,114);
+  });
+  g.y+=56;
+  paragraph(r.completed?'Arbeiten abgeschlossen':'Weitere Arbeiten offen',10,true,ink,4);
+  paragraph(r.notes,9,false,ink,6);
+ }
  const s=r.signature;
  const customer=s?[s.name,s.place,new Date(s.signedAt).toLocaleString('de-CH',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Zurich'})].join(' · '):'Ort, Datum und Unterschrift';
- const by=env.signedBy||s?.recordedBy||r.employee||'';
+ const by=r.issuedBy||env.signedBy||s?.recordedBy||r.employee||'';
  const captions=[by,customer].map(v=>wrap(v,245,8.5));
  ensure(113+Math.max(...captions.map(c=>c.length))*11);g.y+=9;rule(g.y);g.y+=9;
  text('Bestätigung',L,g.y,11,true);g.y+=17;
- text('Ich bestätige die im Rapport aufgeführten Tätigkeiten und das verwendete Material.',L,g.y,9,false,slate);
+ text(delivery?'Ich bestätige den Empfang der oben aufgeführten Anlagen.':'Ich bestätige die im Rapport aufgeführten Tätigkeiten und das verwendete Material.',L,g.y,9,false,slate);
  g.y+=19;const top=g.y;
  text(signature?'Mitarbeiterunterschrift':'Erfasst von',L,top,9,true,blue);
  text('Kundenunterschrift',L+271,top,9,true,blue);
@@ -74,7 +82,7 @@ export function drawReport(r,g){
    }
    ctx.restore();
   });
- }else text('Entwurf · noch nicht unterschrieben',L+271,top+31,9,false,slate);
+ }else text(delivery?'Unterschrift ausstehend':'Entwurf · noch nicht unterschrieben',L+271,top+31,9,false,slate);
  captions.forEach((lines,i)=>{
   rect(L+271*i,top+63,246,.6,g.line);
   lines.forEach((line,j)=>text(line,L+271*i,top+69+11*j,8.5,j===0,ink,false,245));

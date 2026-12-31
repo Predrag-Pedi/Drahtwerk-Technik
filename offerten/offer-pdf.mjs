@@ -23,6 +23,13 @@ export async function renderOfferPages(d,mode='plant',env={}){
  }
  return businessPages(d,data,env);
 }
+export function renderDeliveryPages(r,env={}){
+ const d={...r,documentType:'delivery'};
+ return businessPages(d,{
+  title:documentTitle(d),recipient:[r.customer,r.contact,r.customerAddress].filter(Boolean),
+  facts:[['Lieferdatum',localDate(r.date)],['Auftrag',r.orderNumber],['Referenz',r.reference]].filter(([,v])=>v)
+ },env);
+}
 export function renderReportPages(r,env={}){
  const d={...r,documentType:'report'};
  return businessPages(d,{
@@ -31,7 +38,7 @@ export function renderReportPages(r,env={}){
  },env);
 }
 async function businessPages(d,data,env){
- const report=d.documentType==='report';
+ const report=d.documentType==='report'||d.documentType==='delivery';
  const {title,facts,recipient,detail,pricing}=data;
  const mode=data.mode;
  const brand=env.profile||companyProfile(),src=safeLogo(brand.logo);

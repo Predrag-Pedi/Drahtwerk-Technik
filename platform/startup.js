@@ -24,23 +24,19 @@
   else show();
  }
  globalThis.__schaltbaseStartupError = showError;
- // Failed module dependencies stay failed for the life of this document.
- // Only retry the initial orders screen, never an open editor or a data request.
- const retryKey='sb-orders-startup-retry';
- const ordersScript=path=>location.pathname==='/auftraege.html'&&path==='/platform/documents.mjs';
- window.addEventListener('load',event=>{
-  if(event.target?.tagName!=='SCRIPT')return;
-  try{if(ordersScript(new URL(event.target.src,location.href).pathname))sessionStorage.removeItem(retryKey);}catch{}
- },true);
- function retryOrders(){
-  if(navigator.onLine===false||document.querySelector('dialog[open]')||
+ // A reload can reuse a cached redirect for the same broken dependency.
+ // Retry the whole graph with a fresh base, only before any editor is open.
+ let retried=false;
+ function retryOrders(path){
+  if(retried||location.pathname!=='/auftraege.html'||path!=='/platform/documents.mjs'||
+   navigator.onLine===false||document.querySelector('dialog[open]')||
    document.getElementById('documentList')?.getAttribute('aria-busy')!=='true')return false;
-  try{
-   if(sessionStorage.getItem(retryKey))return false;
-   sessionStorage.setItem(retryKey,'1');
-   location.reload();
-   return true;
-  }catch{return false;}
+  retried=true;
+  const script=document.createElement('script');
+  script.type='module';
+  script.src='/order-modules/platform/documents.mjs';
+  document.head.append(script);
+  return true;
  }
  function failedModule(path){
   // Resource timing can point to a nested import. Never include URL parameters.
@@ -54,7 +50,7 @@
   if (script?.tagName !== 'SCRIPT' || script.type !== 'module') return;
   let path = '';
   try {path = new URL(script.src, location.href).pathname;} catch {}
-  if(ordersScript(path)&&retryOrders())return;
+  if(retryOrders(path))return;
   showError('SchaltBase konnte nicht vollständig geladen werden.', 'Programmdatei konnte nicht gestartet werden: ' + failedModule(path));
  }, true);
 })();

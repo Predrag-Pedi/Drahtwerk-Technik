@@ -1,20 +1,12 @@
 import {api,can,account} from './client.mjs';
 import {canSign,signingPath} from './proof-images.mjs';
-import {confirmMessage as confirm,uiText} from '../ui/locale-text.mjs';
-import {assemblyDetails,baseStandard,blankMeasurement,checks,fieldLabels,maxLength,measurements,methodsFor,orderProofStatus,proofKinds,proofStatus,proofTitles,proofsFor,results,rowComplete} from './proof-model.mjs';
+import {confirmMessage as confirm} from '../ui/locale-text.mjs';
+import {assemblyDetails,baseStandard,blankMeasurement,checks,fieldLabels,maxLength,measurements,methodsFor,proofKinds,proofStatus,proofTitles,proofsFor,results,rowComplete} from './proof-model.mjs';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tone=s=>s.failed?'failed':s.signed?'done':s.complete?'unsigned':'pending';
 const label=s=>s.signed?'Unterschrieben':s.failed?'Nicht erfüllt':s.complete?'Ausgefüllt':'Offen';
 const options=(items,value)=>Object.entries(items).map(([key,title])=>`<option value="${key}" ${value===key?'selected':''}>${esc(title)}</option>`).join('');
-
-export function proofBadge(order,i){
- if(!order.plants?.length)return '';
- const s=orderProofStatus(order);
- const hint=s.missing.map(k=>uiText(proofTitles[k])).join(' · ');
- return `<br><button type="button" class="proof-flag ${s.failed?'failed':s.open?'pending':s.unsigned?'unsigned':'done'}" data-proof-open="${i}" title="${esc(hint)}">
-  ${s.failed?'<span>Mangel festgestellt</span> · ':''}${s.open?`<span>Unterlagen offen</span> <b>${s.open}</b>`:''}${s.open&&s.unsigned?' · ':''}${s.unsigned?`<span>Unterschrift ausstehend</span> <b>${s.unsigned}</b>`:''}${!s.open&&!s.unsigned?'<span>Unterschrieben</span>':''}</button>`;
-}
 
 export function mountProofs(root,order,onSave){
  root.hidden=!order.plants?.length;

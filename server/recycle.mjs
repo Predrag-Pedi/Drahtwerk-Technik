@@ -86,6 +86,7 @@ export function recycleService({db,clock,json,body,requireArea,freshSession,rest
     if(area==='orders'){
      const order=JSON.parse(row.data);
      if(db.prepare('SELECT 1 FROM proof_files WHERE company_id=? AND order_id=?').get(c,id))fail(409,'Dieser Auftrag enthält archivierte Nachweise oder Prüfprotokolle.');
+     if(order.deliveryNotes?.length)fail(409,'Dieser Auftrag enthält Lieferscheine. Bitte den Auftrag bei Bedarf stornieren.');
      if(order.plantProofs&&order.plants.some(p=>{
       const state=proofStatus(proofsFor(order,p),p);
       return proofKinds.some(k=>state[k].complete||state[k].failed);

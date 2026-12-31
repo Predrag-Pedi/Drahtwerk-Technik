@@ -10,7 +10,7 @@ const pick=(name,label,choices,value)=>`<label>${label}<select name="${name}">${
 const modes=[['plain','Firmenweit'],['leader','Projektleiternummer'],['centerLeader','Kostenstelle + Projektleiter']];
 const titles={...numberTitles,customer:'Kundennummer'};
 const separators=[['.','Punkt (.)'],['-','Bindestrich (-)'],['/','Schrägstrich (/)'],['_','Unterstrich (_)'],[' ','Leerzeichen'],['','Kein Trennzeichen']];
-const examples={order:'A.',offer:'OF.',report:'RR.',customer:'KD.',plant:'T.'};
+const examples={order:'A.',offer:'OF.',report:'RR.',customer:'KD.',plant:'T.',delivery:'LS.'};
 const defaults=documentDefaults();
 
 export async function mountDocumentSettings(root){
@@ -118,7 +118,7 @@ export async function mountDocumentSettings(root){
      ${s.includeYear&&!s.fromOffer?check('annual','Zum Jahreswechsel neu starten',s.annual):''}
      ${kind==='order'?check('fromOffer','Laufnummer der Offerte übernehmen',s.fromOffer):''}
      <p class="number-help">${s.fromOffer?'Die Laufnummer stammt aus der genehmigten Offerte. Bei einer bereits vergebenen Auftragsnummer wird kein Auftrag erstellt.':s.mode!=='plain'?'Jeder Nummernkreis zählt separat. Bei voller Stellenzahl wird die Vergabe gestoppt. Bestehende Zähler laufen weiter.':s.annual?'Am 1. Januar beginnt ein neuer Zähler mit dem gewählten Startwert.':'Die Laufnummer zählt über den Jahreswechsel hinaus weiter.'}</p>
-     ${optional?'':`<details class="number-texts"><summary>Einleitung und Schlusstext</summary>
+     ${optional||kind==='delivery'?'':`<details class="number-texts"><summary>Einleitung und Schlusstext</summary>
       <label>Einleitung<textarea translate="no" name="intro" maxlength="10000" rows="4">${esc(s.intro)}</textarea></label>
       <label>Schlusstext / Bedingungen<textarea translate="no" name="closing" maxlength="10000" rows="4">${esc(s.closing)}</textarea></label>
       ${kind==='order'?'<p class="muted">Aufträge übernehmen vorhandene Bedingungen der genehmigten Offerte.</p>':''}

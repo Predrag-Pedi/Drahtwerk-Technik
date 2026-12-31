@@ -14,10 +14,11 @@ import {validateOffer,totals} from '../offerten/core.mjs';
 import {newProofs,proofKinds,proofsFor,validateProofs} from '../platform/proof-model.mjs';
 import {validateOrderUpdate} from '../platform/document-model.mjs';
 import {numberAreas,settingsWithDefaults,validateDocumentSettings} from '../platform/number-format.mjs';
+import {deliveryService} from './deliveries.mjs';
 import {numberingService} from './numbering.mjs';
 import {checkLeaderNumbers,leadersFor} from './project-leaders.mjs';
 
-export function documentsHandler({db,body,json,freshSession,requireArea,clock,inventory}){
+export function documentsHandler({db,body,json,freshSession,requireArea,clock,inventory,planningView}){
  const record=(company,area,id)=>db.prepare('SELECT data,revision,updated_at FROM records WHERE company_id=? AND area=? AND id=?').get(company,area,id);
  const read=(company,area,id,fallback)=>{const r=record(company,area,id);return r?JSON.parse(r.data):fallback;};
  const settings=c=>({value:settingsWithDefaults(read(c,'documentSettings','settings',null)),revision:record(c,'documentSettings','settings')?.revision||0});
@@ -38,6 +39,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
   requireArea(s,key==='offer'&&s.permissions.orders==='write'?'orders':numberAreas[key],true);
  };
  const numbering=numberingService({db,clock,settings,write,atomic,body,json,requireArea,freshSession,manager});
+ const deliveries=deliveryService({db,clock,body,json,requireArea,freshSession,record,write,atomic,numbering,planningView});
  // Allocate new customer/report numbers and write the document in one transaction.
  function saveRecord(current,area,id,b,old,save){
   if(!b.allocation)return atomic(save);
@@ -153,6 +155,8 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
   }
+  const delivery=path.match(/^\/api\/company\/orders\/([^/]+)\/deliveries(?:\/([^/]+)(?:\/(pdf|sign))?)?$/);
+  if(delivery)return deliveries({req,res,method,s,orderId:delivery[1],id:delivery[2],action:delivery[3]});
   const signing=path.match(/^\/api\/company\/orders\/signing(?:\/(signature|stamp|proposals\/[^/]+))?$/);
   if(signing){
    const [kind,employee]=signing[1]?.split('/')||[];

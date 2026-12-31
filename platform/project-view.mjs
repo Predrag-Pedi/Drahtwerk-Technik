@@ -31,7 +31,7 @@ export function projectView(area,render){
   if(event.target.closest('button,a,input,label')||window.getSelection()?.toString())return;
   event.target.closest('tbody tr')?.querySelector('.document-open,.offer-open')?.click();
  });
- const extraFields=['dateFrom','dateTo','documentStatus'].map(id=>document.getElementById(id)).filter(Boolean);
+ const extraFields=['dateFrom','dateTo','documentStatus','proofFilter','deliveryFilter'].map(id=>document.getElementById(id)).filter(Boolean);
  const extraActive=()=>Boolean(state.center||!['all','mine'].includes(state.scope)||extraFields.some(field=>field.value));
  function updateToggle(){
   const button=filters.querySelector('.project-more');
