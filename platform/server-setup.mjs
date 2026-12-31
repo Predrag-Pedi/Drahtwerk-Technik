@@ -68,10 +68,37 @@ Im Problemfall die Protokolle im Container Manager lesen. Den Ordner privat und 
  }).map(([name,value])=>[name,encoder.encode(value)]));
 }
 
-export async function downloadServer(input,origin,pack){
+export function updateFiles({agent,drive,nasVersion}){
+ const instructions=`SchaltBase Connector für NAS / Linux · Update ${nasVersion}
+
+1. Warte laufende Übertragungen ab und stoppe den SchaltBase-Container. Die Verbindung im Firmenportal bleibt bestehen.
+2. Entpacke das Update im geschützten Installationsordner neben docker-compose.yml. Überschreibe die Programmdateien in app. Lasse privat, docker-compose.yml und deine Projektdateien unverändert.
+3. Wenn Version 1.0.0 nach einem Neustart «Anderer Projektordner erkannt» meldet, prüfe im Container Manager, ob /projekte auf den bisherigen Projektordner zeigt. Bei einem anderen Pfad zuerst die ursprüngliche Einbindung wiederherstellen.
+   Kopiere app/SchaltBase-Ordnerpruefung.txt einmal direkt in den bisherigen Projektordner. Verwende dafür die File Station oder dein bisheriges Netzlaufwerk. Überschreibe dort keine bestehende Datei.
+4. Starte denselben Container. Prüfe das Protokoll und wähle «Verbindung testen» in der Projektablage. Öffne ein vorhandenes PDF.
+5. Nach erfolgreicher Ordnerprüfung kannst du die kopierte SchaltBase-Ordnerpruefung.txt wieder aus dem Projektordner entfernen. Die versteckte Kennung .schaltbase-ordner-… muss erhalten bleiben.
+
+Das Update enthält keine Anmeldedaten. Der Ordner privat enthält den Geräteschlüssel und muss geschützt bleiben.
+`;
+ const encoder=new TextEncoder();
+ return {
+  'Anleitung-Update.txt':encoder.encode(instructions),
+  'app/server-agent.mjs':encoder.encode(agent),
+  'app/folder-agent.mjs':encoder.encode(drive),
+  'app/SchaltBase-Ordnerpruefung.txt':encoder.encode('SchaltBase '+crypto.randomUUID()+'\n')
+ };
+}
+
+async function downloadZip(files,name){
  const {zipSync}=await import('./fflate.mjs');
- const archive=zipSync(packageFiles(input,origin,pack));
+ const archive=zipSync(files);
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([archive],{type:'application/zip'}));
- a.download='SchaltBase-Server.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+export function downloadServer(input,origin,pack){
+ return downloadZip(packageFiles(input,origin,pack),'SchaltBase-Server.zip');
+}
+export function downloadServerUpdate(pack){
+ return downloadZip(updateFiles(pack),'SchaltBase-NAS-Update-'+pack.nasVersion+'.zip');
 }

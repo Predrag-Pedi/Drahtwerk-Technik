@@ -41,7 +41,7 @@ export function folderBridge({db,body,json}){
   }
   if(c.wait)c.wait({});
   return new Promise(resolve=>{
-   const timeout=setTimeout(()=>finish({}),18000);
+   const timeout=setTimeout(()=>finish({}),result.shortPoll===true?2000:18000);
    const finish=value=>{
     clearTimeout(timeout);
     if(c.wait===finish)c.wait=null;

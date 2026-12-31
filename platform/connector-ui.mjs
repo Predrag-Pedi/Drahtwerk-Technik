@@ -75,11 +75,12 @@ const faults=new Map([
  ['session','Windows konnte die NAS-Anmeldung nicht starten. Konto im Windows-Setup prüfen.']
 ]);
 
-export function connectorStatus({device:d,online,waiting,failed,installer,testInstaller,serverDevice},pair){
- const ok=online&&!d.fault;
- const state=!online?d.seen?'Offline':'Warte auf den Connector':d.fault?'Ordner prüfen':'Verbunden';
+export function connectorStatus({device:d,online,waiting,failed,installer,testInstaller,serverDevice,nasVersion,statusUnknown},pair){
+ const ok=!statusUnknown&&online&&!d.fault;
+ const state=statusUnknown?'Status unbekannt':!online?d.seen?'Offline':'Warte auf den Connector':d.fault?'Ordner prüfen':'Verbunden';
  let reason='';
- if(!online)reason=serverDevice?'Container und Internetverbindung auf dem Server prüfen.':'Prüfe, ob der Rechner eingeschaltet ist und der Windows-Dienst läuft.';
+ if(statusUnknown)reason='Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.';
+ else if(!online)reason=serverDevice?'Im Container Manager das Protokoll prüfen. Die Kopplung bleibt bei einem Neustart erhalten.':'Prüfe, ob der Rechner eingeschaltet ist und der Windows-Dienst läuft.';
  else if(d.fault)reason=serverDevice?'Projektordner und Berechtigungen im Container Manager prüfen.':faults.get(d.fault)||'Der Ordner ist nicht erreichbar. Pfad und Rechte des Dienstkontos prüfen.';
  return `<div class="win-head">${banner(`<span translate="no">${serverDevice?'NAS / Linux':esc(d.host)+' · Windows x64'} · ${esc(d.version)}</span>`,serverDevice?serverIcon:windows)}
  <span class="win-state ${ok?'ok':'warn'}">${state}</span></div>
@@ -96,6 +97,10 @@ export function connectorStatus({device:d,online,waiting,failed,installer,testIn
  ${installer&&!serverDevice&&!pair?.server?`<div class="win-actions win-repair">
  <a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span> <span translate="no">${esc(installer)}</span></a>
  <small>Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den NAS-Zugang zu ändern. Die Kopplung bleibt erhalten.</small>
+ </div>`:''}
+ ${serverDevice&&nasVersion?`<div class="win-actions win-repair">
+ <button class="win-download" type="button" data-op="serverUpdate">${download}<span>${nasVersion===d.version?'NAS-Paket laden':'NAS-Update laden'}</span> <span translate="no">${esc(nasVersion)}</span></button>
+ <small>Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.</small>
  </div>`:''}
  ${serverDevice?'':serverOption(pair,true)}`;
 }

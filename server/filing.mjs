@@ -3,6 +3,7 @@ import {audit} from './db.mjs';
 import {digest,token,fail,rateLimit,text} from './security.mjs';
 import {cloudBroker} from './cloud-drive.mjs';
 import {connectorService} from './connector.mjs';
+import {version as nasVersion} from './server-agent.mjs';
 import {folderBridge} from './folder-bridge.mjs';
 import {scheduleFiling} from './filing-queue.mjs';
 import {directoryTree,projectFor,syncProject,rememberFile,fileKinds} from './project-folders.mjs';
@@ -83,6 +84,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   const cfg=settings(c);
   return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
    online:cfg?.provider==='local'?bridge.connected(c):null,serverDevice:cfg?.provider==='local'&&cfg.drive==='server',
+   nasVersion:cfg?.provider==='local'&&cfg.drive==='server'?nasVersion:undefined,
    installer:release?.version||null,installerBytes:release?.exe.length||0,testInstaller:!!release?.test,
    device:cfg?.provider==='local'?db.prepare('SELECT host,folder,version,paired,seen,transfer,fault FROM filing_devices WHERE company_id=?').get(c):undefined,
    available:Object.fromEntries(['microsoft','sharepoint','google'].map(p=>[p,broker.enabled(p)])),
@@ -199,8 +201,13 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   manage(s);
   if(action==='script')return json(res,{script:await readFile(new URL('./folder-agent.mjs',import.meta.url),'utf8')});
   if(action==='settings')return json(res,{...summary(c),...connectors.pairInfo(s)});
-  if(action==='serverSetup'){
+  if(action==='serverSetup'||action==='serverUpdate'){
    const [agent,drive]=await Promise.all(['server-agent','folder-agent'].map(name=>readFile(new URL('./'+name+'.mjs',import.meta.url),'utf8')));
+   if(action==='serverUpdate'){
+    const cfg=settings(c);
+    if(cfg?.provider!=='local'||cfg.drive!=='server'||cfg.version!==b.version)changed();
+    return json(res,{agent,drive,nasVersion});
+   }
    return json(res,{...connectors.issue(s,b.version,true),agent,drive});
   }
   if(action==='pair')return json(res,connectors.issue(s,b.version));
