@@ -9,12 +9,35 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
-import {connectorStatus} from '../platform/connector-ui.mjs';
+import {connectorStatus,storageSetup} from '../platform/connector-ui.mjs';
 import {connectorRelease,releaseBundle} from '../server/connector.mjs';
 import {prepare,serve,connectionIssue,version} from '../server/server-agent.mjs';
 import {localDrive} from '../server/folder-agent.mjs';
 import {projectDirectory,packageFiles,updateFiles} from '../platform/server-setup.mjs';
 import {digest,token} from '../server/security.mjs';
+
+test('new storage connections show the enabled cloud options and one Windows setup',()=>{
+ const settings={available:{microsoft:true,sharepoint:true,google:false},installer:'1.1.1'};
+ const fresh=storageSetup(settings,'microsoft');
+ assert.match(fresh,/OneDrive/);
+ assert.match(fresh,/SharePoint/);
+ assert.match(fresh,/Windows Server/);
+ assert.doesNotMatch(fresh,/Google Drive|NAS|Linux|data-site|openServer|data-op="download"/);
+ assert.match(storageSetup(settings,'sharepoint'),/data-site/);
+ const windows=storageSetup(settings,'local');
+ assert.doesNotMatch(windows,/data-site|data-op="begin"|NAS|Linux|Docker|Node\.js|serverSetup/);
+ assert.match(windows,/data-op="download"/);
+ assert.match(windows,/data-op="pair"/);
+ const awaiting=storageSetup(settings,'local',{code:'DEMO-TEST',expires:Date.now()+600000});
+ assert.match(awaiting,/DEMO-TEST/);
+ assert.match(awaiting,/data-op="copyPair"/);
+ assert.doesNotMatch(awaiting,/data-op="pair"/);
+ assert.match(storageSetup(settings,'local',{server:true,expires:Date.now()+5000}),/data-op="cancelPair"/);
+ settings.available.google=true;
+ assert.match(storageSetup(settings,'google'),/Google Drive/);
+ const active=connectorStatus({...settings,device:{version:'1.1.1',host:'Windows',folder:'Projekte'},online:true,waiting:0,failed:0});
+ assert.doesNotMatch(active,/NAS|Linux|openServer|serverUpdate/);
+});
 
 async function setup(t) {
  const db=openDatabase(':memory:'),auth={};
@@ -94,7 +117,7 @@ test('connector redeems once, checks the folder and revokes the device without e
  assert.equal(bad.online,true);
  assert.equal(bad.device.fault,'login');
  const message=connectorStatus({...bad,installer:'1.1.0'});
- assert.match(message,/NAS-Anmeldung fehlgeschlagen/);
+ assert.match(message,/Serveranmeldung fehlgeschlagen/);
  assert.match(message,/href="\/api\/connector\/SchaltBase-Setup\.exe"/);
  assert.doesNotMatch(message,/data-op="(download|pair)"/);
  assert.doesNotMatch(connectorStatus({...bad,installer:null}),/\.exe/);
@@ -165,7 +188,7 @@ test('the production portal serves a verified, standalone Windows x64 GUI instal
  assert.equal(download.headers['content-type'],'application/octet-stream');
  const release=JSON.parse((await get('/api/connector/release.json')).data);
  assert.equal(release.test,false);
- assert.equal(release.version,'1.1.0');
+ assert.equal(release.version,'1.1.1');
  assert.ok(exe.includes('LogonUserW'));
  assert.ok(exe.includes('WNetGetConnectionW'));
  assert.equal(createHash('sha256').update(exe).digest('hex'),release.sha256);

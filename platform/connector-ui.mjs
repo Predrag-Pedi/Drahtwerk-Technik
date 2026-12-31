@@ -10,59 +10,66 @@ const banner=(subtitle,symbol=windows)=>`<div class="win-title"><span>${symbol}<
 const date=v=>new Date(v).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const btn=(operation,label,cls='')=>`<button type="button" class="${cls}" data-op="${operation}">${label}</button>`;
 
-function serverOption(pair,transfer=false){
- if(pair?.server)return `<section class="nas-setup" aria-live="polite">
+// Only an already issued package can reach this view. Keep its expiry and
+// cancellation controls available until the handover finishes.
+function pendingServer(pair,transfer=false){
+ if(!pair?.server)return '';
+ return `<section class="nas-setup" aria-live="polite">
    <strong>Serverpaket bereit</strong>
    <small><span>Gültig bis</span> <time translate="no">${date(pair.expires).slice(-8)}</time> · <span>Angemeldet bleiben und das ZIP vertraulich behandeln.</span></small>
-   <ol><li>ZIP ausserhalb der Projektablage in einen geschützten Ordner auf dem NAS entpacken.</li>
-   <li>Im Container Manager unter «Projekt → Erstellen» diesen Ordner wählen und die vorhandene docker-compose.yml verwenden.</li>
-   <li>Projekt starten und hier auf «NAS / Linux» mit dem Status «Verbunden» warten.</li></ol>
    ${transfer?'<small>Den Windows-Connector bis zur Übernahme laufen lassen. Erst nach «NAS / Linux» und erfolgreichem Verbindungstest den PC ausschalten.</small>':''}
    ${btn('cancelPair','Einmalcode widerrufen')}</section>`;
- if(pair)return '';
- return `<div class="nas-option"><span>${serverIcon}</span>
-  <div><strong>NAS / Linux-Server</strong><small>Direkt auf dem Server betreiben und auch bei ausgeschaltetem PC auf Projekte zugreifen.</small></div>
-  ${btn('openServer',transfer?'Auf Server wechseln':'Server einrichten')}</div>`;
 }
 
-export function serverDialog(transfer){
- return `<form class="filing-body">
-  <h2 id="serverTitle">NAS / Linux-Server</h2>
-  <p>Für Synology mit Container Manager oder einen Linux-Server mit Docker Compose.</p>
-  <label><strong>Projektordner auf dem Server</strong>
-   <input autocomplete="off" required data-project-dir placeholder="/volume1/Server/SchaltBase" spellcheck="false">
-  </label>
-  <small>In File Station mit Rechtsklick auf den Ordner unter «Eigenschaften» den lokalen Pfad kopieren.</small>
-  <div class="filing-drop">${transfer?'Wähle denselben Ordner wie unter Windows. Bei erfolgreicher Prüfung übernimmt das NAS die Verbindung. Bis dahin den PC eingeschaltet lassen.':'Wähle einen eigenen, leeren Unterordner mit Änderungsrechten.'}</div>
-  <small>Das ZIP enthält einen Einmalcode für 10 Minuten. Der vollständige Pfad bleibt lokal.</small>
-  <div role="alert" data-server-error class="filing-error"></div>
-  <div class="filing-row">${btn('closeServer','Abbrechen')}<button type="submit" class="primary">${transfer?'Wechsel vorbereiten & ZIP laden':'Serverpaket herunterladen'}</button></div>
- </form>`;
+const providers={microsoft:'OneDrive',sharepoint:'SharePoint',google:'Google Drive',local:'Windows Server'};
+export function storageSetup(settings,provider,pair){
+ if(pair?.server)return pendingServer(pair);
+ const choices=Object.entries(providers).filter(([key])=>key!=='google'||settings.available.google);
+ const cloud=`<div class="filing-row cloud-setup">
+  ${provider==='sharepoint'?'<label>SharePoint-Website<input type="url" placeholder="https://firma.sharepoint.com/sites/Projekte" data-site></label>':''}
+  <button type="button" class="primary" data-op="begin" ${settings.available[provider]?'':'disabled'}>Anmelden &amp; Ordner wählen</button>
+  <small>${settings.available[provider]?'Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.':'Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.'}</small>
+ </div>`;
+ return `<div class="storage-setup">
+  <h2 id="storage-title">Speicherort</h2>
+  <div class="storage-choices" role="radiogroup" aria-labelledby="storage-title">
+   ${choices.map(([key,name])=>`<label>
+    <svg width="32" height="32" aria-hidden="true"><use href="/ui/storage.svg#${key}"/></svg>
+    <strong translate="no">${name}</strong>
+    <input type="radio" name="filing-provider" data-provider value="${key}" ${provider===key?'checked':''}>
+   </label>`).join('')}
+  </div>
+  ${provider==='local'?installConnector(settings,pair):cloud}
+ </div>`;
 }
 
-export function installConnector({installer,installerBytes,testInstaller},pair){
- if(pair?.server)return serverOption(pair);
- const code=pair?`<div class="win-code"><strong data-pair-code translate="no">${esc(pair.code)}</strong>
- <small><span>Gültig bis</span> <time translate="no">${date(pair.expires).slice(-8)}</time></small>
- ${btn('copyPair','Code kopieren','primary')}${btn('cancelPair','Abbrechen')}</div>`:btn('pair','Kopplungscode erstellen');
- return `${serverOption(pair)}<div class="win-setup">
- ${banner('Windows x64'+(installer?' · '+esc(installer):'')+(installerBytes?' · '+(installerBytes/1000000).toFixed(1)+' MB':''))}
- <div class="win-steps">
- <div><b>1</b><strong>Setup herunterladen</strong>
- ${installer?`<small>SchaltBase-Setup.exe auf dem Firmenserver per Doppelklick öffnen. Windows fragt nach Administratorrechten.</small>
- <a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe" data-op="download">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span></a>`:'<small>Das Windows-Paket ist noch nicht verfügbar.</small>'}</div>
- <div aria-live="polite"><b>2</b><strong>Firma verbinden</strong><small>${installer&&!pair?'Beim Download erscheint hier ein Einmalcode. Er gilt 10 Minuten.':'Einmalcode im Assistenten eingeben. Er gilt 10 Minuten.'}</small>${code}</div>
- <div><b>3</b><strong>Projektordner wählen</strong><small>Leeren Ordner auf dem Server auswählen und die Installation abschliessen.</small><div class="win-hint">${folder}<span>Lokaler Ordner oder Netzwerkfreigabe</span></div></div>
- </div>
- <small>${pair?'Warte auf den Connector. Den Code nur im eigenen Setup eingeben.':'Der Rechner muss eingeschaltet bleiben. Die Verbindung erfolgt ausgehend über HTTPS.'}</small></div>
- <details><summary>Manuelle Einrichtung mit Node.js</summary>
- <p>Der Ordnerdienst läuft auf einem eingeschalteten Firmenrechner oder Server. Er verbindet sich von dort aus mit SchaltBase.</p>
- ${btn('local','Dienstschlüssel erstellen')}</details>`;
+function installConnector({installer,installerBytes,testInstaller},pair){
+ const setup=installer?`<a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe" data-op="download">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows herunterladen'}</span></a>`:'<small>Das Windows-Paket ist noch nicht verfügbar.</small>';
+ return `<div class="win-setup">
+  <div>
+   <ol class="win-steps">
+    <li>Öffne das Setup auf dem Windows-Server mit Administratorrechten.</li>
+    <li>Füge den Einmalcode aus dem Firmenportal ein.</li>
+    <li>Wähle einen leeren Projektordner und klicke auf «Jetzt installieren».</li>
+   </ol>
+   <small>Der Dienst startet mit Windows. Solange der Server läuft, kann dein Büro-PC ausgeschaltet bleiben.</small>
+  </div>
+  <div class="win-next" aria-live="polite">
+   ${pair?`<div class="win-code"><strong data-pair-code translate="no">${esc(pair.code)}</strong>
+    <small><span>Gültig bis</span> <time translate="no">${date(pair.expires).slice(-8)}</time></small>
+    ${btn('copyPair','Code kopieren','primary')}${btn('cancelPair','Abbrechen')}</div>
+    <small>Warte auf den Connector. Den Code nur im eigenen Setup eingeben.</small>${installer?setup:''}`:
+    `${setup}
+     ${installer?`<small translate="no">Windows x64 · ${esc(installer)}${installerBytes?' · '+(installerBytes/1000000).toFixed(1)+' MB':''}</small>
+     <small>Beim Download erscheint hier ein Einmalcode. Er gilt 10 Minuten.</small>`:''}
+     ${btn('pair','Setup schon vorhanden? Code erstellen')}`}
+  </div>
+ </div>`;
 }
 
 const faults=new Map([
- ['login','NAS-Anmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.'],
- ['locked','Das NAS-Konto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.'],
+ ['login','Serveranmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.'],
+ ['locked','Das Serverkonto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.'],
  ['denied','Zugriff verweigert. Änderungsrechte auf der Freigabe und im Ordner prüfen.'],
  ['offline','Server nicht erreichbar. Netzwerk und SMB-Freigabe prüfen.'],
  ['path','Freigabe oder Ordner nicht gefunden. Netzwerkpfad prüfen.'],
@@ -72,7 +79,7 @@ const faults=new Map([
  ['read','Lesen fehlgeschlagen. Leserechte im Projektordner prüfen.'],
  ['rename','Umbenennen fehlgeschlagen. Änderungsrechte im Projektordner prüfen.'],
  ['delete','Löschen der Testdatei fehlgeschlagen. Löschrechte im Projektordner prüfen.'],
- ['session','Windows konnte die NAS-Anmeldung nicht starten. Konto im Windows-Setup prüfen.']
+ ['session','Windows konnte die Serveranmeldung nicht starten. Konto im Windows-Setup prüfen.']
 ]);
 
 export function connectorStatus({device:d,online,waiting,failed,installer,testInstaller,serverDevice,nasVersion,statusUnknown},pair){
@@ -96,11 +103,11 @@ export function connectorStatus({device:d,online,waiting,failed,installer,testIn
  ${pair?.server?'':btn('disconnect','Verbindung trennen')}</div>
  ${installer&&!serverDevice&&!pair?.server?`<div class="win-actions win-repair">
  <a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span> <span translate="no">${esc(installer)}</span></a>
- <small>Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den NAS-Zugang zu ändern. Die Kopplung bleibt erhalten.</small>
+ <small>Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den Netzwerkzugang zu ändern. Die Kopplung bleibt erhalten.</small>
  </div>`:''}
  ${serverDevice&&nasVersion?`<div class="win-actions win-repair">
  <button class="win-download" type="button" data-op="serverUpdate">${download}<span>${nasVersion===d.version?'NAS-Paket laden':'NAS-Update laden'}</span> <span translate="no">${esc(nasVersion)}</span></button>
  <small>Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.</small>
  </div>`:''}
- ${serverDevice?'':serverOption(pair,true)}`;
+ ${serverDevice?'':pendingServer(pair,true)}`;
 }

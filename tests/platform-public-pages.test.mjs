@@ -71,6 +71,32 @@ test('the public company information is linked from every example and the login'
   assert.match(home,/<section class="faq"[\s\S]*?<details[\s\S]*?data-demo-request/);
 });
 
+test('the homepage offers Windows Server alongside Microsoft storage and only shows configured Google Drive', async t => {
+  const db = openDatabase(':memory:');
+  const previous = process.env;
+  process.env = {...previous,SCHALTBASE_DRIVE_KEY:Buffer.alloc(32,1).toString('base64'),
+    SCHALTBASE_GOOGLE_CLIENT_ID:'demo',SCHALTBASE_GOOGLE_CLIENT_SECRET:''};
+  t.after(()=>{process.env=previous;db.close();});
+  const server=createApp({db,root,origin:'http://localhost'});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const page=()=>new Promise((resolve,reject)=>{
+    const req=request({hostname:'127.0.0.1',port:server.address().port,path:'/',headers:{host:'localhost'}},r=>{
+      let body='';
+      r.setEncoding('utf8');
+      r.on('data',part=>body+=part);
+      r.on('end',()=>resolve(body));
+    });
+    req.on('error',reject);req.end();
+  });
+  const initial=await page();
+  assert.match(initial,/OneDrive[\s\S]*SharePoint[\s\S]*Windows Server/);
+  assert.doesNotMatch(initial,/\bNAS\b|Synology|Docker Compose/);
+  assert.match(initial,/<li hidden data-google-drive>/);
+  process.env.SCHALTBASE_GOOGLE_CLIENT_SECRET='local-test';
+  assert.match(await page(),/<li data-google-drive>/);
+});
+
 test('public pages and assets are accessible while tool applications require a login', async t => {
   const db = openDatabase(':memory:');
   const origin = 'http://127.0.0.1:4173';
@@ -125,7 +151,7 @@ test('public pages and assets are accessible while tool applications require a l
     assert.equal(tool.headers.location,'/login.html',p.app);
   }
   for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg',
-    '/platform/legal.css','/platform/schaltbase-predrag.jpg','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
+    '/ui/storage.svg','/platform/legal.css','/platform/schaltbase-predrag.jpg','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
     assert.equal((await get(url)).status,200,url);
   }
   const folders = home.split('id="muster"')[1].split('</section>')[0];

@@ -103,37 +103,56 @@
   @media(max-width:550px){.filing-top,.filing-body{padding:14px}.filing-row button{flex:auto}.filing-top h2{font-size:1rem}.filing-tree ul ul{padding-left:7px;margin-left:5px}.filing-tree{padding:9px}}
 }
 @media screen {
-  .win-head,.win-title,.win-actions,.win-hint,.win-stats dt,.win-download,.win-state,#filingSettings [data-op=probe]{display:flex;gap:10px;align-items:center}
+  .win-head,.win-title,.win-actions,.win-stats dt,.win-download,.win-state,#filingSettings [data-op=probe]{display:flex;gap:10px;align-items:center}
   .win-head,.win-actions{flex-wrap:wrap;gap:14px}
   .win-head{justify-content:space-between}
   .win-title{gap:14px}
   .win-title>span{background:var(--f-tint);color:var(--f-link);width:48px;height:48px;display:grid;place-items:center;border-radius:13px;flex:none}
   #filingSettings .win-title small{margin:1px 0 0}
-  .win-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 14px}
-  .win-steps>div{padding:18px;border:1px solid var(--f-line);border-radius:13px;display:flex;flex-direction:column;align-items:flex-start}
-  .win-steps b{background:var(--f-tint);color:var(--f-link);border-radius:50%;height:27px;width:27px;display:grid;place-items:center;font-size:14px;margin-bottom:10px}
-  #filingSettings .win-steps small{margin:6px 0 15px}
-  #filingSettings .win-download,.win-steps>div>button,.win-hint,.win-code{margin-top:auto}
+  .storage-setup{padding:10px 0}
+  .storage-choices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin:14px 0 18px}
+  #filingSettings .storage-choices label{display:flex;align-items:center;gap:12px;cursor:pointer;line-height:1.3;margin:0;background:var(--theme-field,#fff);border:1px solid var(--theme-border,#bfccde);padding:15px 17px;border-radius:12px}
+  .storage-choices svg{flex:none}
+  #filingSettings .storage-choices input{flex:none;width:17px;height:17px;min-height:0;margin:0 0 0 auto;padding:0;accent-color:var(--theme-primary,#2358cf);cursor:pointer}
+  #filingSettings .storage-choices label:hover{border-color:var(--f-link)}
+  #filingSettings .storage-choices label:has(:checked){background:var(--f-tint);border-color:var(--f-link);box-shadow:inset 0 0 0 1px var(--f-link)}
+  .storage-choices label:has(:focus-visible){outline:2px solid var(--f-link);outline-offset:3px}
+  #filingSettings .cloud-setup{margin-bottom:0;gap:12px}
+  #filingSettings .cloud-setup small{flex:1 1 340px;margin:0;align-self:center}
+  #filingSettings .cloud-setup:has([data-site]) small{flex-basis:100%}
+  .win-setup{display:grid;grid-template-columns:1.6fr minmax(320px,1fr);gap:24px;align-items:center}
+  .win-steps{display:grid;gap:12px;counter-reset:step;list-style:none;margin:0;padding:0}
+  .win-steps li{display:flex;align-items:center;gap:12px;font-size:.97rem;line-height:1.45}
+  .win-steps li:before{counter-increment:step;content:counter(step);flex:none;display:grid;place-items:center;width:27px;height:27px;color:var(--f-link);background:var(--f-tint);border-radius:50%;font-size:.86rem;font-weight:700}
+  #filingSettings .win-steps+small{margin:14px 0 0 39px}
+  .win-next{background:var(--theme-inset,#f4f8ff);padding:18px 16px 12px;border-radius:12px;text-align:center}
+  .win-next a{justify-content:center}
+  #filingSettings .win-next [data-op=pair],#filingSettings .win-code~a{font-size:.86rem;color:var(--f-link);background:none;border:none;min-height:32px;padding:5px}
+  #filingSettings .win-next [data-op=pair]:hover,#filingSettings .win-code~a:hover{text-decoration:underline;box-shadow:none}
+  #filingSettings .win-code~a svg{width:16px}
+  #filingSettings .win-code strong{font-size:1.25rem}
+  @container (max-width:850px){
+   .win-setup{grid-template-columns:1fr;gap:14px}
+   .storage-choices:has(:nth-child(4)){grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+   #filingSettings .storage-choices label{gap:8px;padding:12px}
+   #filingSettings .storage-choices svg{width:26px;height:26px}
+  }
+  @container (max-width:650px){
+   #filingSettings .storage-choices{grid-auto-flow:row;grid-template-columns:1fr;gap:8px}
+   #filingSettings .cloud-setup button,#filingSettings .cloud-setup label{flex-basis:100%}
+   .win-steps li{align-items:flex-start}
+   #filingSettings .win-steps+small{margin-left:0}
+   .win-next{padding-inline:10px}
+   #filingSettings .win-code strong{font-size:1rem}
+  }
   #filingSettings .win-download{background:var(--theme-primary,#2358cf);color:#fff;font-size:.91rem;line-height:1.35;text-decoration:none;border-radius:9px;font-weight:600;min-height:42px;padding:9px 14px}
   .win-repair{border-top:1px solid var(--theme-border,#c8d5e7);padding-top:14px;margin-top:14px}
   .win-repair small{flex:1 1 260px}
   .win-download:hover{filter:brightness(1.12)}
-  .win-download svg,.win-hint svg,.win-stats svg{flex-shrink:0}
-  .win-hint{font-size:.85rem;color:var(--f-link);font-weight:600;min-height:42px}
+  .win-download svg,.win-stats svg{flex-shrink:0}
   .win-code strong{font:bold 1.01rem monospace;letter-spacing:.04em;color:var(--f-link);user-select:all}
   #filingSettings .win-code button{padding:7px 9px;margin:0 5px 5px 0}
-  .nas-option,.nas-setup{margin:16px 0;padding:16px;border-radius:12px;background:var(--theme-inset,#f4f8ff);border:1px solid var(--f-line)}
-  .nas-option{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
-  .nas-option>span{display:grid;place-items:center;border-radius:10px;width:43px;height:43px;background:var(--f-tint);color:var(--f-link)}
-  .nas-option>div{flex:1 1 230px}
-  #filingSettings .nas-option small{margin:2px 0 0}
-  .nas-setup ol{padding-left:1.3rem;line-height:1.6;font-size:.94rem}
-  dialog.nas-dialog{width:560px}
-  .nas-dialog form{display:block;margin:0}
-  .nas-dialog .filing-row{margin:12px 0 0;justify-content:space-between}
-  .nas-dialog .filing-drop{font-size:.95rem;line-height:1.5}
-  #filingSettings .nas-dialog [data-server-error]:empty{display:none}
-  .win-setup{margin:15px 0}
+  .nas-setup{margin:16px 0;padding:16px;border-radius:12px;background:var(--theme-inset,#f4f8ff);border:1px solid var(--f-line)}
   .win-state{border-radius:20px;font-weight:700;font-size:.9rem;padding:6px 13px;background:#fff0df;color:#983d09}
   .win-state.ok{background:#e1f7ed;color:#086746}
   .win-state:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
@@ -144,13 +163,9 @@
   .win-stats dd{margin:7px 0 0;font-size:1.06rem;font-weight:700}
   #filingSettings .win-actions [data-op=disconnect]{margin-left:auto}
   @media(max-width:1140px){
-   .win-steps{gap:10px}.win-steps>div{padding:13px}
    .win-stats div{padding:0 12px}.win-stats dd{font-size:1rem}
   }
   @media(max-width:960px){
-   .win-steps{grid-template-columns:1fr}
-   .win-steps>div{position:relative;padding-left:54px}
-   .win-steps b{position:absolute;left:13px;top:13px}
    .win-stats{grid-template-columns:1fr 1fr;row-gap:18px}
    .win-stats div:nth-child(3){border-left:0}
   }
@@ -161,6 +176,6 @@
    .win-stats dd{font-size:.92rem}.win-stats dt{font-size:.8rem}
    #filingSettings .win-actions button{width:100%;justify-content:center}
    #filingSettings .win-actions small{margin:0}
-   .win-code strong{font-size:.92rem;letter-spacing:0}
+   .win-code strong{letter-spacing:0}
   }
 }

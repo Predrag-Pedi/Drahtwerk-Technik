@@ -21,13 +21,13 @@ type login struct{ User, Password string }
 var (
 	driveLetter  = regexp.MustCompile(`^[A-Z]:$`)
 	hostLabel    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$`)
-	errAddress   = errors.New(`Bitte Server und Freigabe prüfen, z. B. \\NAS\Projekte\SchaltBase.`)
+	errAddress   = errors.New(`Bitte Server und Freigabe prüfen, z. B. \\SRV01\Projekte\SchaltBase.`)
 	errSubfolder = errors.New("Bitte einen eigenen Unterordner innerhalb der Freigabe wählen.")
-	errLogin     = errors.New("Anmeldung am NAS fehlgeschlagen. Benutzername und Passwort prüfen.")
+	errLogin     = errors.New("Anmeldung am Server fehlgeschlagen. Benutzername und Passwort prüfen.")
 	errDenied    = errors.New("Zugriff verweigert. Das Konto braucht Lese- und Änderungsrechte auf der Freigabe und im Unterordner.")
 	errPath      = errors.New("Ordner oder Freigabe nicht gefunden. Servername, Freigabe und vorhandenen Unterordner prüfen.")
 	errOffline   = errors.New("Server nicht erreichbar. Netzwerk, Servername und SMB-Freigabe prüfen.")
-	errLocked    = errors.New("NAS-Konto gesperrt oder abgelaufen. Bitte das Konto auf dem Server prüfen.")
+	errLocked    = errors.New("Serverkonto gesperrt oder abgelaufen. Bitte das Konto auf dem Server prüfen.")
 	errIdentity  = errors.New("Der Ordner hat eine andere oder keine stabile Datei-ID. Zum Schutz der Daten wurde der Zugriff gestoppt.")
 	errLink      = errors.New("Bitte den Originalordner ohne Verknüpfung oder Umleitung wählen.")
 	errWrite     = errors.New("Testdatei konnte nicht angelegt werden. Schreibrechte und freien Speicher prüfen.")
@@ -35,7 +35,7 @@ var (
 	errDelete    = errors.New("Testdatei konnte nicht entfernt werden. Löschrechte im Unterordner prüfen.")
 	errRead      = errors.New("Testdatei konnte nicht gelesen werden. Leserechte prüfen.")
 	errNotEmpty  = errors.New("Für die erste Einrichtung bitte einen leeren, eigenen Projektordner wählen.")
-	errSession   = errors.New("Windows konnte die separate NAS-Anmeldung nicht starten. Windows-Dienst und Konto prüfen.")
+	errSession   = errors.New("Windows konnte die separate Serveranmeldung nicht starten. Windows-Dienst und Konto prüfen.")
 )
 
 // Only these fixed codes can leave the computer. No OS messages, login names,
@@ -147,7 +147,7 @@ func networkPath(server, share, sub, letter string, drives []mapping, allowRoot 
 			}
 		}
 		if path == "" {
-			return "", errors.New("Netzlaufwerk nicht gefunden. Unter «NAS / Firmenserver» den vollständigen Netzwerkpfad eintragen.")
+			return "", errors.New("Netzlaufwerk nicht gefunden. Unter «Netzwerkpfad» den vollständigen Netzwerkpfad eintragen.")
 		}
 	} else if strings.ContainsAny(server+share, `\/`) {
 		return "", errAddress

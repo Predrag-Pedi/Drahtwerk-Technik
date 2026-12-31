@@ -309,10 +309,16 @@
 <section class="sample-docs" id="muster" aria-labelledby="muster-title">
   <div class="sample-intro">
     <p class="eyebrow">Nachweise &amp; Projektablage</p>
-    <h3 id="muster-title">Was fehlt noch für die Übergabe?</h3>
-    <p>Im Auftrag siehst du für jede Anlage, welche Nachweise noch offen sind. Fülle sie direkt aus, unterschreibe sie und ergänze bei Bedarf den Firmenstempel.</p>
-    <p>Dein Betrieb legt fest, wo SchaltBase die PDFs automatisch ablegt. Wird die Offerte zum Auftrag, übernimmt SchaltBase den gesamten Ordner samt Dateien. Pläne und Fotos kannst du direkt zur Anlage hochladen.</p>
-    <p>Je nach Einrichtung nutzt ihr OneDrive, SharePoint, Google Drive oder euren Firmenserver.</p>
+    <h3 id="muster-title">Ein Projektordner von der Offerte bis zur Übergabe</h3>
+    <p>SchaltBase erstellt die Ordner nach eurer Vorlage und legt die PDFs automatisch ab. Wird die Offerte zum Auftrag, wandert der ganze Ordner samt Dateien in die Auftragsablage.</p>
+    <ul class="sample-stores" translate="no">
+      <li><svg aria-hidden="true"><use href="/ui/storage.svg#microsoft"/></svg>OneDrive</li>
+      <li><svg aria-hidden="true"><use href="/ui/storage.svg#sharepoint"/></svg>SharePoint</li>
+      <li hidden data-google-drive><svg aria-hidden="true"><use href="/ui/storage.svg#google"/></svg>Google Drive</li>
+      <li><svg aria-hidden="true"><use href="/ui/storage.svg#local"/></svg>Windows Server</li>
+    </ul>
+    <p>In der Cloud meldest du dich an und wählst den Ordner. Auf eurem Windows-Server richtest du den Connector einmal ein. Danach kannst du auch vom Handy zugreifen, wenn dein Büro-PC ausgeschaltet ist.</p>
+    <p>Im Auftrag siehst du, welche Nachweise pro Anlage noch fehlen. Du kannst sie direkt ausfüllen und unterschreiben.</p>
     <a class="info-link" href="#demo-player" data-show-demo="orders" data-show-frame="proofs"><svg class="sb-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>Nachweise im Auftrag ansehen</a>
   </div>
   <div class="sample-files">
@@ -441,7 +447,7 @@
       </details>
       <details>
         <summary>Funktioniert SchaltBase auch auf Tablet und Handy?</summary>
-        <p>Du kannst SchaltBase direkt im Browser auf PC, Tablet und Handy öffnen. Du brauchst keine Installation. Für detaillierte Schemazeichnungen empfehlen wir einen grossen Bildschirm und eine Maus.</p>
+        <p>Auf PC, Tablet und Handy nutzt du SchaltBase direkt im Browser. Für detaillierte Schemazeichnungen empfehlen wir einen grossen Bildschirm und eine Maus.</p>
       </details>
       <details>
         <summary>Welche Unterlagen kann ich mit der Anlage ausliefern?</summary>
@@ -450,7 +456,7 @@
       <details>
         <summary>Wo speichert SchaltBase die Projektunterlagen?</summary>
         <p>Im Firmenportal wählst du einen Speicherort und erstellst eure Ordnervorlage. Ziehe die Dokumentarten in die gewünschten Ordner. SchaltBase legt für neue Projekte die Ordner an und hält auch die PDF-Entwürfe aktuell.</p>
-        <p>Für OneDrive, SharePoint oder Google Drive verbindet der Firmenadmin ein Konto mit Schreibrechten. Für einen Firmenserver oder ein NAS läuft der SchaltBase-Ordnerdienst auf einem eingeschalteten Rechner im Betrieb.</p>
+        <p>Für OneDrive oder SharePoint verbindet der Firmenadmin ein Konto mit Schreibrechten. Für Windows Server öffnest du das Setup direkt auf dem Server, gibst den Einmalcode ein und wählst einen leeren Projektordner. Der Dienst läuft im Hintergrund, solange der Server eingeschaltet ist.</p>
         <a class="info-link" href="#muster">Musterablage ansehen</a>
       </details>
       <details>

@@ -261,5 +261,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
    return {...summary(c),...(key?{key}:{})};
   }));
  }
- return {handle,connector:connectors.request,returned:broker.returned,poll:bridge.poll,tick,close(){stopped=true;clearInterval(timer);bridge.close();}};
+ return {handle,connector:connectors.request,returned:broker.returned,poll:bridge.poll,tick,
+  get googleDriveAvailable(){return broker.enabled('google');},
+  close(){stopped=true;clearInterval(timer);bridge.close();}};
 }
