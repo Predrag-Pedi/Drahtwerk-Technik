@@ -6078,5 +6078,13 @@
   "Jetzt synchronisieren": "Synchroniser maintenant",
   "Fehlende Projekte synchronisieren": "Synchroniser les projets manquants",
   "Daten oder Speicherort geändert. Bitte die Ablage erneut überprüfen.": "Les données ou l’emplacement ont changé. Vérifie à nouveau le stockage.",
-  "Mehrere Projekte haben denselben Zielordner.": "Plusieurs projets ont le même dossier de destination."
+  "Mehrere Projekte haben denselben Zielordner.": "Plusieurs projets ont le même dossier de destination.",
+  "Ordner & Dateien": "Dossiers et fichiers",
+  "Dateien ablegen": "Déposer des fichiers",
+  "Dateien und Fotos werden in den Ordnern der Firmenvorlage abgelegt.": "Les fichiers et les photos sont enregistrés dans les dossiers du modèle de l’entreprise.",
+  "Eigener Ordner": "Dossier personnalisé",
+  "Ordnerpfad": "Chemin du dossier",
+  "Dieser Ordner ist leer.": "Ce dossier est vide.",
+  "Ordner nicht mehr verfügbar. Bitte den Projektordner neu laden.": "Ce dossier n’est plus disponible. Rechargez le dossier du projet.",
+  "Ungültige Ordnerauswahl.": "Sélection de dossier non valide."
 }

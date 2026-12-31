@@ -6,6 +6,8 @@ import {resolve} from 'node:path';
 import {cloudBroker,cloudDrive} from '../server/cloud-drive.mjs';
 import {localDrive} from '../server/folder-agent.mjs';
 import {directoryTree} from '../server/project-folders.mjs';
+import {orderFolder} from '../server/order-folders.mjs';
+import {openDatabase} from '../server/db.mjs';
 import {defaults,validateTemplate,folderPlan,sample,validName,editableTemplate,editDirectory,projectKeys,plantKeys} from '../platform/filing-model.mjs';
 
 test('folder templates expand by project and plant, handle missing type numbers and reject unsafe paths',()=>{
@@ -91,6 +93,60 @@ test('folder agent keeps uploads in the assigned folder, never adopts a foreign 
 
 const json=data=>new Response(JSON.stringify(data));
 const graph='https://graph.microsoft.com/v1.0';
+test('OneDrive order browser reads one level at a time, including folders outside the template',async t=>{
+ const db=openDatabase(':memory:');
+ t.after(()=>db.close());
+ const config={company_id:'company',connector:'test',root:'root'};
+ const template=defaults();
+ for(const key of projectKeys)template[key]='Büro';
+ const plan={project:'o:test',...folderPlan(template,'order',sample)};
+ const items={
+  root:[{id:'order',name:'Auftrag',folder:{}}],
+  order:[{id:'shortcut',name:'Freigabe',folder:{},remoteItem:{}},{id:'manual',name:'Baupläne',folder:{}}],
+  manual:[{id:'first',name:'EG',folder:{}}],
+  first:[{id:'doc',name:'Leitungen.pdf',file:{},size:9}]
+ };
+ const reads=[];
+ t.mock.method(globalThis,'fetch',async url=>{
+  const id=new URL(url).pathname.split('/').at(-2);
+  reads.push(id);
+  if(id==='doc')return new Response('%PDF-Test');
+  return json({value:items[id]});
+ });
+ const drive=directoryTree(config,cloudDrive('microsoft','test','drive'));
+ const base=await drive.walk('Auftrag');
+ const visit=trail=>orderFolder(db,config,plan,drive,base,trail,()=>true);
+ const root=await visit([]);
+ const [manual]=root.folders(await drive.children(root.dir));
+ assert.deepEqual(root.folders(await drive.children(root.dir)).map(f=>f.name),['Baupläne']);
+ assert.equal(manual.category,'external');
+ assert.deepEqual(reads,['root','order']);
+ const parent=await visit([manual.key]);
+ const [floor]=parent.folders(await drive.children(parent.dir));
+ const folder=await visit([manual.key,floor.key]);
+ assert.equal(folder.path,'Baupläne/EG');
+ assert.equal(await drive.read(folder.dir,'Leitungen.pdf'),Buffer.from('%PDF-Test').toString('base64'));
+ assert.deepEqual(reads,['root','order','manual','first','doc']);
+});
+
+test('a readable nested target stays reachable through a restricted parent without exposing its other contents',async t=>{
+ const db=openDatabase(':memory:');
+ t.after(()=>db.close());
+ const config={company_id:'company',connector:'test',root:'root'};
+ const plan={project:'test',folders:[{path:'Büro',kind:'offer'},{path:'Büro/Auftrag',kind:'confirmation'}]};
+ const item=name=>({name,uid:name,id:name,folder:true});
+ const root=item('Projekt');
+ const items={Projekt:[item('Büro')],Büro:[item('Auftrag'),item('Kalkulation')]};
+ const drive=directoryTree(config,async({dir})=>items[dir]);
+ const visit=trail=>orderFolder(db,config,plan,drive,root,trail,f=>f.kind==='confirmation');
+ const [office]=(await visit([])).folders(items.Projekt);
+ const parent=await visit([office.key]);
+ assert.equal(parent.unclassified,false);
+ const visible=parent.folders(items.Büro);
+ assert.deepEqual(visible.map(f=>f.name),['Auftrag']);
+ assert.equal((await visit([office.key,visible[0].key])).unclassified,true);
+});
+
 test('Graph and Google listing follows pagination, skips shortcuts and supports changes in the selected library',async t=>{
  const calls=[];
  t.mock.method(globalThis,'fetch',async(url,options)=>{
