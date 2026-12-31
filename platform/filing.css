@@ -49,6 +49,71 @@
   .filing-dialog iframe{width:100%;height:60dvh}
   #filingSettings{container-type:inline-size}
   #filingSettings .filing-connection{padding-block:12px}
+  #filingSettings .filing-sync{margin-top:1rem;padding-block:20px}
+  .sync-head,.sync-foot,.sync-foot>div,.sync-done,.sync-progress,.sync-list li,.filing-sync button{display:flex;align-items:center;gap:10px}
+  .sync-head,.sync-foot,.sync-list li{justify-content:space-between}
+  .sync-head>div,.sync-foot>div{flex:1 1 auto}
+  .filing-sync button,.filing-sync svg{flex-shrink:0}
+  #filingSettings .sync-head small{margin:4px 0 0}
+  .sync-foot{margin-top:16px;color:var(--f-muted);font-size:.88rem;line-height:1.5}
+  .sync-foot svg{color:var(--f-link)}
+  .sync-results{margin-top:16px;border:1px solid var(--f-line);border-radius:11px;overflow:hidden}
+  .sync-results table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.94rem;font-variant-numeric:tabular-nums}
+  .sync-results th,.sync-results td{border:0;padding:0 10px;text-align:center}
+  .sync-results thead th{font-size:.82rem;font-weight:600;color:var(--f-muted);padding-block:10px;background:var(--theme-inset,#f6f8fc)}
+  .sync-results thead th:first-child{width:37%;text-align:left;padding-left:16px}
+  .sync-results tbody tr{border-top:1px solid var(--f-line)}
+  #filingSettings .sync-results tbody th{background:none;font-size:inherit;text-transform:none;letter-spacing:normal}
+  .sync-results tr[data-sync-group]{cursor:pointer}
+  .sync-results tr[data-sync-group]:hover,.sync-results tr:has(button[aria-expanded=true]){background:var(--f-tint)}
+  #filingSettings .sync-results button{text-align:left;background:none;border:0;padding:0 3px;box-shadow:none;font-size:inherit;min-height:44px;width:100%}
+  .sync-results svg{color:var(--f-link)}
+  .sync-results svg:first-child{width:15px;color:var(--f-muted)}
+  .sync-results [aria-expanded=true] svg:first-child{transform:rotate(90deg)}
+  .sync-results [disabled] svg:first-child{visibility:hidden}
+  .sync-results td span:is(.sync-ready,.sync-missing,.sync-conflict){display:inline-block;border-radius:20px;font-weight:650;min-width:34px;padding:2px 10px;box-sizing:border-box}
+  .sync-zero{color:var(--f-muted)}
+  .sync-done,.sync-ready{color:var(--theme-teal,#076849);background:var(--theme-teal-soft,#e2f6ef)}
+  .sync-done{margin-top:14px;border-radius:9px;font-size:.9rem;padding:10px 13px}
+  .sync-missing{color:var(--theme-warning,#8d4809);background:var(--theme-warning-soft,#fff1da)}
+  .sync-conflict{color:var(--theme-danger,#ad271c);background:var(--theme-danger-soft,#ffedea)}
+  .sync-results .sync-details td{background:var(--theme-inset,#f6f8fc);text-align:left;padding:0}
+  .sync-list{margin:0;padding:0 18px;list-style:none;overflow:auto;max-height:340px}
+  .sync-list li{padding:11px 0;font-size:.88rem}
+  .sync-list li+li{border-top:1px solid var(--f-line)}
+  .sync-list li>span{font-size:.82rem;flex-shrink:0}
+  #filingSettings .sync-list small{margin:1px 0}
+  #filingSettings .sync-tip{margin:12px 0 0}
+  #filingSettings .sync-tip.sync-conflict{padding:9px 12px;border-radius:8px;color:var(--theme-danger,#ad271c)}
+  .sync-progress{flex-wrap:wrap;justify-content:space-between;margin-top:15px;font-size:.91rem}
+  .sync-progress progress{width:100%;height:10px;accent-color:var(--theme-primary,#2358cf)}
+  @container (max-width:740px){
+   .sync-foot,.sync-head{flex-direction:column;align-items:stretch}
+   .sync-head button,.sync-foot button{justify-content:center}
+   .sync-results table{font-size:.85rem}
+   .sync-results th,.sync-results td{padding-inline:4px}
+   .sync-results thead th{font-size:.75rem}
+   .sync-results thead th:first-child{padding-left:8px;width:33%}
+   .sync-results button{gap:3px}
+   .sync-results svg:nth-child(2){display:none}
+  }
+  @container (max-width:510px){
+   .sync-results table,.sync-results tbody{display:block}
+   .sync-results thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+   .sync-results tbody tr{display:flex;align-items:start;flex-wrap:wrap;padding:5px 6px 10px}
+   .sync-results tbody tr:first-child{border-top:0}
+   .sync-results tbody th,.sync-results .sync-details td{width:100%}
+   .sync-results svg:nth-child(2){display:inline-block}
+   .sync-results button{gap:8px}
+   .sync-results tbody td{flex:1;min-width:0;padding:0 2px}
+   #filingSettings .sync-results td>small{font-size:.74rem}
+   .sync-results .sync-list{padding:0 8px}
+   .sync-list li{flex-wrap:wrap;gap:4px}
+   .sync-results tbody .sync-details{padding:0}
+  }
+  @container (min-width:510.01px){
+   #filingSettings .sync-results td>small{display:none}
+  }
   #filingSettings [data-connection]>details{border-top:none;padding:0}
   #filingSettings [data-connection]>details>summary>span{display:inline-block;margin:.1rem 0 .1rem 1rem;font-weight:600}
   #filingSettings [data-connection]>details>summary>span:first-child{color:var(--f-ink)}

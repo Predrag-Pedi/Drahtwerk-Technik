@@ -29,9 +29,9 @@ export function recordFor(db,c,area,id){
  const data=JSON.parse(r.data);
  return area==='offers'?data.find(x=>x.id===id):data;
 }
-export function projectFor(db,config,area,id){
+export function projectFor(db,config,area,id,offers){
  const {company_id:c,connector}=config;
- const source=recordFor(db,c,area,id);
+ const source=area==='offers'&&offers?offers.get(id):recordFor(db,c,area,id);
  if(area==='cad'?!source?.orderId:!source?.number)missing();
  const fromOffer=area==='offers'?db.prepare('SELECT order_id FROM order_sources WHERE company_id=? AND offer_id=?').get(c,id):null;
  const orderId=area==='orders'?id:area==='reports'||area==='cad'?source.orderId:fromOffer?.order_id;
@@ -74,11 +74,13 @@ export function directoryTree(config,call){
   cache.get(dir.id).push(created);
   return created;
  }
- async function walk(path,create=false){
+ async function walk(path,create=false,optional=false){
   let d=root;
   for(const part of parts(path)){
    if(!validName(part))conflict();
    d=await (create?ensure(d,part):find(d,part));
+   if(optional&&!d)return null;
+   if(optional&&!d.folder)conflict();
    if(!d?.folder)missing();
   }
   return d;
@@ -121,17 +123,52 @@ export function directoryTree(config,call){
   if(typeof data!=='string'||data.length>28*1024*1024)conflict();
   return data;
  }
- return {walk,place,find,children,write,read};
+ return {walk,lookup:path=>walk(path,false,true),place,find,children,write,read};
 }
+function pdfRecord(db,config,project,filename){
+ return db.prepare('SELECT * FROM filing_pdfs WHERE company_id=? AND connector=? AND project=? AND filename=?')
+  .get(config.company_id,config.connector,project,filename);
+}
+
+// Review uses exactly the destinations of the regular export, without
+// rendering, downloading, moving or claiming anything in the storage root.
+export async function inspectProject(db,config,tree,plan,check){
+ const {base,project,link,folders}=plan;
+ const root=await tree.lookup(base);
+ if(link?link.base!==base||root?.uid!==link.remote_id:!!root)conflict();
+ const dirs=new Map([['',root]]),gaps=[];
+ if(!root)gaps.push('/');
+ for(const {path} of folders){
+  if(dirs.has(path))continue;
+  const dir=root&&await tree.lookup(join(base,path));
+  dirs.set(path,dir);
+  if(!dir)gaps.push(path+'/');
+ }
+ let pdfs=0;
+ await projectDocuments(db,config,plan,object(db,'companies',config.company_id),async(kind,p,name)=>{
+  const {path}=folders.find(x=>x.kind===kind&&x.plant===(p?.id||''));
+  const dir=dirs.get(path),file=dir&&await tree.find(dir,name);
+  const filename=join(path,name);
+  if(!file){gaps.push(filename);pdfs++;}
+  else if(file.folder||pdfRecord(db,config,project,filename)?.remote_id!==file.uid)conflict();
+ },check);
+ return {base,project,gaps,pdfs};
+}
+
 export async function syncProject(db,config,tree,area,id,check=()=>{}){
+ return writeProject(db,config,tree,projectFor(db,config,area,id),check);
+}
+
+export async function writeProject(db,config,tree,plan,check,review=null){
  const {company_id:c,connector}=config;
  const company=object(db,'companies',c);
  if(!company||!company.internalWorkspace&&!licenseActive(company))fail(403,'Betrieb ist nicht aktiv.');
- const plan=projectFor(db,config,area,id);
- const {source,doc,order,link,template,project,base,folders}=plan;
+ const {order,link,template,project,base,folders,area}=plan;
  const params=[c,connector,project];
- if(area==='cad')check();
- const folder=await tree.place(plan);
+ if(area==='cad'||review)check();
+ if(review&&(base!==review.base||project!==review.project||link&&link.base!==base))conflict();
+ const folder=review&&link?await tree.lookup(base):await tree.place(plan);
+ if(review&&link&&folder?.uid!==link.remote_id)conflict();
  if(!link||link.base!==base||order&&!link.order_id){
   db.prepare(`INSERT INTO filing_links VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,connector,project)
    DO UPDATE SET base=excluded.base,remote_id=excluded.remote_id,order_id=excluded.order_id`).run(...params,JSON.stringify(template),base,folder.uid,plan.orderId||null);
@@ -140,9 +177,17 @@ export async function syncProject(db,config,tree,area,id,check=()=>{}){
  async function store(kind,p,name,content,render){
   const dir=folders.find(x=>x.kind===kind&&x.plant===(p?.id||''));
   const filename=join(dir.path,name);
-  const prior=db.prepare('SELECT * FROM filing_pdfs WHERE company_id=? AND connector=? AND project=? AND filename=?').get(...params,filename);
-  const hash=digest(JSON.stringify(content));
+  const prior=pdfRecord(db,config,project,filename);
   const target=await tree.walk(join(base,dir.path));
+  if(review){
+   const existing=await tree.find(target,name);
+   if(existing){
+    if(existing.folder||existing.uid!==prior?.remote_id)conflict();
+    return;
+   }
+   if(!review.gaps.includes(filename))conflict();
+  }
+  const hash=digest(JSON.stringify(content));
   if(prior?.source===hash&&(await tree.find(target,name))?.uid===prior.remote_id){
    if(!fileKinds(db,config,project,dir.path)({name,uid:prior.remote_id}))
     rememberFile(db,config,project,dir,name,prior.remote_id,true);
@@ -150,10 +195,16 @@ export async function syncProject(db,config,tree,area,id,check=()=>{}){
   }
   const bytes=await render();
   check();
-  const item=await tree.write(target,name,Buffer.from(bytes),prior?.remote_id);
+  const item=await tree.write(target,name,Buffer.from(bytes),review?undefined:prior?.remote_id);
   rememberFile(db,config,project,dir,name,item.uid,true);
   db.prepare('INSERT OR REPLACE INTO filing_pdfs VALUES(?,?,?,?,?,?)').run(...params,filename,item.uid,hash);
  }
+ return projectDocuments(db,config,plan,company,store,check);
+}
+
+async function projectDocuments(db,config,plan,company,store,check){
+ const {source,doc,order,area,id}=plan;
+ const {company_id:c}=config;
  const profile=company.profile||{};
  if(area==='cad'){
   const {fileDrawings}=await import('./cad-pdf.mjs');

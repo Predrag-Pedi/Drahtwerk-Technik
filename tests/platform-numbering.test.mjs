@@ -825,7 +825,7 @@ test('company storage follows a numbered offer into an order and restrictions su
  assert.ok((await stat(resolve(home,plan.base))).isDirectory());
 });
 
-async function withFolderService(request,version,callback){
+async function withFolderService(request,version,callback,observe=()=>{}){
  const {mkdtemp,rm}=await import('node:fs/promises');
  const {tmpdir}=await import('node:os');
  const {setTimeout:pause}=await import('node:timers/promises');
@@ -840,6 +840,7 @@ async function withFolderService(request,version,callback){
   for(;;){
    const {data:job,status}=await request('/api/filing-agent','POST',reply,'agent',{Authorization:'Bearer '+cfg.key});
    if(!job.ticket||status===403)return;
+   observe(job);
    reply={ticket:job.ticket,value:await drive(job)};
   }
  };
@@ -1069,4 +1070,146 @@ test('CAD filing skips absent drawing types and keeps a distinct name per distri
  const all=await collect(switched);
  assert.equal(all.length,3);
  assert.equal(new Set(all.map(e=>e[2])).size,3);
+});
+
+function syncClient(request,route,version){
+ const call=(action,review,actor='admin')=>request(route,'POST',{action,version,review},actor);
+ const run=async(action='syncCheck',review)=>{
+  let response=await call(action,review);
+  assert.equal(response.status,200,JSON.stringify(response.data));
+  for(let i=0;i<500&&['checking','syncing'].includes(response.data.phase);i++){
+   await new Promise(r=>setTimeout(r,20));
+   response=await call('syncStatus');
+  }
+  assert.equal(response.data.phase,review?'finished':'checked',JSON.stringify(response.data));
+  return response.data;
+ };
+ return {call,run};
+}
+
+test('storage review and backfill use real project links, templates and generated documents',async t=>{
+ const {request,db,order,add,configure}=await setup(t);
+ const {readFile,readdir,unlink,writeFile}=await import('node:fs/promises');
+ const {demo}=await import('../cad/model.mjs');
+ db.prepare("UPDATE users SET permissions=? WHERE id='admin'").run(JSON.stringify({offers:'write',reports:'write',cad:'write'}));
+ assert.equal((await configure({plant:{enabled:true,prefix:'T-',digits:4,next:1}})).status,200);
+ const {id,value}=(await order(undefined,'')).data;
+ add({...fixture('second'),number:'AN-00002',project:'Büro'});
+ add({...fixture('draft'),number:''});
+ const insert=(area,id,data,company='a')=>db.prepare('INSERT INTO records VALUES (?,?,?,?,1,?,?)')
+  .run(company,area,id,JSON.stringify(data),'admin',new Date().toISOString());
+ insert('reports','rr',{...draft(),orderId:id,orderNumber:value.number});
+ insert('reports','private',{...draft(),number:'Fremd'},'b');
+ const cad=demo();
+ cad.distribution={id:'hv',name:'HV'};
+ insert('cad',cad.id,{...cad,orderId:id,plantIds:{hv:value.plants[0].id}});
+ insert('cad','old',{...cad,id:'old',order:value.number});
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const {call,run}=syncClient(request,route,cfg.version);
+  assert.equal((await call('syncCheck',undefined,'writer')).status,403);
+  assert.equal((await call('syncStart','invalid')).status,409);
+  const preview=await run();
+  assert.deepEqual(preview.items.map(r=>r.area),['orders','offers','offers','reports','cad']);
+  assert.equal(preview.unlinked,1);
+  assert.ok(preview.items.every(r=>r.state==='missing'),JSON.stringify(preview));
+  const [orderItem,offerItem,second,report,drawing]=preview.items;
+  for(const item of [offerItem,report,drawing])assert.equal(item.path,orderItem.path);
+  assert.ok(second.path.startsWith('Offerten/'));
+  assert.deepEqual(await readdir(home),[]);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM filing_links').get().n,0);
+  assert.equal((await call('syncStart',preview.review+'!')).status,409);
+  const complete=await run('syncStart',preview.review);
+  assert.ok(complete.last&&complete.items.every(r=>r.state==='ready'),JSON.stringify(complete));
+  assert.equal((await call('syncStart',preview.review)).status,409);
+  const base=resolve(home,orderItem.path);
+  assert.equal((await readdir(resolve(base,'Büro'))).length,2);
+  assert.equal((await readdir(resolve(base,'Rapporte'))).length,1);
+  const plant=(await readdir(base)).find(name=>name.startsWith(value.plants[0].typeNumber));
+  assert.ok((await readdir(resolve(base,plant))).some(file=>file.startsWith('Schema ')));
+  const folder=resolve(home,second.path,'Büro'),pdf=resolve(folder,'Offerte AN-00002.pdf');
+  const manual=resolve(folder,'Kundenplan.pdf');
+  await writeFile(manual,'original');
+  assert.equal((await run()).review,undefined);
+  await unlink(pdf);
+  const gap=await run();
+  assert.equal(gap.items.filter(r=>r.state==='missing').length,1);
+  assert.equal(gap.items[2].pdfs,1);
+  const repaired=await run('syncStart',gap.review);
+  assert.ok(repaired.items.every(r=>r.state==='ready'));
+  assert.equal((await readFile(pdf)).subarray(0,5).toString(),'%PDF-');
+  assert.equal(await readFile(manual,'utf8'),'original');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM filing_jobs').get().n,0);
+ });
+});
+
+test('backfill rejects stale previews and skips occupied or moved destinations, including late collisions',async t=>{
+ const {request,db,add}=await setup(t);
+ const {mkdir,readdir,rename,writeFile,readFile,unlink}=await import('node:fs/promises');
+ db.prepare("UPDATE users SET permissions=? WHERE id='admin'").run(JSON.stringify({offers:'write'}));
+ add({...fixture('second'),number:'AN-00002',project:'Küche'});
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const {call,run}=syncClient(request,route,cfg.version);
+  const old=await run();
+  db.prepare("UPDATE records SET revision=revision+1 WHERE area='offers'").run();
+  assert.equal((await call('syncStart',old.review)).status,409);
+  assert.deepEqual(await readdir(home),[]);
+  const foreign=resolve(home,old.items[0].path);
+  await mkdir(foreign,{recursive:true});
+  const preview=await run();
+  assert.deepEqual(preview.items.map(r=>r.state),['conflict','missing']);
+  const applied=await run('syncStart',preview.review);
+  assert.equal(applied.last,null);
+  assert.deepEqual(applied.items.map(r=>r.state),['conflict','ready']);
+  assert.deepEqual(await readdir(foreign),[]);
+  const owned=resolve(home,preview.items[1].path);
+  const pdf=resolve(owned,'Büro','Offerte AN-00002.pdf');
+  await rename(pdf,pdf+'.bak');
+  const gap=await run();
+  await writeFile(pdf,'extern');
+  const collision=await run('syncStart',gap.review);
+  assert.deepEqual(collision.items.map(r=>r.state),['conflict','conflict']);
+  assert.equal(await readFile(pdf,'utf8'),'extern');
+  await unlink(pdf);
+  const changed=await run();
+  await rename(owned,owned+' verschoben');
+  assert.equal((await run('syncStart',changed.review)).items[1].state,'conflict');
+  assert.ok(!(await readdir(resolve(owned,'..'))).includes(owned.split('/').at(-1)));
+  const saved=await request(route,'POST',{action:'save',version:cfg.version,template:cfg.template},'admin');
+  assert.equal(saved.status,200);
+  assert.equal((await call('syncStart',changed.review)).status,409);
+ });
+});
+
+test('storage review is bound to the login and stops before writing when the session ends',async t=>{
+ const {request,db,loginAgain}=await setup(t);
+ const {readdir}=await import('node:fs/promises');
+ db.prepare("UPDATE users SET permissions=? WHERE id='admin'").run(JSON.stringify({offers:'write'}));
+ let expire=false;
+ const operations=[];
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const {call,run}=syncClient(request,route,cfg.version);
+  const first=await run();
+  assert.ok(!first.areas.includes('cad'));
+  loginAgain('admin');
+  assert.equal((await call('syncStatus')).data.phase,'idle');
+  assert.equal((await call('syncStart',first.review)).status,409);
+  const preview=await run();
+  expire=true;
+  assert.equal((await call('syncStart',preview.review)).status,200);
+  for(let i=0;i<100;i++){
+   await new Promise(r=>setTimeout(r,10));
+   if(!expire&&(await call('syncStatus')).data.phase==='idle')break;
+  }
+  assert.equal(expire,false);
+  assert.equal((await call('syncStatus')).data.phase,'idle');
+  assert.ok(operations.every(op=>op==='list'));
+  assert.deepEqual(await readdir(home),[]);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM filing_sync').get().n,0);
+ },job=>{
+  operations.push(job.op);
+  if(!expire)return;
+  expire=false;
+  db.prepare("DELETE FROM sessions WHERE user_id='admin'").run();
+  loginAgain('admin');
+ });
 });

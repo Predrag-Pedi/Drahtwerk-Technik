@@ -19,7 +19,16 @@ Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt
 2. Unter **Ordnervorlage** die gewünschten Ordner erstellen und die Dokumentarten zuweisen. Die Vorschau für Offerte, Auftrag, Archiv und Rapport prüfen und **Vorlage speichern** wählen. Erst danach den Speicher verbinden.
 3. Unter **Speicherort** den Anbieter wählen. Bei SharePoint die Website eingeben, zum Beispiel `https://firma.sharepoint.com/sites/Projekte`. Bei Cloud-Diensten anmelden, in den gewünschten Ordner navigieren und **Diesen Ordner verwenden** bestätigen. Für **Windows Server** das [Setup auf dem Server ausführen](#firmenserver-mit-windows-x64).
 4. Einen nummerierten Testentwurf speichern. Unter **Dokumente & Bilder** den Ablagestatus prüfen. Nach der Umwandlung einer genehmigten Offerte in einen Auftrag den neuen Auftrag öffnen und die mitgezogenen Dateien kontrollieren.
-5. Bei bestehenden Dokumenten die Übertragung mit **Projektordner anlegen** oder **PDFs aktualisieren** auslösen. Es gibt keinen pauschalen Export aller alten Kundenunterlagen. Die nächste Änderung an einem bestehenden Dokument löst ebenfalls die Ablage aus.
+5. Bereits vorhandene Projekte unter **Projektablage synchronisieren** prüfen. Für einzelne Dokumente stehen weiterhin **Projektordner anlegen** und **PDFs aktualisieren** zur Verfügung.
+
+### Bestehende Projekte synchronisieren
+
+Nach dem Verbinden prüft SchaltBase den ausgewählten Speicher und bietet bei Lücken **Jetzt synchronisieren** oder **Später** an. Über **Ablage überprüfen** kannst du die Prüfung jederzeit wiederholen. Dabei liest SchaltBase die Ordner und Dateikennungen im verbundenen Speicher. Die Prüfung verändert dort keine Dateien.
+
+1. Öffne eine Kategorie, um Nummern, Projektnamen und Zielordner zu sehen. Die Übersicht zählt nummerierte Offerten, Aufträge, Regierapporte und verknüpfte Projekte aus Schema & Dispo für die Werkzeuge mit Schreibrecht. Mehrere Einträge können denselben Ordner verwenden. Die angenommene Offerte gehört zum Auftrag.
+2. **Fehlende Projekte synchronisieren** ergänzt fehlende Ordner und PDF-Arbeitskopien. Neue Ordner folgen der gespeicherten Firmenvorlage mit Anlagen und Typennummern. Für schon verknüpfte Projekte gilt ihre bisherige Vorlage. Zeichnungen ohne Auftragszuordnung zuerst in Schema & Dispo mit dem Auftrag verknüpfen.
+3. Ein gleichnamiger fremder Ordner, eine ersetzte Datei oder ein verschobener Projektordner führt zu einem Konflikt. Prüfe diese Einträge einzeln. Der Abgleich überschreibt, verschiebt und löscht keine bestehenden Dateien. Er übernimmt keine Kundenunterlagen aus einem früheren Speicher und importiert keine Aufträge aus Ordnernamen.
+4. Nach einer Unterbrechung erneut **Ablage überprüfen** wählen. Schon abgelegte Dokumente bleiben erhalten. Die Vorschau gilt für dieselbe Anmeldung und denselben Speicher bis zu 30 Minuten. Bei geänderten Projektdaten erneut prüfen.
 
 ### Ordnervorlage gestalten
 

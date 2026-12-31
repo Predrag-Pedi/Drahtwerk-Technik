@@ -1,5 +1,6 @@
 import {downloadServerUpdate} from './server-setup.mjs';
 import {storageSetup,connectorStatus} from './connector-ui.mjs';
+import {mountSync} from './filing-sync.mjs';
 import {api} from './client.mjs';
 import {defaults,folderLabels,scopeKeys,baseKeys,editableTemplate,editDirectory,parentOf,sample,folderPlan,validateTemplate} from './filing-model.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
@@ -33,6 +34,7 @@ export async function mountFiling(el){
  const state=location.hash.slice(1);
  if(state)history.replaceState(null,'',location.pathname+location.search);
  el.innerHTML=`<section class="card filing-connection"><div data-connection></div><div data-message role="status"></div></section>
+ <section class="card filing-sync" data-sync hidden></section>
  <div class="filing-grid"><section class="card" data-editor inert>
  <div class="filing-edit-head"><h2>Ordnervorlage</h2><div class="filing-tabs"><button type="button" data-scope="project">Projekt</button><button type="button" data-scope="plant">Je Anlage</button></div></div>
  <p>Lege Ordner für neue Projekte an. Bestehende Projekte behalten ihre Ordner.</p>
@@ -53,6 +55,7 @@ export async function mountFiling(el){
   const box=$('[data-'+section+']');box.textContent=err?.message||err;box.className=err?.message?'filing-error':'filing-note';
  };
  const connection=$('[data-connection]');
+ const showSync=mountSync($('[data-sync]'),()=>dirty());
  function monitor(){
   clearTimeout(pollTimer);
   if(!pair&&!settings.device)return;
@@ -66,7 +69,7 @@ export async function mountFiling(el){
     const paired=pair&&next.device&&!!pair.server===next.serverDevice&&next.version===before.version+1;
     if(next.version!==before.version&&!paired){
      pair=null;message(Error('Die Einstellungen wurden geändert. Bitte neu laden.'));
-     connection.replaceChildren();return;
+     connection.replaceChildren();showSync(null);return;
     }
     if(pair&&next.version===before.version&&next.pairExpires!==pair.expires){
      const expired=Date.now()>=pair.expires;
@@ -74,17 +77,18 @@ export async function mountFiling(el){
     }
     if(next.device&&JSON.stringify(next)!==JSON.stringify(before)){
      if(paired){message('Connector gekoppelt.');pair=null;}
-     settings=next;showConnection();
+     settings=next;showConnection(!!paired);
     }
    }catch(e){
     if(!connection.isConnected||before!==settings)return;
-    if(e.status===401||e.status===403){pair=null;connection.replaceChildren();return;}
+    if(e.status===401||e.status===403){pair=null;connection.replaceChildren();showSync(null);return;}
     if(settings.device&&!settings.statusUnknown){settings={...settings,statusUnknown:true};showConnection();}
    }finally{if(connection.isConnected&&connection.firstChild)monitor();}
   },pair?3000:10000);
  }
- function showConnection(){
+ function showConnection(paired=false){
   monitor();
+  showSync(picker?null:settings,paired);
   if(showingProbeOK&&(!settings.online||settings.statusUnknown||settings.device?.fault))message();
   if(settings.device){
    const op=connection.contains(document.activeElement)?document.activeElement.dataset.op:null;
@@ -289,7 +293,7 @@ export async function mountFiling(el){
     if(['settings','retry'].includes(action))next.key=settings.key;
     settings=next;picker=null;
    }
-   showConnection();
+   showConnection(action==='bind');
   }catch(e){
    if(action==='probe'){
     try{
