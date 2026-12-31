@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchaltBase Connector · Einrichtung</title>
+<link rel="icon" href="schaltbase.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="setup.js"></script>
+</head>
+<body>
+<div id="preview" hidden>Windows-Vorschau · Installation und Ordnerauswahl simuliert</div>
+<main>
+  <aside>
+    <div class="brand"><img src="schaltbase.png" width="39" height="39" alt="">SchaltBase</div>
+    <svg class="diagram" viewBox="0 0 340 326" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="top" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fcfeff"/><stop offset="1" stop-color="#9bc1ff"/></linearGradient>
+        <linearGradient id="face"><stop stop-color="#80aafa"/><stop offset="1" stop-color="#d8e9ff"/></linearGradient>
+        <linearGradient id="side"><stop stop-color="#487cdd"/><stop offset="1" stop-color="#95beff"/></linearGradient>
+        <linearGradient id="folder" x1="0" y1="1" x2=".65" y2="0"><stop stop-color="#f4a023"/><stop offset="1" stop-color="#ffe387"/></linearGradient>
+        <g id="rack" stroke-linejoin="round">
+          <path fill="url(#side)" d="M37 57l112-55 109 53v37l-110 57-111-55Z"/>
+          <path fill="url(#face)" d="M37 57l111 56v36L37 94Z"/>
+          <path fill="url(#top)" stroke="#e9f5ff" stroke-width="1.6" d="M37 57L148 1l110 54-110 58Z"/>
+          <path fill="#224894" d="M48 71l89 45v21L48 92Z"/>
+          <path stroke="#8cfed5" stroke-width="5" stroke-linecap="round" d="M56 84l6 3"/>
+          <path stroke="#6d98ea" stroke-width="3" d="M94 102l34 17M94 107l34 17M161 115l25-13m-25 19 25-13"/>
+        </g>
+      </defs>
+      <g stroke="#739cff" stroke-width="1.5" stroke-linejoin="round">
+        <path opacity=".6" d="M-10 204l120-61 236 114M-10 231l122-62 122 60 89-45h27M-6 55l39 20 81-41h59l47 23 53-27h77M-5 289l68-35 127 64 159-78"/>
+        <path stroke="#65f7d0" d="M-5 188h53l90 46v26l60 31 71-36 76 37M212 118l69-35h64"/>
+        <g fill="#9abaff"><circle cx="62" cy="254" r="3"/><circle cx="273" cy="30" r="3"/><circle cx="33" cy="75" r="3"/></g>
+        <g fill="#82ffda" stroke="#89ffdc"><circle cx="48" cy="188" r="3"/><circle cx="138" cy="260" r="3"/><circle cx="281" cy="83" r="3"/></g>
+      </g>
+      <use href="#rack" x="-1" y="110"/>
+      <use href="#rack" x="-1" y="67"/>
+      <use href="#rack" x="-1" y="24"/>
+      <g transform="matrix(1.05 -.52 1.05 .52 146 80)" stroke="#295fda" stroke-width="4" stroke-linejoin="round">
+        <path d="M16 -17h-32V0h32v17h-32"/>
+        <circle cx="16" cy="-17" r="3.5" fill="#d2e4ff"/><circle cx="-16" cy="17" r="3.5" fill="#d2e4ff"/>
+      </g>
+      <path fill="#e19a24" d="M171 189q0-6 5-8l34-17 21 4 52-26q7-4 8 4v85l-119 58Z"/>
+      <path fill="#fff3c8" d="M176 195l109-54v81l-109 53Z"/>
+      <path fill="#fff" d="M180 199l111-54-4 78-107 52Z"/>
+      <path fill="url(#folder)" stroke="#ffe795" stroke-width="2" d="M172 287l12-77q1-6 7-9l113-56q6-2 5 4l-13 75q-1 5-7 8l-111 56q-7 3-6-1Z"/>
+      <circle cx="279" cy="237" r="27" fill="#0b977e" stroke="#cafff1" stroke-width="4"/>
+      <path stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" d="M267 236l9 9 16-17"/>
+    </svg>
+    <div class="version"><svg width="16" height="16" viewBox="0 0 17 17" fill="currentColor" aria-hidden="true"><path d="M0 0h8v8H0zm9 0h8v8H9zM0 9h8v8H0zm9 0h8v8H9z"/></svg> Windows x64 <span id="version"></span></div>
+  </aside>
+  <section><div id="content"><h1>Connector wird geladen …</h1></div><div id="message" role="status"></div></section>
+</main>
+<dialog id="picker" aria-labelledby="pick-title">
+  <h2 id="pick-title">Ordner auswählen</h2>
+  <p>In der Vorschau stehen drei Testordner zur Auswahl.</p>
+  <div id="choices"></div>
+  <footer><button data-act="close">Abbrechen</button><button class="primary" data-act="select">Ordner auswählen</button></footer>
+</dialog>
+</body>
+</html>

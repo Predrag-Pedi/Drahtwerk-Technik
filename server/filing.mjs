@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {audit} from './db.mjs';
 import {digest,token,fail,rateLimit,text} from './security.mjs';
 import {cloudBroker} from './cloud-drive.mjs';
+import {connectorService} from './connector.mjs';
 import {folderBridge} from './folder-bridge.mjs';
 import {scheduleFiling} from './filing-queue.mjs';
 import {directoryTree,projectFor,syncProject,rememberFile,fileKinds} from './project-folders.mjs';
@@ -13,7 +14,7 @@ const changed=()=>fail(409,'Die Ablage wurde inzwischen geändert. Bitte neu lad
 const noFolder=()=>fail(409,'Projektordner noch nicht bereit. Bitte die Ablage aktualisieren.');
 const userMessage=e=>[400,403,404,409,413,503].includes(e.status)?e.message:'Bitte die Verbindung und die Projektangaben prüfen.';
 
-export function filingService({db,origin,body,json,requireArea,freshSession,broker=cloudBroker(origin)}){
+export function filingService({db,origin,body,json,requireArea,freshSession,release,pairSession,broker=cloudBroker(origin)}){
  const bridge=folderBridge({db,body,json});
  const settings=c=>db.prepare('SELECT * FROM filing WHERE company_id=?').get(c);
  const locks=new Map();
@@ -77,10 +78,13 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
   if(!key)forbidden();
   requireArea(s,key,true);
  }
+ const windows=connectorService({db,body,json,bridge,settings,summary,locked,release,pairSession,manage});
  function summary(c){
   const cfg=settings(c);
   return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
    online:cfg?.provider==='local'?bridge.connected(c):null,
+   installer:release?.version||null,testInstaller:!!release?.test,
+   device:cfg?.provider==='local'?db.prepare('SELECT host,folder,version,paired,seen,transfer,fault FROM filing_devices WHERE company_id=?').get(c):undefined,
    available:Object.fromEntries(['microsoft','sharepoint','google'].map(p=>[p,broker.enabled(p)])),
    ...db.prepare('SELECT COUNT(*) AS waiting,COUNT(error) AS failed FROM filing_jobs WHERE company_id=? AND (scheduled IS NOT NULL OR error IS NOT NULL)').get(c)};
  }
@@ -194,7 +198,17 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
   if(path!=='/api/company/filing')fail(404,'Nicht gefunden.');
   manage(s);
   if(action==='script')return json(res,{script:await readFile(new URL('./folder-agent.mjs',import.meta.url),'utf8')});
-  if(action==='settings')return json(res,summary(c));
+  if(action==='settings')return json(res,{...summary(c),pairExpires:windows.expires(s)});
+  if(action==='pair')return json(res,windows.issue(s,b.version));
+  if(action==='cancelPair'){windows.cancel(c,s.hash,b.expires);return json(res,summary(c));}
+  if(action==='probe'){
+   const cfg=summary(c);
+   if(!cfg.device||!cfg.online)fail(409,'Der Connector ist nicht erreichbar.');
+   rateLimit(db,'probe:'+s.user.id,30,60000);
+   const ok=await bridge.connect(c)({op:'probe'});
+   if(ok!==true)fail(409,'Ordnerzugriff prüfen.');
+   return json(res,summary(c));
+  }
   if(action==='begin'){
    rateLimit(db,'storage-oauth:'+s.user.id,20);
    return json(res,broker.begin(s,b.provider,b.site));
@@ -218,7 +232,11 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
    }
    if(action==='bind')cfg=await broker.select(s,b);
    if(action==='disconnect')cfg={};
-   if(action!=='save'){bridge.clear(c);broker.clear(c);}
+   windows.cancel(c);
+   if(action!=='save'){
+    bridge.clear(c);broker.clear(c);
+    db.prepare('DELETE FROM filing_devices WHERE company_id=?').run(c);
+   }
    const connector=action==='save'?old?.connector:cfg.provider==='local'?
     'local':cfg.provider?digest([cfg.provider,cfg.drive,cfg.root].join('|')):null;
    db.prepare(`INSERT INTO filing(company_id,template,version,provider,secret,root,drive,path,connector)
@@ -232,5 +250,5 @@ export function filingService({db,origin,body,json,requireArea,freshSession,brok
    return {...summary(c),...(key?{key}:{})};
   }));
  }
- return {handle,returned:broker.returned,poll:bridge.poll,tick,close(){stopped=true;clearInterval(timer);bridge.close();}};
+ return {handle,connector:windows.request,returned:broker.returned,poll:bridge.poll,tick,close(){stopped=true;clearInterval(timer);bridge.close();}};
 }

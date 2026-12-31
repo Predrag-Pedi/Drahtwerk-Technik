@@ -1,0 +1,257 @@
+package main
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed ui/*
+var assets embed.FS
+var updatePublicKey string
+
+type wizard struct {
+	mu                                            sync.Mutex
+	address, access, code, company, path, display string
+	current                                       *config
+	last                                          time.Time
+}
+type action struct {
+	Action, Code, Selection string
+	Automatic, Updates      bool
+}
+type snapshot struct {
+	Demo      bool           `json:"demo"`
+	Installed bool           `json:"installed"`
+	CanUpdate bool           `json:"canUpdate"`
+	Version   string         `json:"version"`
+	Company   string         `json:"company"`
+	Path      string         `json:"path"`
+	Host      string         `json:"host"`
+	Automatic bool           `json:"automatic"`
+	Updates   bool           `json:"updates"`
+	Status    map[string]any `json:"status,omitempty"`
+	Error     string         `json:"error,omitempty"`
+}
+
+func (w *wizard) state(ctx context.Context) snapshot {
+	s := snapshot{Demo: demo, CanUpdate: updatePublicKey != "", Version: version, Host: computer(), Company: w.company, Path: w.display}
+	if c := w.current; c != nil {
+		s.Installed = true
+		s.Company = c.Company
+		s.Automatic = c.Automatic
+		s.Updates = c.Updates
+		s.Path = label(c.Path)
+		if e := post(ctx, "connector/status", c.Key, struct{}{}, &s.Status); e != nil {
+			s.Error = e.Error()
+		}
+	}
+	return s
+}
+
+func (w *wizard) perform(ctx context.Context, a action) error {
+	if a.Action == "status" {
+		return nil
+	}
+	if c := w.current; c != nil {
+		switch a.Action {
+		case "test":
+			if e := startInstalled(*c); e != nil {
+				return e
+			}
+			return post(ctx, "connector/status", c.Key, map[string]string{"action": "probe"}, &map[string]any{})
+		case "uninstall":
+			if e := removeInstalled(*c); e != nil {
+				return e
+			}
+			w.current = nil
+			w.company = ""
+			w.display = ""
+			w.code = ""
+			w.path = ""
+			return nil
+		default:
+			return errors.New("Der Connector ist bereits eingerichtet.")
+		}
+	}
+	switch a.Action {
+	case "inspect":
+		w.code = ""
+		w.company = ""
+		var result struct{ Company string }
+		if e := post(ctx, "connector/pair", "", map[string]string{"action": "inspect", "code": a.Code}, &result); e != nil {
+			if errors.Is(e, errAuth) {
+				return errors.New("Der Code ist ungültig oder abgelaufen. Bitte einen neuen Code im Firmenportal erstellen.")
+			}
+			return e
+		}
+		w.code = a.Code
+		w.company = result.Company
+		return nil
+	case "browse":
+		if w.code == "" {
+			return errors.New("Bitte zuerst die Firma bestätigen.")
+		}
+		path, e := choose(a.Selection)
+		if e != nil || path == "" {
+			return e
+		}
+		d, e := openFolder(path)
+		if e != nil {
+			return errFolder
+		}
+		defer d.Close()
+		if e = checkTarget(d); e != nil {
+			return e
+		}
+		w.path = path
+		w.display = label(path)
+		return nil
+	case "install":
+		if w.code == "" || w.path == "" {
+			return errors.New("Kopplungscode und Ordner prüfen.")
+		}
+		d, e := openFolder(w.path)
+		if e != nil {
+			return errFolder
+		}
+		defer d.Close()
+		if e = checkTarget(d); e != nil {
+			return e
+		}
+		uid, e := d.identify()
+		if e != nil {
+			return errFolder
+		}
+		c := config{w.path, uid, nonce(), w.company, a.Automatic, a.Updates && updatePublicKey != ""}
+		if e = prepare(c); e != nil {
+			return fmt.Errorf("Installation fehlgeschlagen. %w", e)
+		}
+		// Save the credential before consuming the code, so a dropped reply is recoverable.
+		fields := map[string]string{"action": "connect", "code": w.code, "host": computer(), "folder": filepath.Base(w.path), "version": version}
+		e = post(ctx, "connector/pair", c.Key, fields, &struct{}{})
+		if e != nil {
+			if errors.Is(e, errNetwork) {
+				// Keep the installed credential on an ambiguous network failure.
+				w.current = &c
+				w.code = ""
+				return errors.New("Antwort ausstehend. Verbindung testen oder die Kopplung im Portal prüfen.")
+			}
+			if cleanup := removeInstalled(c); cleanup != nil {
+				return cleanup
+			}
+			if errors.Is(e, errAuth) {
+				w.code = ""
+				w.company = ""
+				return errors.New("Kopplung abgelaufen. Einen neuen Code erstellen.")
+			}
+			return e
+		}
+		w.current = &c
+		w.code = ""
+		return startInstalled(c)
+	}
+	return errors.New("Unbekannte Aktion.")
+}
+
+func checkTarget(d drive) error {
+	dir, e := d.Open(".")
+	if e != nil {
+		return errFolder
+	}
+	defer dir.Close()
+	entries, e := dir.ReadDir(-1)
+	if e != nil {
+		return errFolder
+	}
+	if len(entries) > 0 {
+		return errors.New("Für die erste Einrichtung bitte einen leeren, eigenen Projektordner wählen.")
+	}
+	return d.probe()
+}
+
+func (w *wizard) handler() http.Handler {
+	folder, _ := fs.Sub(assets, "ui")
+	files := http.FileServer(http.FS(folder))
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Cache-Control", "no-store")
+		rw.Header().Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		rw.Header().Set("X-Content-Type-Options", "nosniff")
+		rw.Header().Set("Referrer-Policy", "no-referrer")
+		if r.Host != w.address {
+			http.Error(rw, "Forbidden", 403)
+			return
+		}
+		if r.URL.Path != "/action" {
+			files.ServeHTTP(rw, r)
+			return
+		}
+		if r.Method != "POST" || r.Header.Get("Origin") != "http://"+w.address || r.Header.Get("X-Setup") != w.access || r.Header.Get("Content-Type") != "application/json" {
+			http.Error(rw, "Forbidden", 403)
+			return
+		}
+		var a action
+		if json.NewDecoder(http.MaxBytesReader(rw, r.Body, 2048)).Decode(&a) != nil {
+			http.Error(rw, "Bad request", 400)
+			return
+		}
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.last = time.Now()
+		err := w.perform(r.Context(), a)
+		result := w.state(r.Context())
+		if err != nil {
+			result.Error = err.Error()
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(rw).Encode(result)
+	})
+}
+
+func show(cfg *config, port string) error {
+	listener, e := net.Listen("tcp4", "127.0.0.1:"+port)
+	if e != nil {
+		return e
+	}
+	defer listener.Close()
+	w := &wizard{address: listener.Addr().String(), access: nonce(), last: time.Now(), current: cfg}
+	server := http.Server{Handler: w.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+	if !demo {
+		go func() {
+			for range time.Tick(time.Minute) {
+				w.mu.Lock()
+				idle := time.Since(w.last)
+				w.mu.Unlock()
+				if idle > 10*time.Minute {
+					server.Close()
+					return
+				}
+			}
+		}()
+	}
+	if e = launch("http://" + w.address + "/#" + w.access); e != nil {
+		return e
+	}
+	e = server.Serve(listener)
+	if errors.Is(e, http.ErrServerClosed) {
+		return nil
+	}
+	return e
+}
+func hostName() string {
+	name, _ := os.Hostname()
+	if strings.TrimSpace(name) == "" {
+		return "Windows"
+	}
+	return name
+}
