@@ -6,7 +6,7 @@ import {copperDimensions} from '../platform/busbars.mjs';
 import {templateLabels} from '../cad/template.mjs';
 
 const labels={
- plantProofs:'Anlagennachweise',typeNumber:'Typennummer',routine:'Stücknachweis',design:'Bauartnachweis',
+ deliveryNotes:'Lieferscheine',plantProofs:'Anlagennachweise',typeNumber:'Typennummer',routine:'Stücknachweis',design:'Bauartnachweis',
  declaration:'Konformitätserklärung',confirmed:'Freigabe zur Unterschrift',common:'Anlagendaten',measurements:'Messungen',
  name:'Name',title:'Bezeichnung',number:'Nummer',date:'Datum',order:'Auftragsnummer',project:'Projekt',
  customer:'Kunde',contact:'Kontaktperson',customerNumber:'Kundennummer',customerEmail:'E-Mail Kunde',
@@ -90,6 +90,7 @@ function itemTitle(key,x,i,tool,page){
  if(key==='week'&&i<7)return ['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][i];
  if(!plain(x))return fallback;
  if(key==='days'&&x.date)return 'Kalendertag '+date(x.date);
+ if(key==='deliveryNotes'&&tool==='orders')return 'Lieferschein '+short(x.number);
  if(key==='plantProofs'&&tool==='orders')return 'Anlage '+(i+1)+' · '+(short(page?.plants?.[i]?.name)||'Nachweise');
  if(key==='rows'&&tool==='copper')return 'Kupfer '+copperDimensions(x);
  if(key==='rows'&&tool==='smissline')return x.slots+' PE';

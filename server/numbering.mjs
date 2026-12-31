@@ -5,8 +5,8 @@ import {checkLeaderNumbers,leadersFor} from './project-leaders.mjs';
 
 const normal=value=>String(value??'').trim().toLowerCase();
 function usedNumbers(db,company,kind){
- // Type numbers only exist as permanent reservations, never as manual order numbers.
- if(kind==='plant')return new Set();
+ // Type and delivery numbers only exist as permanent reservations, never as manual order numbers.
+ if(kind==='plant'||kind==='delivery')return new Set();
  const rows=kind==='offer'
   ? db.prepare("SELECT data FROM records WHERE company_id=? AND area='offers' AND id='offers'").get(company)
   : null;
@@ -104,7 +104,7 @@ export function numberingService({db,clock,settings,write,atomic,body,json,requi
   return results.map(r=>r.number);
  }
  async function handle({req,res,s,method,path}){
-  const match=path.match(/^\/api\/company\/numbering\/(offer|order|customer|report|plant)(\/preview)?$/);
+  const match=path.match(/^\/api\/company\/numbering\/(offer|order|customer|report|plant|delivery)(\/preview)?$/);
   if(!match)fail(404,'Unbekannter Nummernkreis.');
   const [,kind,preview]=match;
   const b=method==='POST'?await body(req,64000):null;

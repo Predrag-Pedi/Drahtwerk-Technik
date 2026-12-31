@@ -1,3 +1,4 @@
+import {deliveryMatches} from '../platform/delivery-model.mjs';
 import {planningNotices} from './planning-notices.mjs';
 import {swissDay} from '../platform/model.mjs';
 import {retain} from './recycle.mjs';
@@ -51,6 +52,11 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     (SELECT json_group_array(json_object('id',p.value ->> '$.id','name',p.value ->> '$.name'))
       FROM json_each(records.data,'$.plants') p WHERE p.type='object') AS plants
     FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`);
+  // Never put signature strokes, addresses from the receipt or order prices in the schedule.
+  const receiptList=db.prepare(`SELECT r.id AS orderId,n.value ->> '$.id' AS id,n.value ->> '$.number' AS number,
+    n.value ->> '$.date' AS date,json_type(n.value,'$.signature')='object' AS signed,
+    (SELECT json_group_array(json_object('id',p.value ->> '$.id')) FROM json_each(n.value,'$.plants') p) AS plants
+    FROM records r,json_each(r.data,'$.deliveryNotes') n WHERE r.company_id=? AND r.area='orders'`);
   const companyAccounts=db.prepare(`SELECT id,name FROM users WHERE company_id=? AND role!='developer'
     AND enabled=1 AND deleted_at IS NULL ORDER BY name COLLATE NOCASE,id`);
   const getView=db.prepare('SELECT staff_ids FROM planning_views WHERE company_id=? AND user_id=?');
@@ -81,6 +87,11 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       return {...row,plants,address:typeof row.address==='string'?row.address:'',contact:typeof row.contact==='string'?row.contact:''};
     });
     const orders=new Map(orderRows.map(o=>[o.id,o]));
+    const receipts=new Map();
+    for(const {orderId,plants,signed,...note} of receiptList.all(company)){
+      if(!receipts.has(orderId))receipts.set(orderId,[]);
+      receipts.get(orderId).push({...note,signed:!!signed,plants:JSON.parse(plants)});
+    }
     const linked=new Map(bookings.filter(e=>e.linked).map(e=>[e.orderId,e]));
     const events=[];
     const roster=new Map(staff.map(p=>[p.id,p]));
@@ -90,6 +101,10 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
       if(!writer&&!event.staffIds.includes(myStaffId)&&['sick','accident'].includes(event.kind))
         event={...event,kind:'away',title:'Abwesenheit',notes:'',location:''};
       const plant=event.plantId&&order?.plants.find(p=>p.id===event.plantId);
+      if(event.kind==='delivery'&&order&&(canReadOrders(s)||myStaffId&&event.staffIds.includes(myStaffId))){
+        const deliveryNotes=(receipts.get(order.id)||[]).filter(n=>deliveryMatches(n,event)).map(({plants,...summary})=>summary);
+        if(deliveryNotes.length)event={...event,deliveryNotes};
+      }
       events.push({...event,...(plant?{plantName:plant.name}:{}),number:order?.number||'',project:order?.project||''});
     }
     for (const booking of bookings) {
@@ -390,6 +405,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     json(res,result,method==='POST'?201:200);
   };
 
+  handle.snapshot=snapshot;
   handle.restoreEvent=(s,row,value)=>{
     const state=snapshot(s),calendar=calendarOf(state);
     if(db.prepare("SELECT 1 FROM records WHERE company_id=? AND area='planningEvents' AND id=?").get(s.company.id,row.record_id))stale();

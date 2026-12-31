@@ -1298,3 +1298,142 @@ test('storage review is bound to the login and stops before writing when the ses
   loginAgain('admin');
  });
 });
+
+test('delivery notes reserve a number and a set of plants atomically, preserve signatures and forbid overwriting them',async t=>{
+ const {order,request,add,configure}=await setup(t);
+ const {deliveryProgress}=await import('../platform/delivery-model.mjs');
+ assert.equal((await configure({delivery:{prefix:'LS.',next:37,digits:4},plant:{enabled:true}})).status,200);
+ const quote=fixture('two');
+ quote.plants.push({...structuredClone(quote.plants[0]),name:'UV Garage'});
+ const {id,value,revision}=(await order(add(quote),'')).data;
+ const path='/api/company/orders/'+id,base=path+'/deliveries',[a,b]=value.plants;
+ const data={plantIds:[a.id],revision,date:'2027-01-05',notes:'Erdgeschoss',location:'Werkstrasse 3'};
+ assert.equal((await request(base,'POST',data)).status,409);
+ const update=await request(path,'PATCH',{revision,value:{status:'progress',reference:'ABC',internalNotes:'Intern'}});
+ data.revision=update.data.revision;
+ assert.equal((await request(base,'POST',data,'reader')).status,403);
+ for(const patch of [{plantIds:[]},{plantIds:[a.id,a.id]},{plantIds:['other']},{date:'2027-02-31'}])
+  assert.equal((await request(base,'POST',{...data,...patch})).status,400);
+ const [first,conflict]=(await Promise.all([request(base,'POST',data),request(base,'POST',data)])).sort((a,b)=>a.status-b.status);
+ assert.equal(first.status,201);assert.equal(conflict.status,409);
+ const {note}=first.data;
+ assert.equal(note.number,'LS.0037');
+ assert.deepEqual(note.plants,[{id:a.id,name:a.name,typeNumber:a.typeNumber}]);
+ assert.equal(note.internalNotes,undefined);
+ const get=async()=>(await request('/api/company/orders')).data.find(x=>x.id===id);
+ assert.equal(deliveryProgress((await get()).value).status,'partial');
+ assert.equal((await request(base,'POST',{...data,revision:first.data.revision})).status,409);
+ const second=await request(base,'POST',{...data,revision:first.data.revision,plantIds:[b.id]});
+ assert.equal(second.data.note.number,'LS.0038');
+ const row=await get();
+ assert.equal(deliveryProgress(row.value).status,'full');
+ assert.equal(row.value.status,'progress');
+ assert.equal(deliveryProgress(row.value).unsigned,2);
+ const url=base+'/'+note.id;
+ assert.equal((await request(url,'GET',undefined,'otherReporter')).status,404);
+ assert.equal((await request(url+'/sign','POST',{revision:row.revision,signature:signature()},'reader')).status,403);
+ assert.equal((await request(url+'/sign','POST',{revision:row.revision,signature:{...signature(),paths:[]}})).status,400);
+ const signed=(await request(url+'/sign','POST',{revision:row.revision,signature:signature()})).data;
+ assert.equal(signed.note.signature.recordedBy,'writer');
+ assert.notEqual(signed.note.signature.signedAt,'1900-01-01');
+ assert.equal((await request(url+'/sign','POST',{revision:signed.revision,signature:signature()})).status,409);
+ const final=await request(path,'PATCH',{revision:signed.revision,value:{status:'completed',deliveryNotes:[]}});
+ assert.deepEqual(final.data.value.deliveryNotes[0],signed.note);
+ assert.equal(deliveryProgress(final.data.value).unsigned,1);
+ const deletion={id,revision:final.data.revision};
+ assert.equal((await request('/api/company/recycle/orders','DELETE',deletion,'writer',{'Content-Length':Buffer.byteLength(JSON.stringify(deletion))})).status,409);
+ const cancelled=await request(path,'PATCH',{revision:final.data.revision,value:{status:'cancelled'}});
+ assert.equal(cancelled.status,200);
+ const pending=base+'/'+second.data.note.id;
+ assert.equal((await request(pending)).data.canSign,false);
+ assert.equal((await request(pending+'/sign','POST',{revision:cancelled.data.revision,signature:signature()})).status,409);
+ assert.equal((await request(base,'POST',{...data,revision:cancelled.data.revision})).status,409);
+});
+
+test('delivery notes are linked only to matching jobs, and a personal planning account can sign its own delivery without order access',async t=>{
+ const {order,request,db,add}=await setup(t);
+ const quote=fixture('split');
+ quote.plants.push({...structuredClone(quote.plants[0]),name:'UV Garage'});
+ const {id,value,revision}=(await order(add(quote),'')).data;
+ const path='/api/company/orders/'+id,base=path+'/deliveries',[a,b]=value.plants;
+ const date='2027-01-05';
+ const saved=await request(path,'PATCH',{revision,value:{status:'progress',deliveryDate:date}});
+ db.prepare('UPDATE users SET permissions=? WHERE id=?').run(JSON.stringify({planning:'own'}),'reporter');
+ const insert=(area,id,value)=>db.prepare("INSERT INTO records VALUES ('a',?,?,?,1,'admin','2026-12-28')").run(area,id,JSON.stringify({id,...value}));
+ insert('planningStaff','worker',{userId:'reporter',active:true,name:'Montage'});
+ const event={orderId:id,kind:'delivery',start:date,end:date,staffIds:['worker'],title:'',notes:'',location:'',from:'',to:''};
+ insert('planningEvents','assigned',{...event,plantId:a.id});
+ insert('planningEvents','another',{...event,plantId:b.id});
+ insert('planningEvents','unassigned',{...event,staffIds:[]});
+ insert('planningEvents','work',{...event,kind:'work'});
+ insert('planningEvents','order-'+id,{...event,linked:true});
+ const visit=()=>request('/api/company/planning','GET',undefined,'reporter');
+ const first=await request(base,'POST',{revision:saved.data.revision,date,plantIds:[a.id]});
+ assert.equal(first.status,201);
+ const {note}=first.data,url=base+'/'+note.id;
+ const state=await visit();
+ assert.equal(state.status,200);
+ assert.deepEqual(state.data.orders,[]);
+ const entry=name=>state.data.events.find(e=>e.id===name);
+ const summary=[{id:note.id,number:note.number,date,signed:false}];
+ assert.deepEqual(entry('assigned').deliveryNotes,summary);
+ assert.deepEqual(entry('order-'+id).deliveryNotes,summary);
+ assert.equal(entry('another').deliveryNotes,undefined);
+ assert.equal(entry('work').deliveryNotes,undefined);
+ for(const suffix of ['','?event=work','?event=unassigned','?event=another','?event=assigned-other']){
+  assert.ok([403,404].includes((await request(url+suffix,'GET',undefined,'reporter')).status));
+  assert.ok([403,404].includes((await request(url+'/sign'+suffix,'POST',{revision:first.data.revision,signature:signature()},'reporter')).status));
+ }
+ const assigned=await request(url+'?event=assigned','GET',undefined,'reporter');
+ assert.equal(assigned.data.canSign,true);
+ assert.equal(assigned.data.note.plants[0].parts,undefined);
+ const pdf=await request(url+'/pdf?event=assigned','GET',undefined,'reporter');
+ assert.equal(Buffer.from(pdf.data.pdf,'base64').subarray(0,5).toString(),'%PDF-');
+ assert.equal((await request(url+'/pdf?event=another','GET',undefined,'reporter')).status,404);
+ assert.equal((await request(url+'/pdf','GET',undefined,'reporter')).status,403);
+ const signed=await request(url+'/sign?event=assigned','POST',{revision:first.data.revision,signature:signature()},'reporter');
+ assert.equal(signed.data.note.signature.recordedBy,'reporter');
+ const current=(await visit()).data.events.find(e=>e.id==='assigned').deliveryNotes[0];
+ assert.deepEqual(current,{...summary[0],signed:true});
+ db.prepare("DELETE FROM records WHERE area='planningStaff'").run();
+ assert.equal((await request(url+'?event=assigned','GET',undefined,'reporter')).status,403);
+});
+
+test('delivery notes replace the same PDF in the configured delivery folder after signing',async t=>{
+ const {order,request}=await setup(t);
+ const {readdir,readFile}=await import('node:fs/promises');
+ const settings=body=>request('/api/company/filing','POST',body,'admin');
+ const {template,version}=(await settings({action:'settings'})).data;
+ template.delivery=template.reports;
+ const saved=await settings({action:'save',version,template});
+ await withFolderService(request,saved.data.version,async({route,ready})=>{
+  const {id,revision}=(await order(undefined,'')).data;
+  const path='/api/company/orders/'+id;
+  const {data:row}=await request(path,'PATCH',{revision,value:{status:'progress'}});
+  const {data:r}=await request(path+'/deliveries','POST',{revision:row.revision,date:'2027-01-05',plantIds:[row.value.plants[0].id]});
+  const files=action=>request(route+'/files','POST',{area:'orders',id,action,kind:'delivery'});
+  const dir=resolve(await ready(files),template.delivery);
+  const names=await readdir(dir);
+  assert.equal(names.length,1);assert.match(names[0],/^Lieferschein LS-00001.*\.pdf$/);
+  const file=resolve(dir,names[0]),before=await readFile(file);
+  assert.equal(before.subarray(0,5).toString(),'%PDF-');
+  assert.equal((await request(path+'/deliveries/'+r.note.id+'/sign','POST',{revision:r.revision,signature:signature()})).status,200);
+  await ready(files);
+  assert.deepEqual(await readdir(dir),names);
+  assert.notDeepEqual(await readFile(file),before);
+ });
+});
+
+test('orders startup can load the same authorised modules with an independent URL after a cached failure',async t=>{
+ const {request}=await setup(t);
+ const page=await request('/auftraege.html','GET',undefined,'dev');
+ assert.equal(page.status,200);assert.match(page.data,/platform\/documents\.mjs/);
+ for(const file of ['platform/documents.mjs','offerten/core.mjs','ui/locale-text.mjs','platform/change-notice.css']){
+  const get=prefix=>request(prefix+file,'GET',undefined,'dev');
+  const retry=await get('/order-modules/');
+  assert.equal(retry.status,200);
+  assert.equal(retry.data,(await get('/')).data);
+ }
+ assert.equal((await request('/order-modules/offerten/core.mjs','GET',undefined,'visitor')).status,302);
+ assert.equal((await request('/order-modules/server/db.mjs')).status,404);
+});

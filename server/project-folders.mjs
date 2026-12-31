@@ -3,7 +3,7 @@ import {folderPlan,pathKey,validName,cleanPart,maxFile} from '../platform/filing
 import {proofImages} from './proof-signing.mjs';
 import {proofsFor,proofKinds,proofTitles} from '../platform/proof-model.mjs';
 import {savedReportPdf} from './report-output.mjs';
-import {documentPdf,proofPdf} from './document-pdf.mjs';
+import {documentPdf,deliveryPdf,proofPdf} from './document-pdf.mjs';
 import {object} from './db.mjs';
 import {licenseActive} from '../platform/model.mjs';
 import {validateOffer} from '../offerten/core.mjs';
@@ -232,7 +232,11 @@ async function projectDocuments(db,config,plan,company,store,check){
   await commercial(quotation,'offer',order?.companyProfile||profile,'Offerte');
  }
  if(!order||area==='offers')return;
- const {plantProofs,proofEdits,inventory,internalNotes,sourceOfferSnapshot,...confirmation}=order;
+ const {plantProofs,proofEdits,inventory,internalNotes,sourceOfferSnapshot,deliveryNotes=[],...confirmation}=order;
+ for(const note of deliveryNotes){
+  const name='Lieferschein '+cleanPart(note.number,92)+' – '+digest(note.id).slice(0,8)+'.pdf';
+  await store('delivery',null,name,[note,order.companyProfile||profile],()=>deliveryPdf(note,order.companyProfile||profile));
+ }
  await commercial(confirmation,'confirmation',order.companyProfile||profile,'Auftragsbestätigung');
  for(const plant of doc.plants){
   const form=proofsFor(doc,plant);

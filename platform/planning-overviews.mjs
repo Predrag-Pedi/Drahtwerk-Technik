@@ -81,7 +81,7 @@ export function deliveryList({days,day,today,range,events,people,writable,canMov
       ${writable?`<button data-add="${date}" aria-label="Termin planen">${icon('plus')}</button>`:''}</div>
       <div>${trips.map(e=>`<button class="trip-line" ${writable&&!e.weekdays&&(!e.linked||canMoveDelivery)?'data-trip-drag':''} data-event="${esc(e.id)}" style="--edge:${people.get(e.staffIds[0])?.colour||'var(--sb-line)'}">
         <span>${times(e)||'<span>Ganztägig</span>'}<small>${activities[e.activity]||kinds[e.kind]}</small></span>
-        <span translate="no"><b>${esc([e.plantName,title(e)].filter(Boolean).join(' · '))}</b><small>${esc([e.number,e.location].filter(Boolean).join(' · '))}</small></span>
+        <span translate="no"><b>${esc([e.plantName,title(e)].filter(Boolean).join(' · '))}</b><small>${esc([e.number,e.location,...(e.deliveryNotes||[]).map(n=>n.number)].filter(Boolean).join(' · '))}</small></span>
         <span>${e.staffIds.length?`<b translate="no">${esc(e.staffIds.map(id=>people.get(id)?.name).join(', '))}</b>`:'<span>Ohne Zuteilung</span>'}
           <small translate="no">${esc(e.vehicle?.plate)}</small></span>
         ${deliveryStatus(e)||'<span class="trip-status">–</span>'}

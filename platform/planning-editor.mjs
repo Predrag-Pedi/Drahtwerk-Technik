@@ -291,6 +291,7 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
   dialog.innerHTML=heading('editorTitle',!writable?'Einsatzdetails':event?'Einsatz bearbeiten':draft.copy?'Einsatz kopieren':'Neu einplanen')+`
     <form id="bookingForm">
     <div class="booking-body">
+      <section class="dispatch-section" id="bookingDeliveries" data-ui-text hidden></section>
       <fieldset class="fields" ${writable?'':'disabled'}>
         <label id="orderSearchField" class="wide" hidden>Auftrag suchen<input id="orderSearch" type="search" placeholder="Nummer oder Projekt"></label>
         <label id="kindField">Einsatzart<select id="kind" ${event?.linked?'disabled':''}>${Object.entries(kinds).map(([k,v])=>option(k,v)).join('')}</select></label>
@@ -450,6 +451,8 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
   }
   function update() {
     const v=value();
+    $('bookingDeliveries').hidden=!event||event.kind!=='delivery'||v.kind!==event.kind||
+      v.orderId!==event.orderId||(orderAccess&&(v.plantId||'')!==(event.plantId||''));
     $('fromLabel').hidden=$('toLabel').hidden=$('wholeDay').checked;
     $('from').disabled=$('to').disabled=$('wholeDay').checked;
     $('timeHint').hidden=$('wholeDay').checked||v.start===v.end;
@@ -549,6 +552,12 @@ export function openBooking({state,save,event,writable,defaults,moved}) {
     });
   };
   updateSource();
+  if(event?.kind==='delivery'&&event.orderId&&(orderAccess||state.myStaffId&&event.staffIds.includes(state.myStaffId))){
+    const root=$('bookingDeliveries');
+    import('./deliveries.mjs').catch(()=>import('/order-modules/platform/deliveries.mjs')).then(m=>m.bookingDeliveries(root,event,state)).catch(error=>{
+      root.textContent='Lieferscheine konnten nicht geladen werden. '+error.message;
+    });
+  }
   if(event?.id)changeNotice(dialog.querySelector('form'),'planning','planningEvents:'+event.id);
   show(dialog);
 }

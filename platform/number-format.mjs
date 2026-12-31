@@ -1,10 +1,11 @@
-export const numberAreas={offer:'offers',order:'orders',report:'reports',customer:'customers',plant:'orders'};
-export const numberTitles={offer:'Offerte',order:'Auftrag',report:'Regierapport',customer:'Kunde',plant:'Typennummer'};
+export const numberAreas={offer:'offers',order:'orders',report:'reports',customer:'customers',plant:'orders',delivery:'orders'};
+export const numberTitles={offer:'Offerte',order:'Auftrag',report:'Regierapport',customer:'Kunde',plant:'Typennummer',delivery:'Lieferschein'};
 const optional=kind=>kind==='report'||kind==='customer'||kind==='plant';
 const base=prefix=>({prefix,digits:5,includeYear:false,yearDigits:4,separator:'-',annual:false,mode:'plain',next:1,enabled:true,fromOffer:false,intro:'',closing:''});
 export const documentDefaults=()=>({
  offer:{...base('AN-'),intro:'Wir offerieren Ihnen die nachfolgend beschriebenen Schaltanlagen.'},
  order:{...base('AU-'),intro:'Vielen Dank für Ihren Auftrag. Wir bestätigen Ihnen die folgenden Leistungen gemäss Ihrer Bestellung.'},
+ delivery:base('LS-'),
  report:{...base('RR-'),enabled:false},
  customer:{...base('KD-'),enabled:false},
  plant:{...base('T-'),enabled:false}
@@ -43,7 +44,7 @@ export function validateDocumentSettings(input,previous=documentDefaults()){
  previous=settingsWithDefaults(previous);
  for(const kind of Object.keys(numberAreas)){
   const raw=input?.[kind];
-  if(!raw&&!optional(kind))invalid('Vorlagen für Offerten und Aufträge erforderlich.');
+  if(!raw&&!optional(kind)&&kind!=='delivery')invalid('Vorlagen für Offerten und Aufträge erforderlich.');
   if(raw&&raw.mode===undefined&&(previous[kind].mode!=='plain'||previous[kind].annual||previous[kind].fromOffer))invalid('Bitte die aktuellen Dokumentvorlagen neu laden.');
   result[kind]=raw?validateNumberSetting(kind,raw):previous[kind];
  }

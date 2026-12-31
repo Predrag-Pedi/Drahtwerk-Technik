@@ -1,12 +1,10 @@
-.proof-state,.documents-main .proof-flag{
+.proof-state{
  display:inline-flex;align-items:center;gap:6px;width:fit-content;min-height:0;
  border:0;border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;font-weight:650
 }
-.documents-main .proof-flag{margin-top:7px;text-align:left}
-.documents-main .proof-flag:hover{text-decoration:underline}
-.proof-state.pending,.documents-main .proof-flag.pending{color:var(--theme-warning,#824009);background:var(--theme-warning-soft,#fff1d7)}
-.proof-state.failed,.documents-main .proof-flag.failed{color:var(--theme-danger,#a12725);background:var(--theme-danger-soft,#ffebeb)}
-.proof-state.done,.documents-main .proof-flag.done{color:var(--theme-teal,#096148);background:var(--theme-teal-soft,#dff6ef)}
+.proof-state.pending{color:var(--theme-warning,#824009);background:var(--theme-warning-soft,#fff1d7)}
+.proof-state.failed{color:var(--theme-danger,#a12725);background:var(--theme-danger-soft,#ffebeb)}
+.proof-state.done{color:var(--theme-teal,#096148);background:var(--theme-teal-soft,#dff6ef)}
 #plantProofs,.proof-group{padding:18px;background:var(--theme-panel,#fff);border:1px solid var(--theme-line,#d6e2ef);border-radius:12px}
 #plantProofs{margin:18px 0;scroll-margin:105px}
 #plantProofs h3,.proof-group h3{margin:0 0 10px;font-size:1rem}
@@ -102,7 +100,7 @@
 @media(max-width:600px){
  #proofSigning button{width:100%}
 }
-.proof-state.unsigned,.documents-main .proof-flag.unsigned{color:var(--theme-link,#1853a2);background:var(--theme-blue-soft,#eaf2ff)}
+.proof-state.unsigned{color:var(--theme-link,#1853a2);background:var(--theme-blue-soft,#eaf2ff)}
 .proof-version,.proof-title-line,.dossier-actions,.protocol-upload,.dossier-file,.dossier label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .proof-title-line{justify-content:space-between;margin-bottom:12px}
 .proof-version{font-size:.86rem;margin-bottom:12px}
@@ -123,7 +121,6 @@
 .dossier .plant-pick small{margin:0}
 .dossier .protocol-upload input[type=file]{width:100%;min-width:0}
 .dossier .dossier-file div{min-width:0;flex:1 1 160px}
-.documents-main .proof-flag{flex-wrap:wrap;max-width:100%}
 @media(max-width:580px){
  .dossier .document-dialog-head{display:grid;grid-template-columns:1fr;gap:6px;padding:14px 16px}
  .dossier .document-dialog-head h2{font-size:1.08rem;line-height:1.3;margin:8px 0 0}

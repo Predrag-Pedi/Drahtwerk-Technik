@@ -1,3 +1,4 @@
+import {makeSignature} from '../platform/signature-pad.mjs';
 import {bindFiles} from '../platform/filing-files.mjs';
 import {compose,mayMail} from '../offerten/document-mail.mjs';
 import {mailFields} from '../offerten/mail-data.mjs';
@@ -141,15 +142,6 @@ $('copyReport').onclick=()=>fresh(null,structuredClone(collect()));
 $('deleteReport').onclick=async()=>{if(!editable()||!await confirmTrash([current.number,current.project].filter(Boolean).join(' · ')))return;run(async()=>{await deleteRecord('reports',id);current=null;id=null;dirty=false;records=await listRecords('reports');form();list();message('Entwurf entfernt.');}).catch(()=>{});};
 $('invoiceReport').onclick=()=>run(()=>save({...current,status:current.status==='invoiced'?'signed':'invoiced'})).catch(()=>{});
 $('reloadReports').onclick=()=>{if(!leave())return;run(async()=>{await loadOrders();records=await listRecords('reports');if(id)current=await readRecord('reports',id);dirty=false;form();list();message('Aktueller Stand geladen.');}).catch(()=>{});};
-// Normalised vector strokes survive resizing and remain crisp in the PDF/print output.
-function makeSignature(canvas){let paths=[],active=null,pointer=null;const ctx=canvas.getContext('2d');
- function draw(){const box=canvas.getBoundingClientRect(),ratio=devicePixelRatio||1;canvas.width=Math.round(box.width*ratio);canvas.height=Math.round(box.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);ctx.lineWidth=2.4;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#122b40';for(const path of paths){ctx.beginPath();path.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p[0]*box.width,p[1]*box.height));ctx.stroke();}}
- const point=e=>{const b=canvas.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))];};
- canvas.onpointerdown=e=>{if(pointer!==null||busy||e.button!==0)return;e.preventDefault();pointer=e.pointerId;active=[point(e)];paths.push(active);canvas.setPointerCapture(pointer);draw();};
- canvas.onpointermove=e=>{if(e.pointerId!==pointer||!active)return;e.preventDefault();if(paths.reduce((n,p)=>n+p.length,0)<15000){active.push(point(e));draw();}};
- const end=e=>{if(e.pointerId===pointer){active=null;pointer=null;}};canvas.onpointerup=end;canvas.onpointercancel=end;canvas.onlostpointercapture=end;
- const observer=new ResizeObserver(draw);observer.observe(canvas);draw();return {get paths(){return structuredClone(paths);},get aspectRatio(){const b=canvas.getBoundingClientRect();return b.width/b.height;},clear(){paths=[];draw();},undo(){paths.pop();draw();},dispose(){observer.disconnect();canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;}};
-}
 $('signReport').onclick=async()=>{if(busy||!editable())return;try{
  if(current.allocation){
   const draft=validateReport(collect());
@@ -166,7 +158,7 @@ $('signReport').onclick=async()=>{if(busy||!editable())return;try{
     'Mit meiner Unterschrift und dem Firmenstempel bestätigen':'Mit meiner Unterschrift bestätigen';
   }
  }
- $('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'));}catch(e){message(e.message,true);}};
+ $('signSummary').textContent=`${current.number} · ${current.orderNumber?current.orderNumber+' · ':''}${current.customer} · ${fmt(reportTotals(current).hours)} Arbeitsstunden · ${fmt(current.km)} km · ${current.materials.length} Materialpositionen`;$('signatureDialog').showModal();signaturePad=makeSignature($('signatureCanvas'),()=>busy);}catch(e){message(e.message,true);}};
 $('clearSignature').onclick=()=>signaturePad?.clear();$('undoSignature').onclick=()=>signaturePad?.undo();$('cancelSignature').onclick=()=>{if(!busy)$('signatureDialog').close();};
 $('signatureDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('signatureDialog').addEventListener('close',()=>{signaturePad?.dispose();signaturePad=null;});
 $('signatureForm').onsubmit=async e=>{e.preventDefault();try{await run(async()=>{const r={...current,status:'signed',signature:{name:$('signName').value,place:$('signPlace').value,paths:signaturePad.paths,aspectRatio:signaturePad.aspectRatio}};validateReport(r);if($('includeEmployee').checked&&employeeApproval)r.employeeApproval=employeeApproval;await save(r);$('signatureDialog').close();message('Kundenunterschrift und Rapport gespeichert.');});}catch(error){$('signError').textContent=error.message;}};

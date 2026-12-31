@@ -73,11 +73,12 @@ export function card(e,people,clash,{delivery=false,style='',compact=false,trip=
   const grips=adjustable&&!e.linked&&!e.weekdays?(starts?grip('start'):'')+(ends?grip('end'):''):'';
   const band=delivery?deliveryStatus(e):'';
   const ink=people.length&&darkInk(colour)?' bright':'';
-  const description=esc(longTitle(e,people));
+  const slips=e.deliveryNotes?.map(n=>n.number).join(' · ');
+  const description=esc([longTitle(e,people),slips].filter(Boolean).join(' · '));
   return `<button type="button" class="booking${ink} kind-${e.kind}${compact?' compact':''}${people.length?'':' vacant'}"
     ${trip?'data-trip-drag':''} ${adjustable?'data-adjustable':''} ${e.kind==='publicDay'?`data-public="${e.start}"`:`data-event="${esc(e.id)}"`} style="--person:${colour};${style}" title="${description}"
     ${stackSize>1?`aria-label="${description}${clash?' · '+esc(uiText('Doppelbelegung')):''}"`:''}>
-    <span class="booking-top">${band?'':statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${clash?alert:''}</span>
+    <span class="booking-top">${band?'':statusDot(e)}${icon(symbols[e.kind]||'calendar')}${e.weekdays?'<span class="is-repeat" aria-label="Serie">↻</span>':''}${info}${slips?`<span class="dispatch-marker" translate="no">${icon('file')}${esc(slips)}</span>`:''}${clash?alert:''}</span>
     ${stackSize>2&&e.from?`<span class="start-time">${esc(e.from)}</span>`:''}
     <strong ${!isAway(e.kind)||e.title!==label?'translate="no"':''}>${esc(caption)}</strong>${grips}
     ${e.vehicle?.payload<e.weight?'<small class="over-limit">Nutzlast überschritten</small>':''}
