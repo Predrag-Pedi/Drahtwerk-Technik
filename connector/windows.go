@@ -69,10 +69,11 @@ func main() {
 		}
 		return
 	}
-	if cmd != "--uninstall" {
-		cmd = ""
-	}
+	uninstall := cmd == "--uninstall"
 	if !windows.GetCurrentProcessToken().IsElevated() {
+		if !uninstall {
+			cmd = elevatedDriveHints()
+		}
 		own, e := os.Executable()
 		if e == nil {
 			e = windows.ShellExecute(0, ptr("runas"), ptr(own), ptr(cmd), nil, windows.SW_SHOWNORMAL)
@@ -82,9 +83,10 @@ func main() {
 		}
 		return
 	}
+	readDriveHints(cmd)
 	handle, e := windows.CreateMutex(nil, true, ptr(`Global\SchaltBaseConnectorSetup`))
 	if e != nil {
-		message("Das Setup läuft bereits. Bitte das offene Browserfenster verwenden.")
+		message("Das Setup läuft bereits. Bitte das offene Fenster verwenden oder die ältere Einrichtung schliessen und nach spätestens 11 Minuten erneut starten.")
 		return
 	}
 	defer windows.CloseHandle(handle)
@@ -93,7 +95,7 @@ func main() {
 		message("Die geschützte Konfiguration konnte nicht geöffnet werden.")
 		return
 	}
-	if cmd == "--uninstall" {
+	if uninstall {
 		answer, _ := windows.MessageBox(0, ptr("Connector entfernen? Die Projektdateien bleiben erhalten. Bitte auch die Verbindung im Firmenportal trennen."), ptr(appName), windows.MB_YESNO|windows.MB_DEFBUTTON2)
 		const yes = 6
 		if answer == yes && cfg != nil {
@@ -121,8 +123,7 @@ func fileID(f *os.File, _ os.FileInfo) (string, error) {
 	return fmt.Sprintf("%d-%d", info.VolumeSerialNumber, uint64(info.FileIndexHigh)<<32|uint64(info.FileIndexLow)), nil
 }
 
-// BIF_NEWDIALOGSTYLE, BIF_EDITBOX and BIF_RETURNONLYFSDIRS. Do not accept a
-// path provided by a web page. Only the native picker controls this selection.
+// Only the native picker may choose a local filesystem path.
 func choose(_ string) (string, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -149,12 +150,13 @@ func choose(_ string) (string, error) {
 		return "", errFolder
 	}
 	p := filepath.Clean(windows.UTF16ToString(path[:]))
-	real, e := filepath.EvalSymlinks(p)
-	if e != nil || !strings.EqualFold(real, p) || strings.HasPrefix(p, `\\?\`) || strings.HasPrefix(p, `\\.\`) {
-		return "", errFolder
+	if len(p) >= 3 && p[1] == ':' && windows.GetDriveType(ptr(p[:3])) != windows.DRIVE_FIXED {
+		return networkPath("", "", p, "", driveChoices(), false)
 	}
-	if !strings.HasPrefix(p, `\\`) && windows.GetDriveType(ptr(filepath.VolumeName(p)+`\`)) != windows.DRIVE_FIXED {
-		return "", errors.New(`Bitte für Netzlaufwerke den Freigabepfad wie \\NAS\Projekte\SchaltBase wählen.`)
+	if strings.HasPrefix(p, `\\`) {
+		if _, e := splitShare(p, false); e != nil {
+			return "", e
+		}
 	}
 	return p, nil
 }
@@ -175,6 +177,7 @@ func protect(data []byte, encrypt bool) ([]byte, error) {
 		return nil, e
 	}
 	defer windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	defer clear(unsafe.Slice(out.Data, out.Size))
 	return append([]byte(nil), unsafe.Slice(out.Data, out.Size)...), nil
 }
 func readConfig() (*config, error) {
@@ -186,6 +189,7 @@ func readConfig() (*config, error) {
 	if e != nil {
 		return nil, e
 	}
+	defer clear(data)
 	var c config
 	if e := json.Unmarshal(data, &c); e != nil {
 		return nil, e
@@ -197,11 +201,12 @@ func writeConfig(c config) error {
 	if e != nil {
 		return e
 	}
+	defer clear(data)
 	ciphertext, e := protect(data, true)
 	if e != nil {
 		return e
 	}
-	return os.WriteFile(conf, ciphertext, 0600)
+	return atomicConfig(ciphertext)
 }
 func systemTool(name string, args ...string) error {
 	cmd := exec.Command(filepath.Join(systemDir, name+".exe"), args...)
@@ -220,6 +225,9 @@ func copyProgram(from, to string) error {
 	}
 	_, e = io.Copy(dest, f)
 	end := dest.Close()
+	if e != nil || end != nil {
+		os.Remove(to)
+	}
 	if e != nil {
 		return e
 	}
@@ -254,6 +262,7 @@ func prepare(c config) (err error) {
 		}
 		if created {
 			if s, e := m.OpenService(serviceName); e == nil {
+				stopService(s)
 				s.Delete()
 				s.Close()
 			}
@@ -273,6 +282,9 @@ func prepare(c config) (err error) {
 	}
 	defer s.Close()
 	created = true
+	if sc, e := s.Config(); e != nil || sc.StartType != start || sc.DelayedAutoStart != c.Automatic {
+		return errors.New("Windows-Start konnte nicht bestätigt werden.")
+	}
 	if e = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 30 * time.Second}, {Type: mgr.ServiceRestart, Delay: time.Minute}}, 86400); e != nil {
 		return e
 	}
@@ -289,6 +301,9 @@ func prepare(c config) (err error) {
 		access = true
 	}
 	if e = writeConfig(c); e != nil {
+		return e
+	}
+	if e = verifyServiceFolder(s); e != nil {
 		return e
 	}
 	k, exists, e := registry.CreateKey(registry.LOCAL_MACHINE, productKey, registry.SET_VALUE)
@@ -326,7 +341,7 @@ func removeRights(c config) {
 	}
 }
 func cleanFiles() {
-	for _, p := range []string{conf, exe, updater, exe + ".old", exe + ".next", private, home} {
+	for _, p := range []string{conf, exe, updater, exe + ".old", exe + ".next", exe + ".previous", exe + ".upgrade", private, home} {
 		if e := os.Remove(p); e != nil && !os.IsNotExist(e) {
 			windows.MoveFileEx(ptr(p), nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT)
 		}
@@ -406,11 +421,18 @@ func startInstalled(_ config) error {
 
 type service struct{}
 
-func (service) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
+func (service) Execute(args []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	status <- svc.Status{State: svc.StartPending}
 	c, e := readConfig()
 	if e != nil {
 		return false, 13
+	}
+	if len(args) == 2 && args[1] == checkMode {
+		status <- svc.Status{State: svc.Running}
+		if e = c.probe(); e != nil {
+			return true, checkExit(e)
+		}
+		return false, 0
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

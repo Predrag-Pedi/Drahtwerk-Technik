@@ -5970,5 +5970,18 @@
   "Verbindung und Schreibzugriff erfolgreich geprüft.": "Connection and write access verified.",
   "Bitte die Projektablage neu laden.": "Reload project storage.",
   "Kopplungscode ungültig oder abgelaufen.": "Invalid or expired pairing code.",
-  "Verbindung getrennt.": "Disconnected."
+  "Verbindung getrennt.": "Disconnected.",
+  "NAS-Anmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.": "NAS sign-in failed. Check the username and password in Windows setup.",
+  "Das NAS-Konto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.": "The NAS account is locked or expired. Check it on the server.",
+  "Zugriff verweigert. Änderungsrechte auf der Freigabe und im Ordner prüfen.": "Access denied. Check modify permissions on the share and in the folder.",
+  "Server nicht erreichbar. Netzwerk und SMB-Freigabe prüfen.": "Server unavailable. Check the network and SMB share.",
+  "Freigabe oder Ordner nicht gefunden. Netzwerkpfad prüfen.": "Share or folder not found. Check the network path.",
+  "Die Ordnerkennung stimmt nicht mehr. Originalordner prüfen.": "Folder ID mismatch. Check the original folder.",
+  "Bitte den Originalordner ohne Verknüpfung verwenden.": "Use the original folder without a shortcut.",
+  "Schreiben fehlgeschlagen. Rechte und freien Speicher prüfen.": "Write failed. Check permissions and available space.",
+  "Lesen fehlgeschlagen. Leserechte im Projektordner prüfen.": "Read failed. Check read permissions in the project folder.",
+  "Umbenennen fehlgeschlagen. Änderungsrechte im Projektordner prüfen.": "Rename failed. Check modify permissions in the project folder.",
+  "Löschen der Testdatei fehlgeschlagen. Löschrechte im Projektordner prüfen.": "Could not delete the test file. Check delete permissions in the project folder.",
+  "Windows konnte die NAS-Anmeldung nicht starten. Konto im Windows-Setup prüfen.": "Windows could not start NAS sign-in. Check the account in Windows setup.",
+  "Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den NAS-Zugang zu ändern. Die Kopplung bleibt erhalten.": "Open on the connected computer to update the connector or change NAS credentials. Pairing is preserved."
 }
