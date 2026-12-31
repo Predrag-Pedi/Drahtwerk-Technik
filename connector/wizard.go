@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -21,50 +22,82 @@ var assets embed.FS
 var updatePublicKey string
 
 type wizard struct {
+	drives                                        []mapping
+	children                                      []string
+	selectedID                                    string
+	selectedLogin                                 login
+	selectedAt                                    time.Time
 	mu                                            sync.Mutex
 	address, access, code, company, path, display string
 	current                                       *config
 	last                                          time.Time
 }
 type action struct {
-	Action, Code, Selection string
-	Automatic, Updates      bool
+	Action, Code, Selection                                string
+	Automatic                                              *bool
+	Updates                                                bool
+	Server, Share, Subfolder, Letter, Auth, User, Password string
 }
 type snapshot struct {
-	Demo      bool           `json:"demo"`
-	Installed bool           `json:"installed"`
-	CanUpdate bool           `json:"canUpdate"`
-	Version   string         `json:"version"`
-	Company   string         `json:"company"`
-	Path      string         `json:"path"`
-	Host      string         `json:"host"`
-	Automatic bool           `json:"automatic"`
-	Updates   bool           `json:"updates"`
-	Status    map[string]any `json:"status,omitempty"`
-	Error     string         `json:"error,omitempty"`
+	Drives           []mapping      `json:"drives,omitempty"`
+	Children         []string       `json:"children,omitempty"`
+	Network          bool           `json:"network"`
+	HasLogin         bool           `json:"hasLogin"`
+	InstalledVersion string         `json:"installedVersion,omitempty"`
+	StatusError      string         `json:"statusError,omitempty"`
+	FolderFault      string         `json:"folderFault,omitempty"`
+	Demo             bool           `json:"demo"`
+	Installed        bool           `json:"installed"`
+	CanUpdate        bool           `json:"canUpdate"`
+	Version          string         `json:"version"`
+	Company          string         `json:"company"`
+	Path             string         `json:"path"`
+	Host             string         `json:"host"`
+	Automatic        bool           `json:"automatic"`
+	Updates          bool           `json:"updates"`
+	Status           map[string]any `json:"status,omitempty"`
+	Error            string         `json:"error,omitempty"`
 }
 
 func (w *wizard) state(ctx context.Context) snapshot {
 	s := snapshot{Demo: demo, CanUpdate: updatePublicKey != "", Version: version, Host: computer(), Company: w.company, Path: w.display}
+	s.Drives = w.drives
+	s.Children = w.children
+	s.Network = strings.HasPrefix(w.display, `\\`)
+	s.HasLogin = w.selectedLogin.User != ""
 	if c := w.current; c != nil {
 		s.Installed = true
 		s.Company = c.Company
-		s.Automatic = c.Automatic
+		s.InstalledVersion, s.Automatic, _ = installation(*c)
+		s.Network = strings.HasPrefix(label(c.Path), `\\`)
+		s.HasLogin = c.NAS.User != ""
+		s.Drives = nil
 		s.Updates = c.Updates
 		s.Path = label(c.Path)
-		if e := post(ctx, "connector/status", c.Key, struct{}{}, &s.Status); e != nil {
-			s.Error = e.Error()
+		short, cancel := context.WithTimeout(ctx, 7*time.Second)
+		defer cancel()
+		if e := post(short, "connector/status", c.Key, struct{}{}, &s.Status); e != nil {
+			s.StatusError = e.Error()
+		} else if device, ok := s.Status["device"].(map[string]any); ok {
+			if code, ok := device["fault"].(string); ok && code != "" {
+				s.FolderFault = issueMessage(code).Error()
+			}
 		}
 	}
 	return s
 }
 
 func (w *wizard) perform(ctx context.Context, a action) error {
+	if !w.selectedAt.IsZero() && time.Since(w.selectedAt) > 10*time.Minute {
+		w.clearSelection()
+	}
 	if a.Action == "status" {
 		return nil
 	}
 	if c := w.current; c != nil {
 		switch a.Action {
+		case "settings":
+			return w.changeSettings(a)
 		case "test":
 			if e := startInstalled(*c); e != nil {
 				return e
@@ -78,14 +111,18 @@ func (w *wizard) perform(ctx context.Context, a action) error {
 			w.company = ""
 			w.display = ""
 			w.code = ""
-			w.path = ""
+			w.clearSelection()
 			return nil
 		default:
 			return errors.New("Der Connector ist bereits eingerichtet.")
 		}
 	}
 	switch a.Action {
+	case "clear":
+		w.clearSelection()
+		return nil
 	case "inspect":
+		w.clearSelection()
 		w.code = ""
 		w.company = ""
 		var result struct{ Company string }
@@ -98,52 +135,31 @@ func (w *wizard) perform(ctx context.Context, a action) error {
 		w.code = a.Code
 		w.company = result.Company
 		return nil
-	case "browse":
+	case "browse", "network", "children":
 		if w.code == "" {
 			return errors.New("Bitte zuerst die Firma bestätigen.")
 		}
-		path, e := choose(a.Selection)
-		if e != nil || path == "" {
-			return e
-		}
-		d, e := openFolder(path)
-		if e != nil {
-			return errFolder
-		}
-		defer d.Close()
-		if e = checkTarget(d); e != nil {
-			return e
-		}
-		w.path = path
-		w.display = label(path)
-		return nil
+		return w.selectFolder(a)
 	case "install":
-		if w.code == "" || w.path == "" {
-			return errors.New("Kopplungscode und Ordner prüfen.")
+		if w.code == "" || w.path == "" || w.selectedID == "" {
+			return errors.New("Bitte den Kopplungscode und die Ordnerauswahl erneut prüfen.")
 		}
-		d, e := openFolder(w.path)
+		c := config{Path: w.path, RootID: w.selectedID, Key: nonce(), Company: w.company, Automatic: a.Automatic == nil || *a.Automatic, Updates: a.Updates && updatePublicKey != "", NAS: w.selectedLogin}
+		_, e := checkSelection(c, true)
 		if e != nil {
-			return errFolder
-		}
-		defer d.Close()
-		if e = checkTarget(d); e != nil {
 			return e
 		}
-		uid, e := d.identify()
-		if e != nil {
-			return errFolder
-		}
-		c := config{w.path, uid, nonce(), w.company, a.Automatic, a.Updates && updatePublicKey != ""}
 		if e = prepare(c); e != nil {
 			return fmt.Errorf("Installation fehlgeschlagen. %w", e)
 		}
 		// Save the credential before consuming the code, so a dropped reply is recoverable.
-		fields := map[string]string{"action": "connect", "code": w.code, "host": computer(), "folder": filepath.Base(w.path), "version": version}
+		fields := map[string]string{"action": "connect", "code": w.code, "host": computer(), "folder": filepath.Base(c.Path), "version": version}
 		e = post(ctx, "connector/pair", c.Key, fields, &struct{}{})
 		if e != nil {
 			if errors.Is(e, errNetwork) {
 				// Keep the installed credential on an ambiguous network failure.
 				w.current = &c
+				w.clearSelection()
 				w.code = ""
 				return errors.New("Antwort ausstehend. Verbindung testen oder die Kopplung im Portal prüfen.")
 			}
@@ -152,12 +168,14 @@ func (w *wizard) perform(ctx context.Context, a action) error {
 			}
 			if errors.Is(e, errAuth) {
 				w.code = ""
+				w.clearSelection()
 				w.company = ""
 				return errors.New("Kopplung abgelaufen. Einen neuen Code erstellen.")
 			}
 			return e
 		}
 		w.current = &c
+		w.clearSelection()
 		w.code = ""
 		return startInstalled(c)
 	}
@@ -167,15 +185,15 @@ func (w *wizard) perform(ctx context.Context, a action) error {
 func checkTarget(d drive) error {
 	dir, e := d.Open(".")
 	if e != nil {
-		return errFolder
+		return folderError(e, errFolder)
 	}
 	defer dir.Close()
-	entries, e := dir.ReadDir(-1)
-	if e != nil {
-		return errFolder
+	entries, e := dir.ReadDir(1)
+	if e != nil && e != io.EOF {
+		return folderError(e, errFolder)
 	}
 	if len(entries) > 0 {
-		return errors.New("Für die erste Einrichtung bitte einen leeren, eigenen Projektordner wählen.")
+		return errNotEmpty
 	}
 	return d.probe()
 }
@@ -201,7 +219,7 @@ func (w *wizard) handler() http.Handler {
 			return
 		}
 		var a action
-		if json.NewDecoder(http.MaxBytesReader(rw, r.Body, 2048)).Decode(&a) != nil {
+		if json.NewDecoder(http.MaxBytesReader(rw, r.Body, 12288)).Decode(&a) != nil {
 			http.Error(rw, "Bad request", 400)
 			return
 		}
@@ -212,6 +230,9 @@ func (w *wizard) handler() http.Handler {
 		result := w.state(r.Context())
 		if err != nil {
 			result.Error = err.Error()
+			if a.Action == "test" && result.FolderFault != "" {
+				result.Error = result.FolderFault
+			}
 		}
 		rw.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(rw).Encode(result)
@@ -224,7 +245,7 @@ func show(cfg *config, port string) error {
 		return e
 	}
 	defer listener.Close()
-	w := &wizard{address: listener.Addr().String(), access: nonce(), last: time.Now(), current: cfg}
+	w := &wizard{drives: driveChoices(), address: listener.Addr().String(), access: nonce(), last: time.Now(), current: cfg}
 	server := http.Server{Handler: w.handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	if !demo {
 		go func() {

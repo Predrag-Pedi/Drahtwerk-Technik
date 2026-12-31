@@ -25,7 +25,7 @@ export function folderBridge({db,body,json}){
   c.seen=Date.now();
   const device=result.device;
   if(device&&/^\d+\.\d+\.\d+$/.test(device.version)&&device.version.length<=24){
-   const fault=['folder','write','read'].includes(device.fault)?device.fault:null;
+   const fault=['folder','write','read','login','denied','path','offline','locked','identity','link','rename','delete','notempty','session'].includes(device.fault)?device.fault:null;
    db.prepare(`UPDATE filing_devices SET seen=?,version=?,fault=? WHERE company_id=?
     AND (seen IS NULL OR seen<? OR version<>? OR fault IS NOT ?)`).run(c.seen,device.version,fault,id,c.seen-30000,device.version,fault);
   }

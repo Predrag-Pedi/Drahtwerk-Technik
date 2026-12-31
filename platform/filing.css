@@ -115,6 +115,8 @@
   #filingSettings .win-steps small{margin:6px 0 15px}
   #filingSettings .win-download,.win-steps>div>button,.win-hint,.win-code{margin-top:auto}
   #filingSettings .win-download{background:var(--theme-primary,#2358cf);color:#fff;font-size:.91rem;line-height:1.35;text-decoration:none;border-radius:9px;font-weight:600;min-height:42px;padding:9px 14px}
+  .win-repair{border-top:1px solid var(--theme-border,#c8d5e7);padding-top:14px;margin-top:14px}
+  .win-repair small{flex:1 1 260px}
   .win-download:hover{filter:brightness(1.12)}
   .win-download svg,.win-hint svg,.win-stats svg{flex-shrink:0}
   .win-hint{font-size:.85rem;color:var(--f-link);font-weight:600;min-height:42px}

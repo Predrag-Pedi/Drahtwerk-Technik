@@ -28,10 +28,25 @@ export function installConnector({installer,installerBytes,testInstaller},pair){
  ${btn('local','Dienstschlüssel erstellen')}</details>`;
 }
 
-export function connectorStatus({device:d,online,waiting,failed}){
+const faults=new Map([
+ ['login','NAS-Anmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.'],
+ ['locked','Das NAS-Konto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.'],
+ ['denied','Zugriff verweigert. Änderungsrechte auf der Freigabe und im Ordner prüfen.'],
+ ['offline','Server nicht erreichbar. Netzwerk und SMB-Freigabe prüfen.'],
+ ['path','Freigabe oder Ordner nicht gefunden. Netzwerkpfad prüfen.'],
+ ['identity','Die Ordnerkennung stimmt nicht mehr. Originalordner prüfen.'],
+ ['link','Bitte den Originalordner ohne Verknüpfung verwenden.'],
+ ['write','Schreiben fehlgeschlagen. Rechte und freien Speicher prüfen.'],
+ ['read','Lesen fehlgeschlagen. Leserechte im Projektordner prüfen.'],
+ ['rename','Umbenennen fehlgeschlagen. Änderungsrechte im Projektordner prüfen.'],
+ ['delete','Löschen der Testdatei fehlgeschlagen. Löschrechte im Projektordner prüfen.'],
+ ['session','Windows konnte die NAS-Anmeldung nicht starten. Konto im Windows-Setup prüfen.']
+]);
+
+export function connectorStatus({device:d,online,waiting,failed,installer,testInstaller}){
  const ok=online&&!d.fault;
  const state=!online?d.seen?'Offline':'Warte auf den Connector':d.fault?'Ordner prüfen':'Verbunden';
- const reason=!online?'Prüfe, ob der Rechner eingeschaltet ist und der Windows-Dienst läuft.':d.fault?'Der Ordner ist nicht erreichbar. Pfad und Rechte des Dienstkontos prüfen.':'';
+ const reason=!online?'Prüfe, ob der Rechner eingeschaltet ist und der Windows-Dienst läuft.':d.fault?faults.get(d.fault)||'Der Ordner ist nicht erreichbar. Pfad und Rechte des Dienstkontos prüfen.':'';
  return `<div class="win-head">${banner(`<span translate="no">${esc(d.host)} · Windows x64 · ${esc(d.version)}</span>`)}
  <span class="win-state ${ok?'ok':'warn'}">${state}</span></div>
  <dl class="win-stats">
@@ -43,5 +58,9 @@ export function connectorStatus({device:d,online,waiting,failed}){
  <div class="win-actions">${btn('probe',test+'<span>Verbindung testen</span>','primary')}
  ${failed?btn('retry','Erneut versuchen'):''}
  ${d.seen?`<small><span>Letzter Kontakt</span> <time>${date(d.seen)}</time></small>`:''}
- ${btn('disconnect','Verbindung trennen')}</div>`;
+ ${btn('disconnect','Verbindung trennen')}</div>
+ ${installer?`<div class="win-actions win-repair">
+ <a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span> <span translate="no">${esc(installer)}</span></a>
+ <small>Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den NAS-Zugang zu ändern. Die Kopplung bleibt erhalten.</small>
+ </div>`:''}`;
 }

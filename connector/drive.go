@@ -51,14 +51,20 @@ type drive struct{ *os.Root }
 
 func openFolder(path string) (drive, error) {
 	if !filepath.IsAbs(path) || filepath.Dir(path) == path {
-		return drive{}, errFolder
+		return drive{}, errSubfolder
 	}
 	info, err := os.Lstat(path)
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return drive{}, errFolder
+	if err != nil {
+		return drive{}, folderError(err, errFolder)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return drive{}, errLink
+	}
+	if !info.IsDir() {
+		return drive{}, errPath
 	}
 	root, err := os.OpenRoot(path)
-	return drive{root}, err
+	return drive{root}, folderError(err, errFolder)
 }
 
 // RPC paths always use slash separators. os.Root keeps every operation under
@@ -111,16 +117,25 @@ func (d drive) identify() (string, error) {
 }
 func (d drive) probe() error {
 	name := ".schaltbase-" + nonce()
-	if e := d.WriteFile(name, []byte("SchaltBase"), 0600); e != nil {
-		return errFolder
+	f, e := d.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if e != nil {
+		return folderError(e, errWrite)
 	}
-	defer d.Remove(name)
+	_, e = f.WriteString("SchaltBase")
+	if f.Close() != nil || e != nil {
+		d.Remove(name)
+		return errWrite
+	}
 	if e := d.Rename(name, name+".check"); e != nil {
-		return errFolder
+		d.Remove(name)
+		return errMove
 	}
 	data, e := d.ReadFile(name + ".check")
-	if d.Remove(name+".check") != nil || e != nil || string(data) != "SchaltBase" {
-		return errFolder
+	if d.Remove(name+".check") != nil {
+		return errDelete
+	}
+	if e != nil || string(data) != "SchaltBase" {
+		return errRead
 	}
 	return nil
 }

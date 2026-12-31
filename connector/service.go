@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var version = "1.0.0"
+var version = "1.1.0"
 var site = "https://schaltbase.ch"
 var client = &http.Client{Timeout: 50 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 var errNetwork = errors.New("SchaltBase ist nicht erreichbar. Bitte die Internetverbindung prüfen.")
@@ -20,6 +20,7 @@ var errAuth = errors.New("Verbindung getrennt. Bitte im Firmenportal neu koppeln
 type config struct {
 	Path, RootID, Key, Company string
 	Automatic, Updates         bool
+	NAS                        login
 }
 
 func post(ctx context.Context, path, key string, data, out any) error {
@@ -61,12 +62,15 @@ func post(ctx context.Context, path, key string, data, out any) error {
 func (c config) open() (drive, error) {
 	d, e := openFolder(c.Path)
 	if e != nil {
-		return drive{}, errFolder
+		return drive{}, e
 	}
 	uid, e := d.identify()
 	if e != nil || uid != c.RootID {
 		d.Close()
-		return drive{}, errFolder
+		if e != nil {
+			return drive{}, folderError(e, errIdentity)
+		}
+		return drive{}, errIdentity
 	}
 	return d, nil
 }
@@ -75,18 +79,10 @@ func (c config) run(ctx context.Context) {
 	reply := map[string]any{}
 	// Only a single outgoing long poll. Never listen for incoming file requests.
 	var checked time.Time
+	var guard accessGuard
 	for ctx.Err() == nil {
-		if time.Since(checked) > time.Minute {
-			d, e := c.open()
-			if e == nil {
-				e = d.probe()
-				d.Close()
-			}
-			if e != nil {
-				device["fault"] = "folder"
-			} else {
-				device["fault"] = ""
-			}
+		if time.Since(checked) > time.Minute || guard.last != nil {
+			device["fault"] = issueCode(guard.check(time.Now(), c.probe))
 			checked = time.Now()
 		}
 		reply["device"] = device
@@ -108,23 +104,28 @@ func (c config) run(ctx context.Context) {
 			continue
 		}
 		reply["ticket"] = j.Ticket
-		d, e := c.open()
-		if e == nil {
-			reply["value"], e = d.run(j)
-			// A name conflict is a single transfer failure, not a lost folder.
-			if j.Op == "probe" || e != nil {
-				if e == nil || (j.Op != "probe" && d.probe() == nil) {
-					device["fault"] = ""
-				} else {
-					device["fault"] = "folder"
-				}
-				checked = time.Now()
-			}
-			d.Close()
-		} else {
-			device["fault"] = "folder"
+		var jobErr error
+		if j.Op == "probe" && errors.Is(guard.last, errDenied) {
+			guard = accessGuard{}
 		}
-		if e != nil {
+		accessErr := guard.check(time.Now(), func() error {
+			return c.access(func(d drive) error {
+				reply["value"], jobErr = d.run(j)
+				if j.Op == "probe" {
+					return jobErr
+				}
+				// A conflict with one document does not imply the folder is offline.
+				if jobErr != nil {
+					return d.probe()
+				}
+				return nil
+			})
+		})
+		if j.Op == "probe" || accessErr != nil || jobErr != nil {
+			device["fault"] = issueCode(accessErr)
+			checked = time.Now()
+		}
+		if jobErr != nil || accessErr != nil {
 			delete(reply, "value")
 			reply["error"] = true
 		}

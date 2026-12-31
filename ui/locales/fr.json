@@ -5990,5 +5990,18 @@
   "Verbindung und Schreibzugriff erfolgreich geprüft.": "Connexion et droits d’écriture vérifiés.",
   "Bitte die Projektablage neu laden.": "Rechargez le stockage des projets.",
   "Kopplungscode ungültig oder abgelaufen.": "Code d’association non valide ou expiré.",
-  "Verbindung getrennt.": "Connexion interrompue."
+  "Verbindung getrennt.": "Connexion interrompue.",
+  "NAS-Anmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.": "Échec de la connexion au NAS. Vérifiez les identifiants dans le programme d’installation Windows.",
+  "Das NAS-Konto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.": "Le compte NAS est verrouillé ou a expiré. Vérifiez-le sur le serveur.",
+  "Zugriff verweigert. Änderungsrechte auf der Freigabe und im Ordner prüfen.": "Accès refusé. Vérifiez les droits de modification sur le partage et dans le dossier.",
+  "Server nicht erreichbar. Netzwerk und SMB-Freigabe prüfen.": "Serveur inaccessible. Vérifiez le réseau et le partage SMB.",
+  "Freigabe oder Ordner nicht gefunden. Netzwerkpfad prüfen.": "Partage ou dossier introuvable. Vérifiez le chemin réseau.",
+  "Die Ordnerkennung stimmt nicht mehr. Originalordner prüfen.": "L’identifiant du dossier a changé. Vérifiez le dossier d’origine.",
+  "Bitte den Originalordner ohne Verknüpfung verwenden.": "Utilisez le dossier d’origine sans raccourci.",
+  "Schreiben fehlgeschlagen. Rechte und freien Speicher prüfen.": "Échec de l’écriture. Vérifiez les droits et l’espace disponible.",
+  "Lesen fehlgeschlagen. Leserechte im Projektordner prüfen.": "Échec de la lecture. Vérifiez les droits de lecture dans le dossier du projet.",
+  "Umbenennen fehlgeschlagen. Änderungsrechte im Projektordner prüfen.": "Échec du renommage. Vérifiez les droits de modification dans le dossier du projet.",
+  "Löschen der Testdatei fehlgeschlagen. Löschrechte im Projektordner prüfen.": "Impossible de supprimer le fichier test. Vérifiez les droits de suppression dans le dossier du projet.",
+  "Windows konnte die NAS-Anmeldung nicht starten. Konto im Windows-Setup prüfen.": "Windows n’a pas pu lancer la connexion au NAS. Vérifiez le compte dans le programme d’installation Windows.",
+  "Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den NAS-Zugang zu ändern. Die Kopplung bleibt erhalten.": "Ouvrez le programme sur l’ordinateur connecté pour mettre à jour le connecteur ou modifier les identifiants du NAS. L’association est conservée."
 }

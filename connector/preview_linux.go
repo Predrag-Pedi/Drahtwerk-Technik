@@ -26,8 +26,47 @@ func fileID(_ *os.File, s os.FileInfo) (string, error) {
 	}
 	return fmt.Sprintf("%d-%d", st.Dev, st.Ino), nil
 }
-func label(path string) string { return targets[filepath.Base(filepath.Dir(path))] }
-func computer() string         { return "SRV-WERKSTATT" }
+
+var previewNames = map[string]string{}
+
+func label(path string) string {
+	if v, ok := previewNames[path]; ok {
+		return v
+	}
+	return targets[filepath.Base(filepath.Dir(path))]
+}
+func systemFolderError(error) error { return nil }
+func driveChoices() []mapping       { return []mapping{{"Z:", `\\NAS01\Projekte`}} }
+func nativeNetworkPath(unc string) (string, error) {
+	parts, e := splitShare(unc, true)
+	if e != nil {
+		return "", e
+	}
+	path := filepath.Join(previewBase, "Freigabe", filepath.Join(parts...))
+	if e = os.MkdirAll(path, 0700); e != nil {
+		return "", e
+	}
+	previewNames[path] = unc
+	return path, nil
+}
+func resolveFolder(string) error { return nil }
+func withLogin(_ string, account login, work func() error) error {
+	if account.User == "Testfehler" {
+		return errLogin
+	}
+	return work()
+}
+func installation(c config) (string, bool, error) { return version, c.Automatic, nil }
+func replaceInstalled(old, next config) error {
+	if e := next.probe(); e != nil {
+		return e
+	}
+	if e := removeInstalled(old); e != nil {
+		return e
+	}
+	return startInstalled(next)
+}
+func computer() string { return "SRV-WERKSTATT" }
 func launch(address string) error {
 	// Passed only to the private preview host.
 	return os.WriteFile(filepath.Join(previewBase, "launcher"), []byte(address), 0600)
@@ -43,8 +82,9 @@ func prepare(config) error { return nil }
 func startInstalled(c config) error {
 	if stop == nil {
 		ctx, cancel := context.WithCancel(context.Background())
-		stop = cancel
-		go c.run(ctx)
+		done := make(chan struct{})
+		stop = func() { cancel(); <-done }
+		go func() { defer close(done); c.run(ctx) }()
 	}
 	return nil
 }
