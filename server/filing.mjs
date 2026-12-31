@@ -6,6 +6,7 @@ import {connectorService} from './connector.mjs';
 import {version as nasVersion} from './server-agent.mjs';
 import {folderBridge} from './folder-bridge.mjs';
 import {scheduleFiling} from './filing-queue.mjs';
+import {filingSync} from './filing-sync.mjs';
 import {directoryTree,projectFor,syncProject,rememberFile,fileKinds} from './project-folders.mjs';
 import {defaults,validateTemplate,maxFile,fileType,pathKey} from '../platform/filing-model.mjs';
 
@@ -26,7 +27,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   locks.set(c,next);
   try{return await next;}finally{if(locks.get(c)===next)locks.delete(c);}
  }
- async function tree(config){
+ async function tree(config,guard){
   if(!config?.provider)noFolder();
   const {company_id:c,connector,provider}=config;
   const operation=provider==='local'?bridge.connect(c):await broker.connect(config,next=>{
@@ -34,6 +35,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   });
   return directoryTree(config,async command=>{
    if(stopped||settings(c)?.connector!==connector)changed();
+   if(command.op!=='list')guard?.();
    return operation(command);
   });
  }
@@ -80,6 +82,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   requireArea(s,key,true);
  }
  const connectors=connectorService({db,body,json,bridge,settings,summary,locked,release,pairSession,manage});
+ const sync=filingSync({db,settings,tree,locked,pairSession,manage,userMessage});
  function summary(c){
   const cfg=settings(c);
   return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
@@ -201,6 +204,10 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   manage(s);
   if(action==='script')return json(res,{script:await readFile(new URL('./folder-agent.mjs',import.meta.url),'utf8')});
   if(action==='settings')return json(res,{...summary(c),...connectors.pairInfo(s)});
+  if(['syncStatus','syncCheck','syncStart'].includes(action)){
+   if(action!=='syncStatus')rateLimit(db,'filing-sync:'+s.user.id,30,60000);
+   return json(res,sync.request(s,b));
+  }
   if(action==='serverSetup'||action==='serverUpdate'){
    const [agent,drive]=await Promise.all(['server-agent','folder-agent'].map(name=>readFile(new URL('./'+name+'.mjs',import.meta.url),'utf8')));
    if(action==='serverUpdate'){
@@ -263,5 +270,5 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
  }
  return {handle,connector:connectors.request,returned:broker.returned,poll:bridge.poll,tick,
   get googleDriveAvailable(){return broker.enabled('google');},
-  close(){stopped=true;clearInterval(timer);bridge.close();}};
+  close(){stopped=true;clearInterval(timer);sync.close();bridge.close();}};
 }
