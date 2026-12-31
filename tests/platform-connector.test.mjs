@@ -1,7 +1,7 @@
 import {request as http} from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync,readFileSync,mkdirSync,readdirSync,statSync} from 'node:fs';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -9,6 +9,9 @@ import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
 import {connectorStatus} from '../platform/connector-ui.mjs';
 import {connectorRelease,releaseBundle} from '../server/connector.mjs';
+import {prepare} from '../server/server-agent.mjs';
+import {localDrive} from '../server/folder-agent.mjs';
+import {projectDirectory,packageFiles} from '../platform/server-setup.mjs';
 import {digest,token} from '../server/security.mjs';
 
 async function setup(t) {
@@ -35,7 +38,9 @@ async function setup(t) {
  const agent=(path,key,body={})=>request(path,body,{Authorization:'Bearer '+key});
  const inspect=code=>request('connector/pair',{action:'inspect',code});
  const connect=(code,key)=>agent('connector/pair',key,{action:'connect',code,version:'1.0.0',host:'SRV-WERKSTATT',folder:'Projekte'});
- return {db,admin,agent,inspect,connect};
+ const host='127.0.0.1:'+app.address().port;
+ app.prependListener('request',req=>{if(req.headers.host===host)req.headers.host='localhost';});
+ return {db,admin,agent,inspect,connect,origin:'http://'+host};
 }
 
 test('connector limits pairing to the current administrator, session, tenant and ten-minute window',async t=>{
@@ -178,4 +183,149 @@ test('the built-in package never masks a missing external release or points a st
  assert.equal(connectorRelease(root,'https://test.schaltbase.ch',true,{}),null);
  assert.equal(connectorRelease(root,'http://localhost',false,{}),null);
  assert.equal(connectorRelease(root,'https://schaltbase.ch',true,{SCHALTBASE_CONNECTOR_PUBLIC_KEY:'invalid'}),null);
+});
+
+function serverFolders(t){
+ const base=mkdtempSync(join(tmpdir(),'schaltbase-server-'));
+ t.after(()=>rmSync(base,{recursive:true,force:true}));
+ function dir(name){const path=join(base,name);mkdirSync(path);return path;}
+ function config(name,origin,pack){
+  const path=dir(name);
+  const files=packageFiles('/volume1/Server/SchaltBase',origin,pack);
+  writeFileSync(join(path,'start.json'),files['privat/start.json']);
+  return path;
+ }
+ return {dir,config};
+}
+
+test('server package only mounts a dedicated data directory and keeps credentials out of Compose',()=>{
+ for(const path of ['/', '/etc/passwd', '/volume1/Server','/volume1/share/../app','/srv/a/$HOME','/srv/a/:/foo','/volume1/a/x\ny','/volume1/a//x','Z:\\SchaltBase']){
+  assert.throws(()=>projectDirectory(path));
+ }
+ const dir='/volume1/Server/Ablage Büro',pack={code:'PRIVATE-TOKEN',transfer:false,agent:'agent',drive:'drive',expires:Date.now()+600000};
+ const data=packageFiles(dir,'https://example.org',pack),yaml=new TextDecoder().decode(data['docker-compose.yml']);
+ assert.ok(yaml.includes(JSON.stringify(dir)));
+ assert.match(yaml,/create_host_path: false/);
+ assert.match(yaml,/restart: unless-stopped/);
+ assert.match(yaml,/cap_drop: \[ALL\]/);
+ assert.doesNotMatch(yaml,/PRIVATE-TOKEN|ports:|privileged:|network_mode:/);
+ const start=JSON.parse(new TextDecoder().decode(data['privat/start.json']));
+ assert.equal(start.folder,'Ablage Büro');
+ assert.equal(start.code,pack.code);
+});
+
+test('NAS pairs only from the dedicated package, rejects occupied folders and restarts with private state',async t=>{
+ const {admin,inspect,origin}=await setup(t);
+ const {dir,config}=serverFolders(t);
+ assert.equal((await admin('serverSetup',{},'user')).status,403);
+ const pack=await admin('serverSetup');
+ assert.equal(pack.transfer,false);
+ assert.match(pack.agent,/function prepare/);
+ assert.match(pack.drive,/function localDrive/);
+ assert.equal((await inspect(pack.code)).status,403);
+ const occupied=dir('occupied'),root=dir('root'),priv=config('privat',origin,pack);
+ writeFileSync(join(occupied,'Foto.jpg'),'original');
+ await assert.rejects(prepare(occupied,priv),/leeren Projektordner/);
+ assert.deepEqual(readdirSync(occupied),['Foto.jpg']);
+ mkdirSync(join(root,'@eaDir'));
+ const nas=await prepare(root,priv);
+ assert.deepEqual(readdirSync(priv),['.geraet.json']);
+ assert.equal(statSync(join(priv,'.geraet.json')).mode&0o777,0o600);
+ assert.deepEqual(await nas.run({op:'list'}),[]);
+ await assert.rejects(nas.run({op:'list',dir:'@eaDir'}));
+ await assert.rejects(nas.run({op:'create',name:'#recycle'}));
+ const status=await admin('settings');
+ assert.equal(status.serverDevice,true);
+ assert.doesNotMatch(connectorStatus(status),/\.exe/);
+ assert.equal(status.device.folder,'SchaltBase');
+ assert.equal((await (await prepare(root,priv)).post('connector/status')).company,'Firma a');
+ await assert.rejects(prepare(dir('new-root'),priv),/Anderer Projektordner/);
+ await assert.rejects(prepare(dir('used'),config('again',origin,pack)),{status:403});
+});
+
+test('NAS cancellation revokes the package and an interrupted setup resumes only on its original volume',async t=>{
+ const {admin,origin}=await setup(t);
+ const {dir,config}=serverFolders(t),root=dir('projects');
+ const first=await admin('serverSetup');
+ const priv=config('privat',origin,first);
+ const pending=await admin('settings');
+ assert.equal(pending.serverPending,true);
+ assert.equal(pending.pairExpires,first.expires);
+ assert.ok(!JSON.stringify(pending).includes(first.code));
+ await admin('cancelPair',{expires:first.expires});
+ await assert.rejects(prepare(root,priv),{status:403});
+ assert.equal((await admin('settings')).provider,'');
+ const second=await admin('serverSetup');
+ const start=join(priv,'start.json');
+ writeFileSync(start,packageFiles('/volume1/Server/SchaltBase',origin,second)['privat/start.json']);
+ await prepare(root,priv);
+ const file=join(priv,'.geraet.json');
+ const active=JSON.parse(readFileSync(file,'utf8'));
+ // Simulate the last response being lost after the credential was registered.
+ writeFileSync(file,JSON.stringify({...active,active:false}));
+ await assert.rejects(prepare(dir('other'),priv),/Anderer Projektordner/);
+ const nas=await prepare(root,priv);
+ assert.equal((await nas.post('connector/status')).company,'Firma a');
+ assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),active);
+ assert.equal((await admin('serverSetup',{version:1})).status,409);
+});
+
+test('Windows transfer verifies the same folder, maps SMB identities and retires the old key only on success',async t=>{
+ const {db,agent,admin,origin,connect}=await setup(t);
+ const {dir,config}=serverFolders(t),root=dir('root');
+ const key=token();
+ assert.equal((await connect((await admin('pair')).code,key)).status,200);
+ assert.equal((await admin('serverSetup',{version:1})).status,409);
+ const settings=()=>db.prepare("SELECT * FROM filing WHERE company_id='a'").get();
+ const old=settings();
+ const project=join(root,'Test');
+ mkdirSync(project);
+ writeFileSync(join(project,'Offerte.pdf'),'Original');
+ db.prepare("INSERT INTO filing_links VALUES('a',?,'o:x','{}','Test','win-folder',NULL)").run(old.connector);
+ db.prepare("INSERT INTO filing_pdfs VALUES('a',?,'o:x','Offerte.pdf','win-pdf','hash')").run(old.connector);
+ db.prepare("INSERT INTO filing_entries VALUES('a',?,'o:x','offerte.pdf','win-pdf','offer',1)").run(old.connector);
+ db.prepare("INSERT INTO filing_jobs VALUES('a','offers','x','ticket',NULL,NULL,NULL)").run();
+ const run=await localDrive(root);
+ let folderUid='wrong-id';
+ const worker=(async()=>{
+  let reply={};
+  for(;;){
+   const job=await agent('filing-agent',key,{...reply,device:{version:'1.1.0',fault:''}});
+   if(job.status===403)return;
+   reply={};
+   if(!job.ticket)continue;
+   const value=await run(job);
+   if(job.op==='list')for(const item of value){
+    if(item.name==='Test')item.uid=folderUid;
+    if(item.name==='Offerte.pdf')item.uid='win-pdf';
+   }
+   reply={ticket:job.ticket,value};
+  }
+ })();
+ worker.catch(()=>{});
+ for(let i=0;i<80&&!db.prepare('SELECT seen FROM filing_devices').get()?.seen;i++)await new Promise(r=>setTimeout(r,10));
+ const pack=await admin('serverSetup',{version:1});
+ assert.equal(pack.transfer,true);
+ const other=dir('other');
+ await assert.rejects(prepare(other,config('wrong',origin,pack)),{status:409});
+ assert.deepEqual(readdirSync(other),[]);
+ const priv=config('privat',origin,pack);
+ await assert.rejects(prepare(root,priv),{status:409});
+ assert.deepEqual(readdirSync(root),['Test']);
+ assert.deepEqual(settings(),old);
+ folderUid='win-folder';
+ const server=await prepare(root,priv);
+ await worker;
+ const next=settings();
+ assert.equal(next.connector,old.connector);
+ assert.equal(next.drive,'server');
+ assert.notEqual(next.secret,old.secret);
+ assert.equal((await agent('connector/status',key)).status,403);
+ const folder=(await server.run({op:'list'}))[0],file=(await server.run({op:'list',dir:'Test'}))[0];
+ assert.equal(db.prepare('SELECT remote_id FROM filing_links').get().remote_id,folder.uid);
+ assert.equal(db.prepare('SELECT remote_id FROM filing_pdfs').get().remote_id,file.uid);
+ assert.equal(db.prepare('SELECT remote_id FROM filing_entries').get().remote_id,file.uid);
+ assert.equal(db.prepare('SELECT ticket FROM filing_jobs').get().ticket,'ticket');
+ assert.equal(readFileSync(join(project,'Offerte.pdf'),'utf8'),'Original');
+ assert.deepEqual(readdirSync(root),['Test']);
 });

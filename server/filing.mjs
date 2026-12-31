@@ -78,11 +78,11 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   if(!key)forbidden();
   requireArea(s,key,true);
  }
- const windows=connectorService({db,body,json,bridge,settings,summary,locked,release,pairSession,manage});
+ const connectors=connectorService({db,body,json,bridge,settings,summary,locked,release,pairSession,manage});
  function summary(c){
   const cfg=settings(c);
   return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
-   online:cfg?.provider==='local'?bridge.connected(c):null,
+   online:cfg?.provider==='local'?bridge.connected(c):null,serverDevice:cfg?.provider==='local'&&cfg.drive==='server',
    installer:release?.version||null,installerBytes:release?.exe.length||0,testInstaller:!!release?.test,
    device:cfg?.provider==='local'?db.prepare('SELECT host,folder,version,paired,seen,transfer,fault FROM filing_devices WHERE company_id=?').get(c):undefined,
    available:Object.fromEntries(['microsoft','sharepoint','google'].map(p=>[p,broker.enabled(p)])),
@@ -198,9 +198,13 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   if(path!=='/api/company/filing')fail(404,'Nicht gefunden.');
   manage(s);
   if(action==='script')return json(res,{script:await readFile(new URL('./folder-agent.mjs',import.meta.url),'utf8')});
-  if(action==='settings')return json(res,{...summary(c),pairExpires:windows.expires(s)});
-  if(action==='pair')return json(res,windows.issue(s,b.version));
-  if(action==='cancelPair'){windows.cancel(c,s.hash,b.expires);return json(res,summary(c));}
+  if(action==='settings')return json(res,{...summary(c),...connectors.pairInfo(s)});
+  if(action==='serverSetup'){
+   const [agent,drive]=await Promise.all(['server-agent','folder-agent'].map(name=>readFile(new URL('./'+name+'.mjs',import.meta.url),'utf8')));
+   return json(res,{...connectors.issue(s,b.version,true),agent,drive});
+  }
+  if(action==='pair')return json(res,connectors.issue(s,b.version));
+  if(action==='cancelPair'){connectors.cancel(c,s.hash,b.expires);return json(res,summary(c));}
   if(action==='probe'){
    const cfg=summary(c);
    if(!cfg.device||!cfg.online)fail(409,'Der Connector ist nicht erreichbar.');
@@ -232,7 +236,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
    }
    if(action==='bind')cfg=await broker.select(s,b);
    if(action==='disconnect')cfg={};
-   windows.cancel(c);
+   connectors.cancel(c);
    if(action!=='save'){
     bridge.clear(c);broker.clear(c);
     db.prepare('DELETE FROM filing_devices WHERE company_id=?').run(c);
@@ -250,5 +254,5 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
    return {...summary(c),...(key?{key}:{})};
   }));
  }
- return {handle,connector:windows.request,returned:broker.returned,poll:bridge.poll,tick,close(){stopped=true;clearInterval(timer);bridge.close();}};
+ return {handle,connector:connectors.request,returned:broker.returned,poll:bridge.poll,tick,close(){stopped=true;clearInterval(timer);bridge.close();}};
 }

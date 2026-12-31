@@ -122,6 +122,17 @@
   .win-hint{font-size:.85rem;color:var(--f-link);font-weight:600;min-height:42px}
   .win-code strong{font:bold 1.01rem monospace;letter-spacing:.04em;color:var(--f-link);user-select:all}
   #filingSettings .win-code button{padding:7px 9px;margin:0 5px 5px 0}
+  .nas-option,.nas-setup{margin:16px 0;padding:16px;border-radius:12px;background:var(--theme-inset,#f4f8ff);border:1px solid var(--f-line)}
+  .nas-option{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+  .nas-option>span{display:grid;place-items:center;border-radius:10px;width:43px;height:43px;background:var(--f-tint);color:var(--f-link)}
+  .nas-option>div{flex:1 1 230px}
+  #filingSettings .nas-option small{margin:2px 0 0}
+  .nas-setup ol{padding-left:1.3rem;line-height:1.6;font-size:.94rem}
+  dialog.nas-dialog{width:560px}
+  .nas-dialog form{display:block;margin:0}
+  .nas-dialog .filing-row{margin:12px 0 0;justify-content:space-between}
+  .nas-dialog .filing-drop{font-size:.95rem;line-height:1.5}
+  #filingSettings .nas-dialog [data-server-error]:empty{display:none}
   .win-setup{margin:15px 0}
   .win-state{border-radius:20px;font-weight:700;font-size:.9rem;padding:6px 13px;background:#fff0df;color:#983d09}
   .win-state.ok{background:#e1f7ed;color:#086746}

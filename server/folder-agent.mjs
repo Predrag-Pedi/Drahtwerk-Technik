@@ -11,17 +11,27 @@ const bad=()=>{throw Error('Ungültiger Ordner oder unerwartete Änderung.');};
 const valid=s=>typeof s==='string'&&s.length&&s.length<=190&&s===s.trim()&&!s.startsWith('.')&&!s.endsWith('.')&&
  !/[\\/:*?"<>|\x00-\x1f]/.test(s)&&!/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s);
 const max=20*1024*1024;
-export async function localDrive(directory){
+const nasSpecial=new Set(['@eadir','#recycle','#snapshot']);
+export async function localDrive(directory,{expectedRoot,hideNAS=false,volume}={}){
  if(!directory)bad();
+ const device=volume?expectedRoot.split('-')[0]:null;
+ const allowed=name=>valid(name)&&!(hideNAS&&nasSpecial.has(name.toLowerCase()));
  const root=await realpath(directory);
  if(root===resolve(root,'..')||!(await lstat(root)).isDirectory())bad();
+ async function verifyRoot(){
+  if(!expectedRoot)return;
+  const st=await lstat(root,{bigint:true});
+  if(!st.isDirectory()||st.dev+'-'+st.ino!==expectedRoot)bad();
+ }
+ await verifyRoot();
  async function pathFor(id){
   if(typeof id!=='string'||id.length>610)bad();
   let path=root;
   for(const part of id?id.split('/'):[]){
-   if(!valid(part))bad();
+   if(!allowed(part))bad();
    path=join(path,part);
    const st=await lstat(path);
+   if(device&&String(st.dev)!==device)bad();
    if(st.isSymbolicLink()||!st.isFile()&&!st.isDirectory()||st.isFile()&&st.nlink!==1)bad();
    if(await realpath(path)!==path||!path.startsWith(root+sep))bad();
   }
@@ -29,17 +39,34 @@ export async function localDrive(directory){
  }
  async function entity(id){
   const path=await pathFor(id),st=await lstat(path,{bigint:true});
-  return {name:id.split('/').at(-1),id,uid:st.dev+'-'+st.ino,folder:st.isDirectory(),size:Number(st.size),modified:new Date(Number(st.mtimeMs)).toISOString()};
+  // A NAS reboot may renumber the device. Keep IDs stable within this
+  // verified root, and never walk into a different mounted filesystem.
+  if(device&&String(st.dev)!==device)bad();
+  return {name:id.split('/').at(-1),id,uid:(volume??st.dev)+'-'+st.ino,folder:st.isDirectory(),size:Number(st.size),modified:new Date(Number(st.mtimeMs)).toISOString()};
  }
  async function absent(path){
   try{await lstat(path);bad();}catch(e){if(e.code!=='ENOENT')throw e;}
  }
  return async({op,dir='',name,id,uid,data})=>{
+  await verifyRoot();
+  if(op==='probe'){
+   const tmp=join(root,'.schaltbase-'+randomUUID()),moved=tmp+'.check';
+   const value=randomUUID();
+   let path;
+   try{
+    await writeFile(tmp,value,{flag:'wx',mode:0o600});
+    path=tmp;
+    await rename(tmp,moved);
+    path=moved;
+    if(await readFile(path,'utf8')!==value)bad();
+   }finally{if(path)await unlink(path);}
+   return true;
+  }
   const target=await pathFor(dir);
   if(op==='list'){
    const out=[];
    for(const e of await readdir(target,{withFileTypes:true})){
-    if(!valid(e.name)||!e.isDirectory()&&!e.isFile())continue;
+    if(!allowed(e.name)||!e.isDirectory()&&!e.isFile())continue;
     if(out.length>=3000)bad();
     const item=await entity([dir,e.name].filter(Boolean).join('/')).catch(()=>null);
     if(item)out.push(item);
@@ -51,7 +78,7 @@ export async function localDrive(directory){
    if(item.folder||item.size>max||item.uid!==uid)bad();
    return (await readFile(await pathFor(id))).toString('base64');
   }
-  if(!valid(name))bad();
+  if(!allowed(name))bad();
   const dest=join(target,name);
   if(op==='create')await mkdir(dest);
   else if(op==='move'){
