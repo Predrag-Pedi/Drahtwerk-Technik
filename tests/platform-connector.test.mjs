@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
-import {releaseBundle} from '../server/connector.mjs';
+import {connectorRelease,releaseBundle} from '../server/connector.mjs';
 import {digest,token} from '../server/security.mjs';
 
 async function setup(t) {
@@ -125,4 +125,47 @@ test('only a correctly signed Windows package is published',t=>{
  assert.equal(releaseBundle(dir,null),null);
  writeFileSync(join(dir,'SchaltBase-Setup.exe'),'MZaltered');
  assert.equal(releaseBundle(dir,pub),null);
+});
+
+test('the production portal serves a verified, standalone Windows x64 GUI installer',async t=>{
+ const root=resolve(import.meta.dirname,'..'),origin='https://schaltbase.ch';
+ const db=openDatabase(':memory:');
+ const app=createApp({db,root,origin});
+ await new Promise(r=>app.listen(0,'127.0.0.1',r));
+ t.after(()=>{app.closeAllConnections();app.close();db.close();});
+ const get=(path,method='GET')=>new Promise((resolve,reject)=>{
+  const req=http({hostname:'127.0.0.1',port:app.address().port,path,method,headers:{Host:'schaltbase.ch'}},res=>{
+   const chunks=[];
+   res.on('data',chunk=>chunks.push(chunk));
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,data:Buffer.concat(chunks)}));
+  });
+  req.on('error',reject);req.end();
+ });
+ const path='/api/connector/SchaltBase-Setup.exe';
+ const head=await get(path,'HEAD'),download=await get(path),exe=download.data;
+ assert.equal(head.status,200);
+ assert.equal(head.data.length,0);
+ assert.equal(download.status,200);
+ assert.equal(Number(head.headers['content-length']),exe.length);
+ assert.equal(download.headers['content-disposition'],'attachment; filename="SchaltBase-Setup.exe"');
+ assert.equal(download.headers['content-type'],'application/octet-stream');
+ const release=JSON.parse((await get('/api/connector/release.json')).data);
+ assert.equal(release.test,false);
+ assert.equal(createHash('sha256').update(exe).digest('hex'),release.sha256);
+ assert.equal(exe.toString('ascii',0,2),'MZ');
+ const pe=exe.readUInt32LE(60);
+ assert.equal(exe.readUInt32LE(pe),0x4550);
+ assert.equal(exe.readUInt16LE(pe+4),0x8664);
+ assert.equal(exe.readUInt16LE(pe+24+68),2);
+ assert.ok(exe.includes('https://schaltbase.ch'));
+ assert.ok(!exe.includes('http://127.0.0.1:4173'));
+ assert.equal((await get('/connector/bundle/SchaltBase-Setup.exe.gz')).status,404);
+ assert.equal((await get('/server/connector-key.mjs')).status,404);
+});
+
+test('the built-in package never masks a missing external release or points a staging server at production',()=>{
+ const root=resolve(import.meta.dirname,'..');
+ assert.equal(connectorRelease(root,'https://test.schaltbase.ch',true,{}),null);
+ assert.equal(connectorRelease(root,'http://localhost',false,{}),null);
+ assert.equal(connectorRelease(root,'https://schaltbase.ch',true,{SCHALTBASE_CONNECTOR_PUBLIC_KEY:'invalid'}),null);
 });

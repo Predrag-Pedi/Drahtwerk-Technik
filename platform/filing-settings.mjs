@@ -230,7 +230,11 @@ export async function mountFiling(el){
 
  el.onclick=async e=>{
   const btn=e.target.closest('[data-op]');if(!btn||busy||!settings)return;
-  const action=btn.dataset.op;
+  // Keep the native file download independent of pairing. A second download
+  // must not invalidate the code already entered on the Windows machine.
+  const download=btn.dataset.op==='download';
+  if(download&&(pair&&pair.expires>Date.now()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented))return;
+  const action=download?'pair':btn.dataset.op;
   if((action==='save'||action==='begin'||action==='pair')&&!finishName())return;
   busy=true;btn.disabled=true;message();
   try{

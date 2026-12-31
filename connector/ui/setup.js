@@ -49,7 +49,7 @@ function render(){
    ${feature('server','Windows-Dienst einrichten','Mit Administratorrechten auf einem dauerhaft eingeschalteten Rechner installieren.')}
    <footer>${button('start','Einrichtung starten'+icon('arrow'),'primary start')}</footer>`;
  }else if(step===1){
-  html=steps(step)+`<h1>Firma verbinden</h1><p>Öffne im Firmenportal die <strong>Projektablage</strong>. Wähle «Firmenserver» und erstelle dort einen Kopplungscode.</p>
+  html=steps(step)+`<h1>Firma verbinden</h1><p>Kopiere den Code, der beim Download im Firmenportal erscheint. Du kannst unter <strong>Projektablage → Firmenserver</strong> jederzeit einen neuen Code erstellen.</p>
   <label for="code">Kopplungscode</label>
   <input id="code" type="text" spellcheck="false" autocomplete="off" maxlength="32" placeholder="XXXX-XXXX-XXXX-XXXX">
   <small>Der Code ist 10 Minuten gültig und kann einmal verwendet werden.</small>
@@ -66,8 +66,7 @@ function render(){
   html=steps(step)+`<h1>Installation prüfen</h1><p>Der Windows-Dienst erhält Änderungsrechte im Projektordner. Die Verbindung zu SchaltBase erfolgt ausgehend über HTTPS.</p>
   ${rows([['Firma',s.company],['Computer',s.host],['Projektordner',s.path]])}
   <label class="check"><input type="checkbox" id="automatic" checked>Beim Windows-Start automatisch verbinden</label>
-  <label class="check"><input type="checkbox" id="updates" ${s.canUpdate?'checked':'disabled'}>Signierte Updates automatisch installieren</label>
-  <small>${s.canUpdate?'Der Dienst prüft täglich um 03.15 Uhr auf Updates.':'Für dieses Paket sind keine Updates konfiguriert.'}</small>
+  ${s.canUpdate?'<label class="check"><input type="checkbox" id="updates" checked>Signierte Updates automatisch installieren</label><small>Der Dienst prüft täglich um 03.15 Uhr auf Updates.</small>':'<small>Diese Version wird nicht automatisch aktualisiert.</small>'}
   ${forward('install',s.demo?'Testinstallation starten':'Jetzt installieren')}`;
  }
  if(content.innerHTML!==html){
@@ -110,7 +109,7 @@ document.addEventListener('click',event=>{
  if(act==='inspect'){run(act,{code:$('code').value.trim()});return;}
  if(act==='browse'){if(state.demo)picker.showModal();else run('browse');return;}
  if(act==='close'||act==='select'){picker.close();if(act==='select')run('browse',{selection:picker.querySelector(':checked').value});return;}
- if(act==='install'){run(act,{automatic:$('automatic').checked,updates:$('updates').checked});return;}
+ if(act==='install'){run(act,{automatic:$('automatic').checked,updates:!!$('updates')?.checked});return;}
  if(act==='uninstall'&&!confirm('Windows-Dienst entfernen? Deine Dateien bleiben erhalten. Trenne danach die Verbindung im Firmenportal.'))return;
  run(act);
 });

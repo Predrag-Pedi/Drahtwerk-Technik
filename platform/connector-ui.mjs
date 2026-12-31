@@ -9,16 +9,17 @@ const banner=subtitle=>`<div class="win-title"><span>${windows}</span><div><h2 t
 const date=v=>new Date(v).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const btn=(operation,label,cls='')=>`<button type="button" class="${cls}" data-op="${operation}">${label}</button>`;
 
-export function installConnector({installer,testInstaller},pair){
+export function installConnector({installer,installerBytes,testInstaller},pair){
  const code=pair?`<div class="win-code"><strong data-pair-code translate="no">${esc(pair.code)}</strong>
  <small><span>Gültig bis</span> <time translate="no">${date(pair.expires).slice(-8)}</time></small>
  ${btn('copyPair','Code kopieren','primary')}${btn('cancelPair','Abbrechen')}</div>`:btn('pair','Kopplungscode erstellen');
  return `<div class="win-setup">
- ${banner('Windows x64'+(installer?' · '+esc(installer):''))}
+ ${banner('Windows x64'+(installer?' · '+esc(installer):'')+(installerBytes?' · '+(installerBytes/1000000).toFixed(1)+' MB':''))}
  <div class="win-steps">
- <div><b>1</b><strong>Setup herunterladen</strong><small>Auf dem Firmenserver als Administrator öffnen.</small>
- ${installer?`<a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download>${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span></a>`:'<small>Das Windows-Paket ist noch nicht verfügbar.</small>'}</div>
- <div><b>2</b><strong>Firma verbinden</strong><small>Einmalcode im Assistenten eingeben. Er gilt 10 Minuten.</small>${code}</div>
+ <div><b>1</b><strong>Setup herunterladen</strong>
+ ${installer?`<small>SchaltBase-Setup.exe auf dem Firmenserver per Doppelklick öffnen. Windows fragt nach Administratorrechten.</small>
+ <a class="win-download" href="/api/connector/SchaltBase-Setup.exe" download="SchaltBase-Setup.exe" data-op="download">${download}<span>${testInstaller?'Test-Setup für Windows':'Setup für Windows'}</span></a>`:'<small>Das Windows-Paket ist noch nicht verfügbar.</small>'}</div>
+ <div aria-live="polite"><b>2</b><strong>Firma verbinden</strong><small>${installer&&!pair?'Beim Download erscheint hier ein Einmalcode. Er gilt 10 Minuten.':'Einmalcode im Assistenten eingeben. Er gilt 10 Minuten.'}</small>${code}</div>
  <div><b>3</b><strong>Projektordner wählen</strong><small>Leeren Ordner auf dem Server auswählen und die Installation abschliessen.</small><div class="win-hint">${folder}<span>Lokaler Ordner oder Netzwerkfreigabe</span></div></div>
  </div>
  <small>${pair?'Warte auf den Connector. Den Code nur im eigenen Setup eingeben.':'Der Rechner muss eingeschaltet bleiben. Die Verbindung erfolgt ausgehend über HTTPS.'}</small></div>

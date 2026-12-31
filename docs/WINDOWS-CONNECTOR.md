@@ -1,6 +1,18 @@
 # SchaltBase Connector für Windows x64
 
-Die [Anleitung für Firmen](PROJEKTABLAGE.md#firmenserver-mit-windows-x64) erklärt die Einrichtung. Dieses Dokument beschreibt den Build für den Betreiber. Ein Git-Update allein veröffentlicht kein Setup.
+Die [Anleitung für Firmen](PROJEKTABLAGE.md#firmenserver-mit-windows-x64) erklärt die Einrichtung. Der Kunde lädt eine einzelne Datei herunter. Die Datei enthält den Assistenten und den Windows-Dienst. Sie ist für alle Firmen identisch und enthält keine Firmenzugangsdaten.
+
+## Mitgeliefertes Setup
+
+Bei `APP_ORIGIN=https://schaltbase.ch` steht das Paket nach dem Einspielen der Änderungen und dem Neustart der Webanwendung zur Verfügung. Der Server entpackt es einmal beim Start und prüft SHA-256 und die Ed25519-Signatur. Der direkte Download unter `/api/connector/SchaltBase-Setup.exe` liefert die geprüfte EXE. Der Einmalcode entsteht getrennt davon im angemeldeten Firmenportal. Andere Hosts erhalten dieses Paket nicht.
+
+Das mitgelieferte Paket 1.0.0 hat noch kein öffentlich vertrauenswürdiges Windows-Zertifikat. Windows kann vor einem unbekannten Herausgeber warnen. Vor der Kundenfreigabe die Windows-Abnahme unten durchführen und für die Verteilung möglichst mit Authenticode signieren. Automatische Updates sind in diesem Paket ausgeschaltet.
+
+Die EXE von Version 1.0.0 wurde mit Go 1.26.12 und rsrc 0.10.2 unter Linux x64 gebaut. Zur unabhängigen Prüfung in einer separaten Arbeitskopie mit derselben Toolchain ohne gesetzte Signier-Variablen `node tools/build-connector.mjs --bundle` ausführen. Die SHA-256-Prüfsumme von `runtime/connector-bundle/SchaltBase-Setup.exe` muss der ursprünglichen Prüfsumme in `connector/bundle/release.json` entsprechen. Bei einem Neubau mit einem Einmalschlüssel ändern sich Signatur und öffentlicher Schlüssel.
+
+Für eine neue mitgelieferte Version `node tools/build-connector.mjs --bundle` auf dem Build-Rechner ausführen. Das Paket in `connector/bundle/` und den öffentlichen Prüfschlüssel in `server/connector-key.mjs` gemeinsam prüfen und übernehmen. Ohne `SCHALTBASE_SIGNING_KEY_FILE` wird ein einmaliger Schlüssel im Arbeitsspeicher erzeugt und kein automatischer Updater eingerichtet. Für fortlaufende Updates vor der ersten Kundeninstallation einen langfristigen Schlüssel wie unten beschrieben verwenden. Eine bereits ohne Updater installierte Version benötigt dazu eine Neuinstallation.
+
+Ist `SCHALTBASE_CONNECTOR_PUBLIC_KEY` auf dem Server gesetzt, hat ausschliesslich das separat bereitgestellte Paket in `runtime/connector/` Vorrang. Ein fehlendes oder ungültiges Paket sperrt den Download in diesem Fall. Den privaten Schlüssel nie auf dem Webserver ablegen.
 
 ## Paket bauen
 
@@ -15,7 +27,7 @@ node --test tests/platform-connector.test.mjs tests/platform-filing.test.mjs
 
 Unter Linux prüft `cd connector && go test -tags preview ./...` die gemeinsame Logik. Auf Windows führt `go test ./...` zusätzlich den DPAPI-Test aus. Das Windows-Setup enthält die Oberfläche und den Dienst. Zum Ausprobieren auf dem eigenen Rechner baut `node tools/build-connector.mjs --test` ein Paket mit einem flüchtigen Testschlüssel und festem Ziel `http://127.0.0.1:4173`. Dazu muss die lokale Webanwendung dort mit dieser Origin, `SCHALTBASE_CONNECTOR_TEST=1` und dem Inhalt von `runtime/connector-test/public-key.txt` als `SCHALTBASE_CONNECTOR_PUBLIC_KEY` laufen. Nur Testdaten verwenden. Die Linux-Vorschau ist ein separater Prozess mit dem Build-Tag `preview`. Sie nutzt ausschliesslich temporäre Ordner und führt keine Windows-Installation aus.
 
-## Produktionsfreigabe
+## Separates Release mit automatischen Updates
 
 1. Einen langfristigen Ed25519-Schlüssel in einem geschützten Build-System ausserhalb von Git und Webserver erzeugen. Bei OpenSSL z. B. `openssl genpkey -algorithm ED25519 -out /geschuetzter/pfad/connector.pem` mit `umask 077`. Den Schlüssel separat sichern. Eine Neuinstallation ist nötig, wenn sich der Vertrauensschlüssel ändert.
 2. Für jede neue Version die drei Zahlen in `connector/service.go` erhöhen. `SCHALTBASE_SIGNING_KEY_FILE` auf den geschützten PEM-Pfad setzen. Für Windows Authenticode optional `SCHALTBASE_AUTHENTICODE_SIGNER` auf ein ausführbares Signierprogramm setzen. Es erhält den EXE-Pfad als einziges Argument und muss bei Fehlern mit einem Fehlercode abbrechen. Die Signatur des Updatepakets ersetzt kein öffentlich vertrauenswürdiges Windows-Zertifikat.

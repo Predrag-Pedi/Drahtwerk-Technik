@@ -35,7 +35,7 @@ import {object,saveObject,publicUser,audit,developerWorkspace} from './db.mjs';
 import {digest,fail,passwordHash,passwordMatches,temporaryCredentials,text,loginIdentifier,rateLimit} from './security.mjs';
 import {demoPlan,modules,emptyProfile,profileFields,permissionsFor,pageModule,pageTool,permissionKeys,mayReadTool,licenseModule,swissDay,technicalTabs,planAllows} from '../platform/model.mjs';
 import {validRequestHost,validRequestOrigin} from './request-host.mjs';
-import {releaseBundle} from './connector.mjs';
+import {connectorRelease} from './connector.mjs';
 import {filingService} from './filing.mjs';
 import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
@@ -79,8 +79,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  function requireArea(s,area,write=false){if(s.user.role==='developer'&&s.company&&(s.company.internalWorkspace?s.company.ownerId!==s.user.id:!s.support||s.support.company.id!==s.company.id))fail(403,'Für Firmendaten ist eine gültige Supportfreigabe erforderlich.');if(!s.company)fail(403,'Zuerst einen Betrieb auswählen.');const permission=s.permissions[areas[area]||area];if(!mayReadTool(areas[area]||area,permission)||write&&permission!=='write')fail(403,'Lizenz oder Benutzerberechtigung erlaubt diese Aktion nicht.');}
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const demo=demoRequests({db,clock,sendDemo,body,json,requireRole,freshSession});
- const testRelease=!secure&&process.env.SCHALTBASE_CONNECTOR_TEST==='1';
- const release=releaseBundle(resolve(root,testRelease?'runtime/connector-test':'runtime/connector'),process.env.SCHALTBASE_CONNECTOR_PUBLIC_KEY,testRelease);
+ const release=connectorRelease(root,origin,secure);
  const filing=filingService({db,origin,body,json,requireArea,freshSession,release,pairSession:hash=>session(null,{hash,touch:false})});
  const handleDocumentPreview=documentPreview({db,json,body,requireArea,freshSession});
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});

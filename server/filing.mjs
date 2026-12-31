@@ -83,7 +83,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   const cfg=settings(c);
   return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
    online:cfg?.provider==='local'?bridge.connected(c):null,
-   installer:release?.version||null,testInstaller:!!release?.test,
+   installer:release?.version||null,installerBytes:release?.exe.length||0,testInstaller:!!release?.test,
    device:cfg?.provider==='local'?db.prepare('SELECT host,folder,version,paired,seen,transfer,fault FROM filing_devices WHERE company_id=?').get(c):undefined,
    available:Object.fromEntries(['microsoft','sharepoint','google'].map(p=>[p,broker.enabled(p)])),
    ...db.prepare('SELECT COUNT(*) AS waiting,COUNT(error) AS failed FROM filing_jobs WHERE company_id=? AND (scheduled IS NOT NULL OR error IS NOT NULL)').get(c)};
