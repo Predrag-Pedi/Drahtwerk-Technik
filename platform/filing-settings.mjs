@@ -1,4 +1,5 @@
-import {installConnector,connectorStatus} from './connector-ui.mjs';
+import {downloadServer,projectDirectory} from './server-setup.mjs';
+import {installConnector,connectorStatus,serverDialog} from './connector-ui.mjs';
 import {api} from './client.mjs';
 import {defaults,folderLabels,scopeKeys,baseKeys,editableTemplate,editDirectory,parentOf,sample,folderPlan,validateTemplate} from './filing-model.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
@@ -55,24 +56,23 @@ export async function mountFiling(el){
   if(!pair&&!settings.device)return;
   pollTimer=setTimeout(async()=>{
    if(!connection.isConnected)return;
-   if(pair&&Date.now()>=pair.expires){
-    pair=null;showConnection();message('Kopplungscode abgelaufen. Bitte einen neuen Code erstellen.');return;
-   }
    if(busy||document.hidden)return monitor();
    const before=settings,code=pair;
    try{
     const next=await api('/company/filing?background=1',{method:'POST',body:{action:'settings'},timeoutMs:12000});
     if(!connection.isConnected||busy||before!==settings||code!==pair)return;
-    if(next.version!==before.version&&!(pair&&next.device&&next.version===before.version+1)){
+    const paired=pair&&next.device&&!!pair.server===next.serverDevice&&next.version===before.version+1;
+    if(next.version!==before.version&&!paired){
      pair=null;message(Error('Die Einstellungen wurden geändert. Bitte neu laden.'));
      connection.replaceChildren();return;
     }
-    if(pair&&!next.device&&next.pairExpires!==pair.expires){
-     pair=null;showConnection();message('Der Code ist nicht mehr gültig. Bitte einen neuen Code erstellen.');return;
+    if(pair&&next.version===before.version&&next.pairExpires!==pair.expires){
+     const expired=Date.now()>=pair.expires;
+     pair=null;showConnection();message(expired?'Kopplungscode abgelaufen. Bitte einen neuen Code erstellen.':'Der Code ist nicht mehr gültig. Bitte einen neuen Code erstellen.');return;
     }
     if(next.device&&JSON.stringify(next)!==JSON.stringify(before)){
-     if(pair)message('Connector gekoppelt.');
-     settings=next;pair=null;showConnection();
+     if(paired){message('Connector gekoppelt.');pair=null;}
+     settings=next;showConnection();
     }
    }catch(e){
     if(!connection.isConnected||before!==settings)return;
@@ -85,7 +85,7 @@ export async function mountFiling(el){
   monitor();
   if(settings.device){
    const op=connection.contains(document.activeElement)?document.activeElement.dataset.op:null;
-   connection.innerHTML=connectorStatus(settings);
+   connection.innerHTML=connectorStatus(settings,pair);
    if(op)connection.querySelector('[data-op="'+op+'"]')?.focus({preventScroll:true});
    return;
   }
@@ -228,6 +228,33 @@ export async function mountFiling(el){
   else folderForm();
  };
 
+ function openServer(){
+  const modal=document.createElement('dialog');
+  modal.className='filing-dialog nas-dialog';
+  modal.setAttribute('aria-labelledby','serverTitle');
+  modal.innerHTML=serverDialog(!!settings.device);
+  el.append(modal);
+  modal.onclose=()=>modal.remove();
+  modal.querySelector('[data-op="closeServer"]').onclick=e=>{e.stopPropagation();if(!busy)modal.close();};
+  modal.oncancel=e=>{if(busy)e.preventDefault();};
+  modal.querySelector('form').onsubmit=async e=>{
+   e.preventDefault();
+   if(busy)return;
+   const submit=modal.querySelector('[type="submit"]'),error=modal.querySelector('[data-server-error]');
+   busy=true;submit.disabled=true;error.textContent='';
+   try{
+    const dir=projectDirectory(modal.querySelector('[data-project-dir]').value);
+    if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
+    const pack=await post('serverSetup',{version:settings.version});
+    try{await downloadServer(dir,location.origin,pack);}
+    catch(e){await post('cancelPair',{expires:pack.expires});throw e;}
+    pair={server:true,expires:pack.expires};
+    modal.close();showConnection();
+   }catch(e){error.textContent=e.message;}
+   finally{busy=false;submit.disabled=false;}
+  };
+  modal.showModal();
+ }
  el.onclick=async e=>{
   const btn=e.target.closest('[data-op]');if(!btn||busy||!settings)return;
   // Keep the native file download independent of pairing. A second download
@@ -235,10 +262,11 @@ export async function mountFiling(el){
   const download=btn.dataset.op==='download';
   if(download&&(pair&&pair.expires>Date.now()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented))return;
   const action=download?'pair':btn.dataset.op;
-  if((action==='save'||action==='begin'||action==='pair')&&!finishName())return;
+  if((action==='save'||action==='begin'||action==='pair'||action==='openServer')&&!finishName())return;
   busy=true;btn.disabled=true;message();
   try{
    const version=settings.version;
+   if(action==='openServer'){openServer();return;}
    if(action==='pair'){
     if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
     pair=await post('pair',{version});showConnection();return;
@@ -296,7 +324,11 @@ export async function mountFiling(el){
   finally{busy=false;btn.disabled=false;if(action==='save')$('[data-editor]').inert=false;preview();}
  };
  try{
-  settings=await post('settings');forms(settings.template);baseline=JSON.stringify(template);$('[data-editor]').inert=false;showConnection();
+  settings=await post('settings');
+  if(settings.serverPending){
+   provider='local';pair={server:true,expires:settings.pairExpires};
+  }
+  forms(settings.template);baseline=JSON.stringify(template);$('[data-editor]').inert=false;showConnection();
   if(/^[\w-]{43}$/.test(state)){picker=await post('finish',{state});showConnection();}
  }catch(e){message(e);}
 }
