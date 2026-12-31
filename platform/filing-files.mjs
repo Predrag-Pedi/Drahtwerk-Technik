@@ -1,6 +1,7 @@
 import {api,account,can,serverMode} from './client.mjs';
 import {folderLabels,pathKey,fileType,accepted,maxFile} from './filing-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
+import {icon} from './tool-icons.mjs';
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 export const projectFiles=(area,id,action,params={})=>api('/company/filing/files',{method:'POST',body:{...params,area,id,action}});
@@ -12,6 +13,21 @@ const encoded=file=>new Promise((resolve,reject)=>{
 });
 const download=(href,name)=>{const a=document.createElement('a');a.href=href;a.download=name;a.click();};
 const sizeLabel=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB';
+const byName=(a,b)=>a.name.localeCompare(b.name,'de-CH',{numeric:true});
+const providers={microsoft:'OneDrive',sharepoint:'SharePoint',google:'Google Drive',local:'Firmenserver'};
+const folderTypes={external:'Eigener Ordner',template:'Vorlage',plant:'Anlage'};
+
+function folderRows(crumbs,children){
+ const path=['Projektordner',...crumbs.map(c=>c.name)].map((name,i)=>{
+  const label=i?`<span translate="no">${esc(name)}</span>`:name;
+  return i===crumbs.length?`<strong aria-current="page">${label}</strong>`:`<button type="button" data-level="${i}">${label}</button>`;
+ }).join(icon('next'));
+ const back=crumbs.length?`<button type="button" class="filing-back" data-level="${crumbs.length-1}" aria-label="Übergeordneter Ordner">${icon('back')}</button>`:'';
+ const rows=children.map((f,i)=>`<button type="button" data-child="${i}">
+  ${icon('folder')}<span translate="no">${esc(f.name)}</span>
+  <small class="${f.category==='external'?'filing-custom':''}">${folderTypes[f.category]}</small>${icon('next')}</button>`).join('');
+ return `<nav class="filing-crumbs" aria-label="Ordnerpfad">${back}${path}</nav>${rows}`;
+}
 
 export function bindFiles(button,area,id){
  if(!button)return;
@@ -29,6 +45,8 @@ export async function openFiles(area,id,initial={}){
  const content=$('[data-content]'),head=$('[data-head]'),status=$('[role=status]'),view=$('[data-view]');
  const request=(action,b)=>projectFiles(area,id,action,b);
  let busy=false,info,href,timer,folder,files=[];
+ let browsing=area==='orders',crumbs=[],children=[];
+ const trail=()=>crumbs.map(c=>c.key);
  function clearView(){
   if(href)URL.revokeObjectURL(href);href=null;view.replaceChildren();
  }
@@ -42,15 +60,37 @@ export async function openFiles(area,id,initial={}){
  }
  $('[data-close]').onclick=()=>dialog.close();
  dialog.onclose=()=>{clearTimeout(timer);clearView();dialog.remove();};
- async function list(){
-  clearView();files=[];$('[data-files]').replaceChildren();
-  const res=await request('list',folderRef(folder));files=res.files.sort((a,b)=>a.name.localeCompare(b.name,'de-CH',{numeric:true}));
-  $('[data-files]').innerHTML=files.map((f,i)=>{
+ function fileRows(items){
+  files=items.sort(byName);
+  return files.map((f,i)=>{
    let type;try{type=fileType(f.name);}catch{}
    const available=type&&f.size<=maxFile;
-   return `<div class="filing-item"><div translate="no"><strong>${esc(f.name)}</strong><small>${folderLabels[f.kind]?esc(uiText(folderLabels[f.kind]))+' · ':''}${sizeLabel(f.size)}${f.modified?' · '+new Date(f.modified).toLocaleDateString('de-CH'):''}</small></div>
+   return `<div class="filing-item"><div translate="no">${icon('file')}<strong>${esc(f.name)}</strong><small>${folderLabels[f.kind]?esc(uiText(folderLabels[f.kind]))+' · ':''}${sizeLabel(f.size)}${f.modified?' · '+new Date(f.modified).toLocaleDateString('de-CH'):''}</small></div>
     ${available?`<div>${type!=='application/octet-stream'?`<button type="button" data-view-file="${i}">Öffnen</button>`:''}<button type="button" data-download="${i}">Herunterladen</button></div>`:'<small>Direkt im Firmenordner öffnen</small>'}</div>`;
-  }).join('')||'<p>Noch keine Dateien in diesem Ordner.</p>';
+  }).join('');
+ }
+ async function list(){
+  clearView();files=[];$('[data-files]').replaceChildren();
+  const res=await request('list',folderRef(folder));
+  $('[data-files]').innerHTML=fileRows(res.files)||'<p>Noch keine Dateien in diesem Ordner.</p>';
+  msg();
+ }
+ async function browse(keys){
+  clearView();
+  let result;
+  try{result=await request('browse',{trail:keys});}
+  catch(e){
+   if(e.status!==404||!keys.length)throw e;
+   // A folder was moved, renamed, removed or is no longer accessible.
+   content.replaceChildren();crumbs=[];
+   await browse([]);
+   msg(e.message,true);
+   return;
+  }
+  crumbs=result.crumbs;children=result.folders.sort(byName);
+  content.innerHTML=folderRows(crumbs,children)+fileRows(result.files)+
+   (!files.length&&!children.length?'<p>Dieser Ordner ist leer.</p>':'');
+  dialog.scrollTop=0;
   msg();
  }
  // A single folder can hold several document types with different permissions.
@@ -94,25 +134,61 @@ export async function openFiles(area,id,initial={}){
  }
  async function load(){
   info=await request('info');
-  clearView();content.replaceChildren();msg();
+  return render();
+ }
+ async function render(){
+  clearView();content.replaceChildren();
+  if(!info.ready)msg();
   if(!info.active){
    head.innerHTML=`<p>Für diesen Betrieb ist noch kein externer Speicher eingerichtet.</p>${['admin','developer'].includes(account.user.role)&&['orders','offers','reports'].some(k=>can(k,true))?'<a href="/portal.html?section=filing" target="_blank" rel="noopener">Projektablage einrichten</a>':'<p>Bitte wende dich an die Firmenverwaltung.</p>'}`;
    return;
   }
-  head.innerHTML=`<div class="filing-location" translate="no">${esc(info.path)}</div><div class="filing-row">
-   ${info.error?`<span class="filing-error">${esc(info.error)}</span>`:info.pending?'<span>Die Ablage wird aktualisiert …</span>':!info.ready?'<span>Der Projektordner wurde noch nicht angelegt.</span>':'<span>Externer Firmenordner</span>'}
-   ${can(area,true)?`<button type="button" data-retry>${info.ready?'PDFs aktualisieren':'Projektordner anlegen'}</button>`:''}
+  const picker=area==='orders'&&info.ready;
+  const writable=info.folders.some(f=>f.write);
+  if(picker&&!writable)browsing=true;
+  const location=`<div class="filing-location" translate="no">${esc(info.path)}</div>`;
+  const state=info.error?`<span class="filing-error">${esc(info.error)}</span>`:info.pending?'<span>Die Ablage wird aktualisiert …</span>':'';
+  const retry=can(area,true)?`<button type="button" data-retry>${info.ready?'PDFs aktualisieren':'Projektordner anlegen'}</button>`:'';
+  head.innerHTML=picker?`<div class="filing-source">
+    <svg width="28" height="28" aria-hidden="true"><use href="/ui/storage.svg#${esc(info.provider)}"/></svg>
+    <div><strong>${providers[info.provider]}</strong>${location}</div>
+    <button type="button" data-refresh>${icon('refresh')}Neu laden</button></div>
+   ${state}${writable?`<div class="filing-modes">
+    <button type="button" data-mode="browse" aria-pressed="${browsing}">${icon('folder')}Ordner &amp; Dateien</button>
+    <button type="button" data-mode="upload" aria-pressed="${!browsing}">${icon('plus')}Dateien ablegen</button>
+    ${retry}</div>`:''}`:
+   `${location}<div class="filing-row">
+   ${state||(!info.ready?'<span>Der Projektordner wurde noch nicht angelegt.</span>':'<span>Externer Firmenordner</span>')}
+   ${retry}
    <button type="button" data-refresh>Neu laden</button></div>`;
+  for(const button of head.querySelectorAll('[data-mode]'))button.onclick=()=>{
+   const next=button.dataset.mode==='browse';
+   if(next===browsing)return;
+   run(()=>{
+    if(!next){
+     const path=pathKey(crumbs.map(c=>c.name).join('/'));
+     const choices=info.folders.filter(f=>f.write&&pathKey(f.path)===path);
+     folder=choices.find(f=>f.kind==='confirmation')||choices.find(f=>f.kind==='other')||choices[0];
+    }
+    browsing=next;
+    return render();
+   });
+  };
   $('[data-refresh]').onclick=()=>run(load);
   if($('[data-retry]')){
    $('[data-retry]').disabled=!!info.pending&&!info.error;
    $('[data-retry]').onclick=()=>run(async()=>{await request('retry');await load();});
   }
   if(info.pending&&!info.error&&dialog.open)timer=setTimeout(()=>run(load),3000);
-  if(!info.ready||!info.folders.length)return;
+  if(!info.ready)return;
+  if(browsing)return browse(trail());
+  if(!info.folders.length)return;
+  await showChooser();
+ }
+ async function showChooser(){
   const plants=new Map(info.folders.map(f=>[f.plant,[f.typeNumber,f.name].filter(Boolean).join(' · ')]));
   const plant=plants.has(folder?.plant)?folder.plant:plants.has(initial.plant)?initial.plant:plants.keys().next().value;
-  content.innerHTML=`<div class="filing-select">
+  content.innerHTML=`${area==='orders'?'<p>Dateien und Fotos werden in den Ordnern der Firmenvorlage abgelegt.</p>':''}<div class="filing-select">
    <label ${plants.size===1?'hidden':''}>Projekt oder Anlage<select data-plant>${[...plants].map(([k,v])=>`<option ${v?'translate="no"':''} value="${esc(k)}">${esc(v||'Gesamtes Projekt')}</option>`).join('')}</select></label>
    <label>Ordner<select data-kind></select></label></div><small data-path translate="no"></small>
    <div class="filing-drop" data-upload hidden><input type="file" data-input multiple hidden><input type="file" data-camera accept="image/*" capture="environment" hidden>
@@ -151,10 +227,15 @@ export async function openFiles(area,id,initial={}){
   });
  }
  content.onclick=e=>{
+  const child=e.target.closest('[data-child]'),level=e.target.closest('[data-level]');
+  if(child)return run(()=>browse([...trail(),children[child.dataset.child].key]));
+  if(level)return run(()=>browse(trail().slice(0,Number(level.dataset.level))));
   const btn=e.target.closest('button[data-download],button[data-view-file]');if(!btn)return;
   run(async()=>{
    clearView();
-   const file=files[Number(btn.dataset.download??btn.dataset.viewFile)],{data,type}=await request('download',{...folderRef(folder),name:file.name});
+   const file=files[Number(btn.dataset.download??btn.dataset.viewFile)];
+   const ref=browsing?{trail:trail()}:folderRef(folder);
+   const {data,type}=await request('download',{...ref,name:file.name});
    if(!dialog.open)return;
    const bytes=fileBytes(data);
    if(type==='application/pdf'&&new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('Diese Datei ist kein PDF.');

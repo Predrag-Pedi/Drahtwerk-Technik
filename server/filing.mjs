@@ -7,6 +7,7 @@ import {version as nasVersion} from './server-agent.mjs';
 import {folderBridge} from './folder-bridge.mjs';
 import {scheduleFiling} from './filing-queue.mjs';
 import {filingSync} from './filing-sync.mjs';
+import {orderFolder} from './order-folders.mjs';
 import {directoryTree,projectFor,syncProject,rememberFile,fileKinds} from './project-folders.mjs';
 import {defaults,validateTemplate,maxFile,fileType,pathKey} from '../platform/filing-model.mjs';
 
@@ -110,6 +111,8 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
  }
  async function files(req,s,b,action){
   const {area}=b,id=text(b.id,200),c=s.company.id;
+  const browsing=action==='browse'||b.trail!==undefined;
+  if(browsing&&(area!=='orders'||!['browse','download'].includes(action)))forbidden();
   const write=['upload','retry'].includes(action);
   const check=()=>{s=freshSession(req,s);authorize(s,area,write);};
   check();
@@ -135,35 +138,54 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
     folders:plan.folders.filter(f=>allowed(f)).map(f=>({...f,write:allowed(f,true)&&s.permissions[area]==='write'}))};
   }
   if(!plan.link)noFolder();
-  const f=plan.folders.find(x=>x.kind===b.kind&&x.plant===(b.plant||''));
-  if(!f||!allowed(f,write))forbidden();
+  const f=browsing?null:plan.folders.find(x=>x.kind===b.kind&&x.plant===(b.plant||''));
+  if(!browsing&&(!f||!allowed(f,write)))forbidden();
+  const access=browsing?plan.folders.map(x=>allowed(x)):null;
   const drive=await tree(config);
   const base=await drive.walk(plan.link.base);
   if(base.uid!==plan.link.remote_id)changed();
-  const dir=f.path?await drive.walk(plan.link.base+'/'+f.path):base;
+  const browse=browsing?await orderFolder(db,config,plan,drive,base,b.trail,allowed):null;
+  const path=browse?.path??f.path;
+  const dir=browse?.dir??(path?await drive.walk(plan.link.base+'/'+path):base);
   const again=()=>{
    check();
    const current=getPlan();
-   if(!allowed(f,write)||plan.stage!==current.stage||plan.link.remote_id!==current.link?.remote_id||
+   if(settings(c)?.connector!==config.connector||plan.stage!==current.stage||
+      plan.link.remote_id!==current.link?.remote_id||plan.link.base!==current.link?.base)changed();
+   if(browsing){
+    if(JSON.stringify(current.folders)!==JSON.stringify(plan.folders)||plan.folders.some((x,i)=>allowed(x)!==access[i]))changed();
+    return;
+   }
+   if(!allowed(f,write)||
      area==='cad'&&(current.orderId!==plan.orderId||!Object.values(current.source.plantIds).includes(f.plant))||
      !current.folders.some(x=>x.kind===f.kind&&x.plant===f.plant&&x.path===f.path))changed();
   };
   again();
-  const shared=plan.folders.filter(x=>pathKey(x.path)===pathKey(f.path));
-  const lookup=fileKinds(db,config,plan.project,f.path);
+  const shared=plan.folders.filter(x=>pathKey(x.path)===pathKey(path));
+  const lookup=fileKinds(db,config,plan.project,path);
+  // Renaming or moving a known file inside the order must not drop its tool permissions.
+  const kinds=area==='orders'&&!write?new Map(db.prepare('SELECT remote_id,kind FROM filing_entries WHERE company_id=? AND connector=? AND project=?')
+   .all(c,config.connector,plan.project).map(row=>[row.remote_id,row.kind])):null;
   function visible(entry){
    if(!entry||entry.folder)return;
    const tag=lookup(entry);
    // Unclassified files placed directly on the drive are visible only when
    // the caller can read every category sharing their directory.
-   if(tag?!shared.some(x=>x.kind===tag.kind&&allowed(x)):!shared.every(x=>allowed(x)))return;
+   if(tag){
+    if(!shared.some(x=>x.kind===tag.kind&&allowed(x)))return;
+   }else{
+    if(!(browse?.unclassified??shared.every(x=>allowed(x))))return;
+    const kind=kinds?.get(entry.uid);
+    if(kind&&!allowed({kind}))return;
+   }
    const {name,size,modified}=entry;
-   return {name,size,modified,kind:tag?.kind||(shared.length===1?f.kind:''),generated:!!tag?.generated};
+   return {name,size,modified,kind:tag?.kind||(shared.length===1?shared[0].kind:''),generated:!!tag?.generated};
   }
-  if(action==='list'){
+  if(action==='list'||action==='browse'){
    const all=await drive.children(dir);
    again();
-   return {files:all.map(visible).filter(Boolean)};
+   const files=all.map(visible).filter(Boolean);
+   return browsing?{files,folders:browse.folders(all),crumbs:browse.crumbs}:{files};
   }
   const name=text(b.name,175),type=fileType(name);
   if(action==='download'){
@@ -197,6 +219,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   if(file){
    authorize(s,b.area,['upload','retry'].includes(action));
    if(['upload','download'].includes(action))rateLimit(db,'filing:'+s.user.id,160);
+   if(action==='browse')rateLimit(db,'filing-browse:'+s.user.id,120,60000);
    const fn=()=>files(req,s,b,action);
    return json(res,await (['info','retry'].includes(action)?fn():locked(c,fn)));
   }

@@ -6058,5 +6058,13 @@
   "Jetzt synchronisieren": "Sync now",
   "Fehlende Projekte synchronisieren": "Sync missing projects",
   "Daten oder Speicherort geändert. Bitte die Ablage erneut überprüfen.": "The data or storage location changed. Check storage again.",
-  "Mehrere Projekte haben denselben Zielordner.": "Several projects have the same destination folder."
+  "Mehrere Projekte haben denselben Zielordner.": "Several projects have the same destination folder.",
+  "Ordner & Dateien": "Folders & files",
+  "Dateien ablegen": "Upload files",
+  "Dateien und Fotos werden in den Ordnern der Firmenvorlage abgelegt.": "Files and photos are saved in the folders defined in the company template.",
+  "Eigener Ordner": "Custom folder",
+  "Ordnerpfad": "Folder path",
+  "Dieser Ordner ist leer.": "This folder is empty.",
+  "Ordner nicht mehr verfügbar. Bitte den Projektordner neu laden.": "Folder no longer available. Reload the project folder.",
+  "Ungültige Ordnerauswahl.": "Invalid folder selection."
 }

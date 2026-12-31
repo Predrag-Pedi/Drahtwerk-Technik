@@ -21,6 +21,14 @@ Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt
 4. Einen nummerierten Testentwurf speichern. Unter **Dokumente & Bilder** den Ablagestatus prüfen. Nach der Umwandlung einer genehmigten Offerte in einen Auftrag den neuen Auftrag öffnen und die mitgezogenen Dateien kontrollieren.
 5. Bereits vorhandene Projekte unter **Projektablage synchronisieren** prüfen. Für einzelne Dokumente stehen weiterhin **Projektordner anlegen** und **PDFs aktualisieren** zur Verfügung.
 
+### Eigene Unterordner im Auftrag öffnen
+
+1. Lege im verbundenen Auftragsordner zum Beispiel in OneDrive den Unterordner **Kundenpläne** und darin **Revision 02** mit einem PDF an.
+2. Öffne in SchaltBase den Auftrag und wähle **Dokumente & Bilder → Ordner & Dateien**. Zusätzliche Ordner tragen den Hinweis **Eigener Ordner**. Öffne **Kundenpläne → Revision 02** und wähle beim PDF **Öffnen** oder **Herunterladen**.
+3. Über den Pfad gelangst du zurück zum Projektordner oder zu einer Zwischenebene. **Neu laden** liest den aktuellen Ordner erneut ein. Eine Projektsynchronisierung ist dafür nicht nötig.
+
+SchaltBase zeigt die Ordner direkt aus dem verbundenen Speicher an. Die Ansicht verändert weder die Dateien noch die Firmenvorlage. Über **Dateien ablegen** wählst du für neue Uploads weiterhin ein Ziel aus der Vorlage. Bei gemeinsam genutzten Ordnern sind zusätzliche Unterordner nur mit Leserechten für alle dort abgelegten Dokumentarten sichtbar. Verknüpfungen zu fremden Ordnern werden ausgeblendet.
+
 ### Bestehende Projekte synchronisieren
 
 Nach dem Verbinden prüft SchaltBase den ausgewählten Speicher und bietet bei Lücken **Jetzt synchronisieren** oder **Später** an. Über **Ablage überprüfen** kannst du die Prüfung jederzeit wiederholen. Dabei liest SchaltBase die Ordner und Dateikennungen im verbundenen Speicher. Die Prüfung verändert dort keine Dateien.

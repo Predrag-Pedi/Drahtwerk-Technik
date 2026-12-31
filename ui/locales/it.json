@@ -6098,5 +6098,13 @@
   "Jetzt synchronisieren": "Sincronizza ora",
   "Fehlende Projekte synchronisieren": "Sincronizza i progetti mancanti",
   "Daten oder Speicherort geändert. Bitte die Ablage erneut überprüfen.": "I dati o la posizione di archiviazione sono cambiati. Verifica di nuovo l’archivio.",
-  "Mehrere Projekte haben denselben Zielordner.": "Più progetti hanno la stessa cartella di destinazione."
+  "Mehrere Projekte haben denselben Zielordner.": "Più progetti hanno la stessa cartella di destinazione.",
+  "Ordner & Dateien": "Cartelle e file",
+  "Dateien ablegen": "Carica file",
+  "Dateien und Fotos werden in den Ordnern der Firmenvorlage abgelegt.": "I file e le foto vengono salvati nelle cartelle del modello aziendale.",
+  "Eigener Ordner": "Cartella personalizzata",
+  "Ordnerpfad": "Percorso della cartella",
+  "Dieser Ordner ist leer.": "Questa cartella è vuota.",
+  "Ordner nicht mehr verfügbar. Bitte den Projektordner neu laden.": "Cartella non più disponibile. Ricarica la cartella del progetto.",
+  "Ungültige Ordnerauswahl.": "Selezione della cartella non valida."
 }

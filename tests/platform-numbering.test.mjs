@@ -944,6 +944,91 @@ test('custom project folders mix categories without widening file access, includ
  });
 });
 
+test('orders browse live external subfolders and verify the full selection again on every download',async t=>{
+ const {request,order,add}=await setup(t);
+ const {mkdir,rename,symlink,writeFile}=await import('node:fs/promises');
+ await withFolderService(request,0,async({route,ready})=>{
+  const {id}=(await order(undefined,'')).data;
+  const files=(action,extra={},user='writer')=>request(route+'/files','POST',{area:'orders',id,action,...extra},user);
+  const base=await ready(files);
+  const browse=(trail=[],user)=>files('browse',{trail},user);
+  const child=(folder,name)=>folder.folders.find(f=>f.name===name);
+  const before=(await browse()).data;
+  assert.equal(child(before,'Kundenpläne'),undefined);
+  const outer=resolve(base,'Kundenpläne'),inner=resolve(outer,'Revision 02'),name='Anschlussplan.pdf';
+  await mkdir(inner,{recursive:true});
+  await writeFile(resolve(inner,name),'%PDF-Test');
+  await symlink(resolve(base,'Büro'),resolve(outer,'Verknüpfung'));
+  const root=(await browse([],'reader')).data;
+  const first=child(root,'Kundenpläne');
+  assert.deepEqual(Object.keys(first).sort(),['category','key','name']);
+  assert.equal(first.category,'external');
+  assert.ok(root.folders.some(f=>f.category==='plant'));
+  assert.equal(child(root,'Büro').category,'template');
+  const parent=(await browse([first.key])).data;
+  assert.deepEqual(parent.folders.map(f=>f.name),['Revision 02']);
+  const trail=[first.key,parent.folders[0].key];
+  const last=(await browse(trail,'reader')).data;
+  assert.deepEqual(last.crumbs.map(c=>c.name),['Kundenpläne','Revision 02']);
+  assert.deepEqual(last.files.map(f=>f.name),[name]);
+  assert.deepEqual(last.folders,[]);
+  const data=Buffer.from('%PDF-Test').toString('base64');
+  assert.equal((await files('download',{trail,name},'reader')).data.data,data);
+  assert.equal((await files('upload',{trail,kind:'other',name,data})).status,403);
+  assert.equal((await browse(['..'])).status,400);
+  assert.equal((await browse(Array(65).fill(first.key))).status,400);
+  assert.equal((await browse(trail.slice(1))).status,404);
+  assert.equal((await browse(trail,'reporter')).status,403);
+  assert.notEqual((await browse(trail,'otherReporter')).status,200);
+  assert.equal((await files('browse',{area:'offers',id:'quote',trail})).status,403);
+  const second=(await order(add({...fixture('next'),number:'AN-00002'}),'')).data.id;
+  const other=await ready(action=>files(action,{id:second}));
+  assert.equal((await files('browse',{id:second,trail})).status,404);
+  await rename(other,resolve(outer,'Anderer Auftrag'));
+  assert.deepEqual((await browse([first.key])).data.folders.map(f=>f.name),['Revision 02']);
+  await rename(inner,resolve(outer,'Freigabe'));
+  await mkdir(inner);
+  await writeFile(resolve(inner,name),'%PDF-Ersatz');
+  assert.equal((await browse(trail)).status,404);
+  assert.equal((await files('download',{trail,name})).status,404);
+  assert.notEqual(child((await browse([first.key])).data,'Revision 02').key,trail[1]);
+ });
+});
+
+test('order browsing respects shared document permissions, even with a known folder selection',async t=>{
+ const {request,order}=await setup(t);
+ const {mkdir,writeFile,rename}=await import('node:fs/promises');
+ await withFolderService(request,0,async({route,ready})=>{
+  const {id}=(await order(undefined,'')).data;
+  const files=(action,extra={},user='writer')=>request(route+'/files','POST',{area:'orders',id,action,...extra},user);
+  const base=await ready(files),name='Preise.txt';
+  await mkdir(resolve(base,'Büro','Kalkulation'));
+  await writeFile(resolve(base,'Büro','Kalkulation',name),'Offerte');
+  const browse=(trail=[],user)=>files('browse',{trail},user);
+  const root=(await browse()).data;
+  const office=root.folders.find(f=>f.name==='Büro').key;
+  const reports=root.folders.find(f=>f.name==='Rapporte').key;
+  const full=(await browse([office])).data;
+  const trail=[office,full.folders.find(f=>f.name==='Kalkulation').key];
+  assert.equal((await files('download',{trail,name})).status,200);
+  assert.equal((await browse([],'reader')).data.folders.some(f=>f.name==='Rapporte'),false);
+  assert.equal((await browse([reports],'reader')).status,404);
+  const restricted=(await browse([office],'reader')).data;
+  assert.deepEqual(restricted.folders,[]);
+  assert.deepEqual(restricted.files.map(f=>f.kind),['confirmation']);
+  const quote=full.files.find(f=>f.kind==='offer');
+  assert.equal((await files('download',{trail:[office],name:quote.name},'reader')).status,403);
+  assert.equal((await browse(trail,'reader')).status,404);
+  assert.equal((await files('download',{trail,name},'reader')).status,404);
+  await mkdir(resolve(base,'Nachträge'));
+  await rename(resolve(base,'Büro',quote.name),resolve(base,'Nachträge',quote.name));
+  const moved=[(await browse()).data.folders.find(f=>f.name==='Nachträge').key];
+  assert.equal((await files('download',{trail:moved,name:quote.name})).status,200);
+  assert.deepEqual((await browse(moved,'reader')).data.files,[]);
+  assert.equal((await files('download',{trail:moved,name:quote.name},'reader')).status,403);
+ });
+});
+
 test('CAD order assignments file each distribution in its own plant, survive edits and respect company and area rights',async t=>{
  const {request,db,order,add}=await setup(t);
  const {readFile,readdir}=await import('node:fs/promises');
