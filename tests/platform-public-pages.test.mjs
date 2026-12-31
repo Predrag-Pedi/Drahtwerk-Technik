@@ -11,6 +11,7 @@ import {openDatabase} from '../server/db.mjs';
 const root = resolve(import.meta.dirname,'..');
 const home = readFileSync(resolve(root,'home.html'),'utf8');
 const published = products.filter(product => product.promote !== false);
+const sampleDocuments = ['offerte','schema','dispo','stuecknachweis','bauartnachweis','konformitaet'];
 
 test('the public workspace identifies the demo without a personal profile', () => {
   const header = home.match(/<div class="preview-top">([\s\S]*?)<\/div>/)[1];
@@ -33,6 +34,9 @@ test('the public order example matches the configured number format, recent proj
 test('all sample projects, favourite tools and demo tabs lead to an existing panel', () => {
   const tabs = [...home.matchAll(/data-demo="([^"]+)"/g)].map(m => m[1]);
   for (const [,name] of home.matchAll(/data-show-demo="([^"]+)"/g)) assert.ok(tabs.includes(name),name);
+  const orderDemo = home.split('id="clip-orders"')[1].split('role="tabpanel"')[0];
+  assert.match(home,/data-show-demo="orders" data-show-frame="proofs"/);
+  assert.match(orderDemo,/data-frame="proofs"/);
   assert.ok(tabs.includes('rails'));
   for (const name of tabs) {
     assert.ok(home.includes(`aria-controls="panel-${name}"`));
@@ -121,9 +125,35 @@ test('public pages and assets are accessible while tool applications require a l
     assert.equal(tool.headers.location,'/login.html',p.app);
   }
   for (const url of ['/platform/workshop-model.mjs','/platform/demos/office.svg','/platform/demos/cabinet.svg','/platform/demos/breaker.svg','/platform/demos/circuit.svg',
-    '/platform/demos/muster-offerte.pdf','/platform/demos/muster-schema.pdf','/platform/demos/muster-dispo.pdf',
     '/platform/legal.css','/platform/schaltbase-predrag.jpg','/platform/demos/schaltbase-hv-open.jpg','/platform/demos/schaltbase-hv-closed.jpg']) {
     assert.equal((await get(url)).status,200,url);
+  }
+  const folders = home.split('id="muster"')[1].split('</section>')[0];
+  for (const name of sampleDocuments) {
+    const url = '/platform/demos/muster-'+name+'.pdf';
+    assert.ok(folders.includes('href="'+url+'" target="_blank" rel="noopener" hreflang="de"'),name);
+    const pdf = await get(url);
+    assert.equal(pdf.status,200,url);
+    assert.equal(pdf.headers['content-type'],'application/pdf');
+    assert.ok(pdf.body.startsWith('%PDF-'));
+  }
+});
+
+test('public proof PDFs match the example assembly and are visibly non-binding', async () => {
+  const {getDocument} = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  for (const [id,title] of Object.entries({stuecknachweis:'Stücknachweis',bauartnachweis:'Bauartnachweis',konformitaet:'Konformitätserklärung'})) {
+    const data = new Uint8Array(readFileSync(resolve(root,'platform/demos/muster-'+id+'.pdf')));
+    const task = getDocument({data,useSystemFonts:true});
+    try {
+      const pdf = await task.promise;
+      assert.equal(pdf.numPages,1);
+      const page = await pdf.getPage(1);
+      const content = (await page.getTextContent()).items.map(i=>i.str).join(' ');
+      for (const text of [title,'UV Werkstatt','AU-00028','T-2026-0001','MUSTER','Ohne Prüfgültigkeit']) {
+        assert.ok(content.includes(text),id+' '+text);
+      }
+      assert.ok(content.includes(id==='konformitaet'?'ENTWURF':'ZUR UNTERSCHRIFT'));
+    } finally { await task.destroy(); }
   }
 });
 

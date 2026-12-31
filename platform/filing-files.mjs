@@ -65,7 +65,7 @@ export async function openFiles(area,id,initial={}){
   const choose=x=>{
    folder=x;
    type.value=x.kind;
-   $('[data-capture]').hidden=x.kind==='protocol';
+   $('[data-capture]').hidden=x.kind==='protocol'||area==='cad';
    $('[data-input]').accept=x.kind==='protocol'?'.pdf':accepted.map(k=>'.'+k).join(',');
   };
   type.onchange=()=>{

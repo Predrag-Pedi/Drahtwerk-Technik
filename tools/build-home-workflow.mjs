@@ -2,10 +2,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {cadClips} from './home-cad-clips.mjs';
 import {quoteTotal,workflowScene,workflowClips} from '../platform/workflow-demo.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function frame(caption, detail, content, index) {
- return `<div class="clip-frame" data-frame${index ? ' hidden' : ''} data-caption="${esc(caption)}" data-detail="${esc(detail || '')}">${content}</div>`;
+function frame(caption, detail, content, index, scene = '') {
+ return `<div class="clip-frame" data-frame${scene ? `="${esc(scene)}"` : ''}${index ? ' hidden' : ''} data-caption="${esc(caption)}" data-detail="${esc(detail || '')}">${content}</div>`;
 }
-const frames = steps => steps.map(([scene, caption, detail], index) => frame(caption, detail, workflowScene(scene), index)).join('\n');
+const frames = steps => steps.map(([scene, caption, detail], index) => frame(caption, detail, workflowScene(scene), index, scene)).join('\n');
 const replace=(html,key,content)=>{
  const start=`<!-- ${key}:start -->`,end=`<!-- ${key}:end -->`,block=`${start}\n${content}\n${end}`;
  if(html.includes(start))return html.replace(new RegExp(`${start}[\\s\\S]*?${end}`),()=>block);

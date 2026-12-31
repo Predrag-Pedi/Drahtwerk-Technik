@@ -32,9 +32,9 @@ export function recordFor(db,c,area,id){
 export function projectFor(db,config,area,id){
  const {company_id:c,connector}=config;
  const source=recordFor(db,c,area,id);
- if(!source?.number)missing();
+ if(area==='cad'?!source?.orderId:!source?.number)missing();
  const fromOffer=area==='offers'?db.prepare('SELECT order_id FROM order_sources WHERE company_id=? AND offer_id=?').get(c,id):null;
- const orderId=area==='orders'?id:area==='reports'?source.orderId:fromOffer?.order_id;
+ const orderId=area==='orders'?id:area==='reports'||area==='cad'?source.orderId:fromOffer?.order_id;
  const order=orderId?recordFor(db,c,'orders',orderId):null;
  if(orderId&&!order)missing();
  const stage=order?'order':area==='reports'?'report':source.status==='cancelled'?'cancelled':'offer';
@@ -123,13 +123,14 @@ export function directoryTree(config,call){
  }
  return {walk,place,find,children,write,read};
 }
-export async function syncProject(db,config,tree,area,id){
+export async function syncProject(db,config,tree,area,id,check=()=>{}){
  const {company_id:c,connector}=config;
  const company=object(db,'companies',c);
  if(!company||!company.internalWorkspace&&!licenseActive(company))fail(403,'Betrieb ist nicht aktiv.');
  const plan=projectFor(db,config,area,id);
  const {source,doc,order,link,template,project,base,folders}=plan;
  const params=[c,connector,project];
+ if(area==='cad')check();
  const folder=await tree.place(plan);
  if(!link||link.base!==base||order&&!link.order_id){
   db.prepare(`INSERT INTO filing_links VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,connector,project)
@@ -148,11 +149,16 @@ export async function syncProject(db,config,tree,area,id){
    return;
   }
   const bytes=await render();
+  check();
   const item=await tree.write(target,name,Buffer.from(bytes),prior?.remote_id);
   rememberFile(db,config,project,dir,name,item.uid,true);
   db.prepare('INSERT OR REPLACE INTO filing_pdfs VALUES(?,?,?,?,?,?)').run(...params,filename,item.uid,hash);
  }
  const profile=company.profile||{};
+ if(area==='cad'){
+  const {fileDrawings}=await import('./cad-pdf.mjs');
+  return fileDrawings(source,order,profile,store,check);
+ }
  if(area==='reports'){
   const name='Regierapport '+cleanPart(source.number,94)+' – '+digest(id).slice(0,8)+'.pdf';
   await store('reports',null,name,[source,source.company||profile],()=>savedReportPdf(db,c,id,source,profile));

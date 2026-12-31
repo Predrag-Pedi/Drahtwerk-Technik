@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail} from './security.mjs';
 import {saveTrackedRecord,recordChanges,logChange} from './changes.mjs';
+import {scheduleFiling} from './filing-queue.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 import {reportIsSigned} from '../regie/model.mjs';
 
@@ -27,8 +28,10 @@ export function retain(db,s,clock,area,id,row){
  checkNotDeleted(db,s.company.id,area,id);
  db.prepare('INSERT INTO recycle(company_id,area,record_id,token,title,data,revision,actor,deleted_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
   .run(s.company.id,area,id,token,row.title||titleOf(value,area),row.data,row.revision,s.user.id,now,now+retention);
- if(['offers','orders','reports'].includes(area))
+ if(['offers','orders','reports','cad'].includes(area))
   db.prepare('DELETE FROM filing_jobs WHERE company_id=? AND area=? AND ref=?').run(s.company.id,area,id);
+ if(area==='orders')db.prepare(`DELETE FROM filing_jobs WHERE company_id=? AND area='cad' AND ref IN
+  (SELECT id FROM records WHERE company_id=? AND area='cad' AND data->>'$.orderId'=?)`).run(s.company.id,s.company.id,id);
  audit(db,s.user.id,s.company.id,'record.trashed',area+':'+id);
  return token;
 }
@@ -135,6 +138,10 @@ export function recycleService({db,clock,json,body,requireArea,freshSession,rest
      if(val.number&&['customers','reports','orders'].includes(area)&&db.prepare("SELECT 1 FROM records WHERE company_id=? AND area=? AND data->>'$.number'=? COLLATE NOCASE").get(c,area,val.number))
       fail(409,'Diese Nummer ist bereits vergeben.');
      saveTrackedRecord(db,writer,clock,area,id,null,val,row.data,row.revision+1,id);
+     if(area==='orders'&&!writer.support&&db.prepare('SELECT 1 FROM filing WHERE company_id=? AND provider IS NOT NULL').get(c)){
+      const drawings=db.prepare("SELECT id FROM records WHERE company_id=? AND area='cad' AND data->>'$.orderId'=?").all(c,id);
+      for(const drawing of drawings)scheduleFiling(db,c,'cad',drawing.id,3500);
+     }
     }
     db.prepare('DELETE FROM recycle WHERE company_id=? AND token=?').run(c,row.token);
     if(companyStorageBytes(db,c)>companyStorageLimit)fail(413,'Speichergrenze des Betriebs erreicht.');

@@ -9,9 +9,15 @@ export function scheduleFiling(db,c,area,id,delay=0){
   .run(c,area,id,randomUUID(),Date.now()+delay);
 }
 export function enqueueFiling(db,c,area,id,old,value){
- if(!['reports','orders','offers'].includes(area)||area==='offers'&&id!=='offers')return;
+ if(!['reports','orders','offers','cad'].includes(area)||area==='offers'&&id!=='offers')return;
  if(!db.prepare('SELECT 1 FROM filing WHERE company_id=? AND provider IS NOT NULL').get(c))return;
- if(area==='offers'){
+ if(area==='cad'){
+  // CAD saves on every edit. Coalesce changes and invalidate obsolete destinations.
+  if(value?.orderId&&db.prepare("SELECT 1 FROM records WHERE company_id=? AND area='orders' AND id=?").get(c,value.orderId))
+   scheduleFiling(db,c,area,id,3500);
+  else if(old)
+   db.prepare("DELETE FROM filing_jobs WHERE company_id=? AND area='cad' AND ref=?").run(c,id);
+ }else if(area==='offers'){
   if(!Array.isArray(value))return;
   const before=old?JSON.parse(old):[];
   const prev=new Map((Array.isArray(before)?before:[]).map(x=>[x?.id,x]));

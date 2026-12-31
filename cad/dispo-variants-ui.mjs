@@ -39,6 +39,8 @@ export function openDispoVariants({doc,page,onApply,initialError='',newProject=f
   const apply=node('button','Diese Variante übernehmen','primary');apply.type='button';apply.disabled=selecting;
   apply.onclick=async()=>{
    if(selecting||closed)return;
+   const plant=dialog.querySelector('.cad-order-picker [name="plantId"]');
+   if(plant&&!plant.reportValidity())return;
    if(newProject&&!doc.name.trim()){progress.textContent='Bitte einen Projektnamen eingeben.';dialog.querySelector('.pdf-summary input').focus();return;}
    selecting=true;apply.disabled=true;
    try{

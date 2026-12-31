@@ -97,14 +97,18 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
    requireArea(s,'offers',true);const b=await body(req,8192),current=freshSession(req,s);requireArea(current,'offers',true);const id=text(b.id,100);if(!/^[a-zA-Z0-9_-]+$/.test(id))fail(400,'Ungültige Offerten-ID.');
    json(res,atomic(()=>({number:numbering.allocate(current,'offer',id,b.leaderId),template:offerTemplate(current)})));return;
   }
-  if(path==='/api/company/orders/choices'&&method==='GET'){
-   requireArea(s,'orders');requireArea(s,'reports');
+  if((path==='/api/company/orders/choices'||path==='/api/company/orders/cad-choices')&&method==='GET'){
+   const cad=path.endsWith('/cad-choices');
+   requireArea(s,'orders');requireArea(s,cad?'cad':'reports');
    // Keep prices, stock, internal notes and the offer snapshots out of the picker.
    const choices=db.prepare(`SELECT id, data ->> '$.number' AS number, data ->> '$.customer' AS customer,
      data ->> '$.project' AS project, data ->> '$.address' AS location, data ->> '$.recipientAddress' AS customerAddress,
      data ->> '$.customerNumber' AS customerNumber, data ->> '$.customerPhone' AS customerPhone,
      data ->> '$.customerEmail' AS customerEmail, data ->> '$.contact' AS contact, data ->> '$.status' AS status
+     ${cad?`,(SELECT json_group_array(json_object('id',p.value->>'$.id','name',p.value->>'$.name',
+      'typeNumber',p.value->>'$.typeNumber')) FROM json_each(records.data,'$.plants') p) AS plants`:''}
      FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`).all(s.company.id);
+   if(cad)for(const row of choices)row.plants=JSON.parse(row.plants);
    json(res,choices);return;
   }
   const links=path.match(/^\/api\/company\/orders\/([^/]+)\/links$/);
@@ -119,13 +123,14 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
       data ->> '$.status' AS status FROM records WHERE company_id=? AND area='reports'
       AND data ->> '$.orderId'=? ORDER BY date DESC, updated_at DESC`).all(company,links[1]);
    }
-   // CAD and heat projects already have a free-text order number. Only match the whole number.
-   for(const area of ['cad','heat']){
-    if(!canRead(area))continue;
-    result[area]=order.number?.trim()?db.prepare(`SELECT id, json_extract(data,?) AS title FROM records
-      WHERE company_id=? AND area=? AND trim(data ->> '$.order')=? ORDER BY updated_at DESC`)
-      .all(area==='cad'?'$.name':'$.title',company,area,order.number.trim()):[];
-   }
+   // Only legacy drawings without an explicit assignment use the old number lookup.
+   if(canRead('cad'))result.cad=db.prepare(`SELECT id, data ->> '$.name' AS title FROM records
+    WHERE company_id=? AND area='cad' AND (data ->> '$.orderId'=? OR
+     (json_type(data,'$.orderId') IS NULL AND trim(data ->> '$.order')=nullif(?,'')))
+    ORDER BY updated_at DESC`).all(company,links[1],order.number?.trim()||'');
+   if(canRead('heat'))result.heat=order.number?.trim()?db.prepare(`SELECT id, data ->> '$.title' AS title FROM records
+    WHERE company_id=? AND area='heat' AND trim(data ->> '$.order')=? ORDER BY updated_at DESC`)
+    .all(company,order.number.trim()):[];
    json(res,result);return;
   }
   if(path==='/api/company/orders'&&method==='GET'){requireArea(s,'orders');json(res,orders(s.company.id));return;}

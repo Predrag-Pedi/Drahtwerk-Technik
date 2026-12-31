@@ -2,6 +2,7 @@ import {readSchemaPdf} from './pdf-reader.mjs';
 import {analyseSchema,validatePdfSchema,blockedReason,pdfKinds,maxDevices} from './pdf-schema.mjs';
 import {uiText} from '../ui/locale-text.mjs';
 import {fuseNames} from './fuse-systems.mjs';
+import {loadCadOrders,mayAssign,mountOrderPicker} from './order-link.mjs';
 
 function el(tag,text,cls){
  const n=document.createElement(tag);
@@ -84,6 +85,16 @@ export function mountPdfSummary(dialog,doc,page,restart,newProject){
   const name=field('Projektname',doc.name,value=>doc.name=value);
   name.lastChild.maxLength=100;
   aside.append(name);
+  if(mayAssign())loadCadOrders().then(orders=>{
+   if(!dialog.open)return;
+   mountOrderPicker({root:aside,orders,source:{...doc},boards:[doc.distribution],
+    fields:key=>key==='name'?name.lastChild:null,
+    onLink:(link,order,data)=>{
+     const plant=order?.plants.find(p=>p.id===link.plantIds?.[doc.distribution.id]);
+     doc.distribution.name=plant?.name?.slice(0,64)||'HV';
+     Object.assign(doc,data,{order:'',plantIds:undefined},link);
+    }});
+  }).catch(()=>aside.append(el('small','Aufträge konnten nicht geladen werden.')));
  }
  aside.append(button('Geräte prüfen',()=>review(doc,page,restart)));
  dialog.append(aside);

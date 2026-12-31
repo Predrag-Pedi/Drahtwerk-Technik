@@ -21,9 +21,10 @@ async function protocol(file){
  });
 }
 
-async function drawings(project,number){
+async function drawings(project,order){
  const record=await readRecord('cad',project.id);
- if(!record||!number.trim()||record.order?.trim()!==number.trim())throw Error('CAD-Verknüpfung prüfen.');
+ if(!record||(record.orderId!==undefined?record.orderId!==order.id:
+    !order.number.trim()||record.order?.trim()!==order.number.trim()))throw Error('CAD-Verknüpfung prüfen.');
  const {unpackProject,switchDistribution}=await import('../cad/distributions.mjs');
  const {doc,others}=unpackProject(record);
  return [doc,...others.map(other=>unpackProject(switchDistribution(doc,others,other.distribution.id)).doc)];
@@ -90,12 +91,19 @@ export async function openDossier(order,history){
  }
  const chosen=selector=>[...dialog.querySelectorAll(selector+':checked')].map(el=>Number(el.value));
  const chosenPlants=()=>chosen('[data-assembly]').map(i=>order.plants[i]);
+ const boardPlant=doc=>doc.orderId?doc.plantIds?.[doc.distribution.id]:null;
+ const included=doc=>!doc.orderId||chosenPlants().some(p=>p.id===boardPlant(doc));
  const filePdf=async file=>{
   const {pdf}=await api(url+'/'+file.id);
   return Uint8Array.from(atob(pdf),v=>v.charCodeAt(0));
  };
  function fileList(){
   const active=chosenPlants();
+  for(const input of list.querySelectorAll('[data-board]')){
+   const enabled=included(boards[Number(input.value)]);
+   input.closest('label').hidden=!enabled;
+   if(!enabled)input.checked=false;
+  }
   if($('[data-external]'))$('[data-external]').innerHTML=external.map((f,i)=>{
    const p=active.find(x=>x.id===f.plant);
    return !p?'':`<div class="dossier-file"><input type="checkbox" data-attachment value="${i}" aria-label="${esc(f.name)}" ${f.kind==='protocol'?'checked':''}>
@@ -141,7 +149,7 @@ export async function openDossier(order,history){
   }
   for(const i of chosen('[data-board]')){
    const doc=boards[i];
-   await add(doc.name+' - '+doc.distribution.name,await drawingPdf(doc));
+   if(included(doc))await add(doc.name+' - '+doc.distribution.name,await drawingPdf(doc));
   }
   const result=await bundle(items,format);
   if((await api(root+'/proofs')).revision!==order._revision)throw Error('Der Auftrag wurde inzwischen geändert. Bitte neu laden.');
@@ -197,10 +205,14 @@ export async function openDossier(order,history){
  if(!history&&can('cad')&&$('[data-cad]')){
   try{
    const {cad=[]}=await api(root+'/links');
-   for(const p of cad)boards.push(...await drawings(p,order.number));
+   for(const p of cad)boards.push(...await drawings(p,order));
    const panel=$('[data-cad]');
    panel.hidden=!boards.length;
-   panel.innerHTML=`<h3>Schema &amp; Dispo</h3><p>Verknüpfte Verteilungen separat auswählen.</p>${boards.map((doc,i)=>`<label><input type="checkbox" data-board value="${i}"><span translate="no">${esc(doc.name)} · ${esc(doc.distribution.name)}</span></label>`).join('')}`;
+   panel.innerHTML=`<h3>Schema &amp; Dispo</h3><p>Verknüpfte Verteilungen separat auswählen.</p>${boards.map((doc,i)=>{
+    const plant=order.plants.find(p=>p.id===boardPlant(doc));
+    return `<label><input type="checkbox" data-board value="${i}"><span translate="no">${esc([plant?.name,doc.name,doc.distribution.name].filter(Boolean).join(' · '))}</span></label>`;
+   }).join('')}`;
+   fileList();
   }catch{status.textContent=uiText('CAD-Verknüpfung prüfen.');}
  }
 }

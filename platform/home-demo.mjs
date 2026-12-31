@@ -125,6 +125,11 @@ for (const link of document.querySelectorAll('[data-show-demo]')) {
   link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     select(link.dataset.showDemo, true);
+    if (link.dataset.showFrame) {
+      const clip = active();
+      const index = clip?.frames.findIndex(frame => frame.dataset.frame === link.dataset.showFrame);
+      if (index >= 0) showStep(clip, index);
+    }
   });
 }
 for (const tab of tabs) {
