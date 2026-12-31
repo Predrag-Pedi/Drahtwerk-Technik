@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-var version = "1.1.0"
+var version = "1.1.1"
 var site = "https://schaltbase.ch"
 var client = &http.Client{Timeout: 50 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 var errNetwork = errors.New("SchaltBase ist nicht erreichbar. Bitte die Internetverbindung prüfen.")

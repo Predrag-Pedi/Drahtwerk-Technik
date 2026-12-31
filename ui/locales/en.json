@@ -6014,5 +6014,21 @@
   "Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.": "Stop the container, extract the ZIP into the installation folder and start the same container. The pairing is preserved.",
   "Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.": "The guide in the ZIP explains how to verify the folder after a restart. Keep the “privat” folder unchanged.",
   "Status unbekannt": "Status unknown",
-  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "The status check failed. The portal will retry automatically."
+  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "The status check failed. The portal will retry automatically.",
+  "Setup für Windows herunterladen": "Download Windows setup",
+  "Setup schon vorhanden? Code erstellen": "Already downloaded the installer? Get a code",
+  "Öffne das Setup auf dem Windows-Server mit Administratorrechten.": "Open the installer on your Windows server with administrator privileges.",
+  "Füge den Einmalcode aus dem Firmenportal ein.": "Paste the one-time code from the company portal.",
+  "Wähle einen leeren Projektordner und klicke auf «Jetzt installieren».": "Choose an empty project folder and click “Jetzt installieren” (Install now).",
+  "Der Dienst startet mit Windows. Solange der Server läuft, kann dein Büro-PC ausgeschaltet bleiben.": "The service starts with Windows. Your office PC can stay off while the server is running.",
+  "Serveranmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.": "Server sign-in failed. Check the username and password in Windows setup.",
+  "Das Serverkonto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.": "The server account is locked or has expired. Check the account on the server.",
+  "Windows konnte die Serveranmeldung nicht starten. Konto im Windows-Setup prüfen.": "Windows could not start server sign-in. Check the account in Windows setup.",
+  "Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den Netzwerkzugang zu ändern. Die Kopplung bleibt erhalten.": "Open on the connected computer to update the connector or change network credentials. The pairing stays in place.",
+  "Ein Projektordner von der Offerte bis zur Übergabe": "One project folder from quotation to handover",
+  "SchaltBase erstellt die Ordner nach eurer Vorlage und legt die PDFs automatisch ab. Wird die Offerte zum Auftrag, wandert der ganze Ordner samt Dateien in die Auftragsablage.": "SchaltBase creates folders from your template and saves PDFs automatically. When a quotation becomes an order, the entire folder and its files move to the orders directory.",
+  "In der Cloud meldest du dich an und wählst den Ordner. Auf eurem Windows-Server richtest du den Connector einmal ein. Danach kannst du auch vom Handy zugreifen, wenn dein Büro-PC ausgeschaltet ist.": "For cloud storage, sign in and choose a folder. On your Windows server, set up the connector once. You can then access your files from your phone even when your office PC is off.",
+  "Im Auftrag siehst du, welche Nachweise pro Anlage noch fehlen. Du kannst sie direkt ausfüllen und unterschreiben.": "The order shows which certificates are missing for each installation. You can fill them in and sign them right there.",
+  "Auf PC, Tablet und Handy nutzt du SchaltBase direkt im Browser. Für detaillierte Schemazeichnungen empfehlen wir einen grossen Bildschirm und eine Maus.": "Use SchaltBase in your browser on a PC, tablet or phone. We recommend a large screen and a mouse for detailed schematics.",
+  "Für OneDrive oder SharePoint verbindet der Firmenadmin ein Konto mit Schreibrechten. Für Windows Server öffnest du das Setup direkt auf dem Server, gibst den Einmalcode ein und wählst einen leeren Projektordner. Der Dienst läuft im Hintergrund, solange der Server eingeschaltet ist.": "For OneDrive or SharePoint, the company administrator connects an account with write access. For Windows Server, open the installer on the server, enter the one-time code and choose an empty project folder. The service runs in the background while the server is on."
 }

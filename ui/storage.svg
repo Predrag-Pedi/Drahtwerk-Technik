@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="microsoft" viewBox="0 0 40 40">
+    <circle cx="22" cy="17" r="12" fill="#114fbc"/>
+    <path d="M2 22a10 10 0 0 1 15-8.65L34 23 9 31a10 10 0 0 1-7-9Z" fill="#147ee2"/>
+    <path d="M8 31.2 27 18a8 8 0 1 1 3.5 15H12a10 10 0 0 1-4-1.8Z" fill="#39baff"/>
+    <path d="m8 31.2 14.8-10.3L36 29.2A8 8 0 0 1 30.5 33H12a10 10 0 0 1-4-1.8Z" fill="#078bd9"/>
+  </symbol>
+  <symbol id="sharepoint" viewBox="0 0 40 40">
+    <circle cx="21" cy="13" r="11" fill="#047970"/>
+    <circle cx="29" cy="23" r="10" fill="#11b6af"/>
+    <circle cx="20" cy="30" r="8" fill="#44d9c1"/>
+    <rect x="2" y="11" width="20" height="20" rx="3" fill="#057e80"/>
+    <path d="M15.6 16.7c-3.4-1.6-7.1-.8-7.1 1.6 0 3.5 7.3 2.2 7.3 5.3 0 2.7-4 3.5-7.4 1.7" stroke="white" stroke-width="2.4" fill="none"/>
+  </symbol>
+  <symbol id="local" viewBox="0 0 40 40">
+    <path fill="#1b94ed" d="M4 4h15v15H4zm17 0h15v15H21zM4 21h15v15H4zm17 0h15v15H21z"/>
+  </symbol>
+  <symbol id="google" viewBox="0 0 40 40">
+    <path d="M14 4h12L8 35 2 25Z" fill="#0f9d58"/>
+    <path d="M14 4h12l12 21H26Z" fill="#fbbc04"/>
+    <path d="M2 25h36l-6 10H8Z" fill="#4285f4"/>
+    <path d="M14 4h12l-6 10Z" fill="#ea4335"/>
+    <path d="M2 25h12L8 35Z" fill="#126ab7"/>
+    <path d="M26 25h12l-6 10Z" fill="#e94335"/>
+  </symbol>
+</svg>

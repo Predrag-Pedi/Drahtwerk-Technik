@@ -1,11 +1,10 @@
-import {downloadServer,downloadServerUpdate,projectDirectory} from './server-setup.mjs';
-import {installConnector,connectorStatus,serverDialog} from './connector-ui.mjs';
+import {downloadServerUpdate} from './server-setup.mjs';
+import {storageSetup,connectorStatus} from './connector-ui.mjs';
 import {api} from './client.mjs';
 import {defaults,folderLabels,scopeKeys,baseKeys,editableTemplate,editDirectory,parentOf,sample,folderPlan,validateTemplate} from './filing-model.mjs';
 import {confirmMessage} from '../ui/locale-text.mjs';
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const providers={sharepoint:'SharePoint',microsoft:'OneDrive',google:'Google Drive',local:'Firmenserver'};
 const names={...folderLabels,offerBase:'Offerten',orderBase:'Aufträge',reportBase:'Rapporte ohne Auftrag',cancelledBase:'Stornierte Offerten',plant:'Anlagenordner'};
 const post=(action,fields)=>api('/company/filing',{method:'POST',body:{action,...fields}});
 const treeIcon='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/></svg>';
@@ -46,7 +45,7 @@ export async function mountFiling(el){
  <section class="card filing-preview"><div class="filing-row"><h2>Vorschau</h2><select aria-label="Vorschau" data-preview><option value="order">Auftrag</option><option value="offer">Offerte</option><option value="cancelled">Archiv</option><option value="report">Regierapport</option></select></div>
  <div class="filing-tree" data-tree></div><small>Bei der Auftragserstellung zieht der Offertordner mit allen Dateien um. SchaltBase legt den aktuellen PDF-Entwurf automatisch ab.</small></section></div>`;
  let template,baseline,scope='project';
- let settings,provider='sharepoint',picker,busy=false,pair,pollTimer;
+ let settings,provider='microsoft',picker,busy=false,pair,pollTimer;
  const probeOK='Verbindung und Schreibzugriff erfolgreich geprüft.';
  let showingProbeOK=false;
  const message=(err='',section='message')=>{
@@ -94,10 +93,22 @@ export async function mountFiling(el){
    return;
   }
   const {path,online,waiting,failed}=settings;
-  const setup=`<div class="filing-row"><label>Speicher wählen<select data-provider>${Object.entries(providers).map(([k,v])=>`<option value="${k}" ${k===provider?'selected':''}>${v}</option>`).join('')}</select></label>
-  ${provider==='sharepoint'?'<label>SharePoint-Website<input type="url" placeholder="https://firma.sharepoint.com/sites/Projekte" data-site></label>':''}
-  ${provider==='local'?'':'<button type="button" class="primary" data-op="begin" '+(!settings.available[provider]?'disabled':'')+'>Anmelden & Ordner wählen</button>'}</div>
-  ${provider==='local'?installConnector(settings,pair):!settings.available[provider]?'<p class="filing-note">Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.</p>':'<p>Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.</p>'}`;
+  if(!picker&&!settings.provider){
+   connection.innerHTML=storageSetup(settings,provider,pair);
+   const select=key=>connection.querySelector('[data-provider][value="'+key+'"]');
+   for(const input of connection.querySelectorAll('[data-provider]'))input.onchange=async()=>{
+    if(busy){select(provider).checked=true;return;}
+    if(pair){
+     busy=true;
+     try{settings=await post('cancelPair',{expires:pair.expires});pair=null;}
+     catch(err){message(err);select(provider).checked=true;return;}
+     finally{busy=false;}
+    }
+    message();provider=input.value;showConnection();
+    select(provider)?.focus({preventScroll:true});
+   };
+   return;
+  }
   const agent=`<details ${settings.key||!online?'open':''}><summary>Ordnerdienst einrichten</summary>
    <p>Installiere Node.js 24 auf dem Firmenrechner. Lege einen eigenen Ordner an und richte den Dienst mit den folgenden Umgebungsvariablen ein.</p>
    <p><code>SCHALTBASE_ORDNER</code> · Vollständiger Ordnerpfad<br><code>SCHALTBASE_SCHLUESSEL</code> · Geheimer Dienstschlüssel</p>
@@ -109,19 +120,8 @@ export async function mountFiling(el){
    <button type="button" data-op="disconnect">Verbindung trennen</button></div>${settings.provider==='local'?agent:''}`;
   $('[data-connection]').innerHTML=`<details ${picker||!settings.provider||settings.key||failed||settings.provider==='local'&&!online?'open':''}><summary>Speicherort ${settings.provider?`<span translate="no">${esc(path)}</span><span class="filing-badge">${settings.provider==='local'?(online?'Ordnerdienst verbunden':'Warte auf Ordnerdienst'):'Ordner ausgewählt'}</span>`:''}</summary>${picker?
     `<strong translate="no">${esc(picker.path)}</strong><div class="filing-picker">${picker.names.map((x,i)=>`<button type="button" data-op="open" data-index="${i}" translate="no">${treeIcon} ${esc(x)}</button>`).join('')||'Keine Unterordner'}</div>
-    <div class="filing-row">${picker.back?'<button type="button" data-op="up">Zurück</button>':''}<button type="button" data-op="cancel">Abbrechen</button>${picker.canBind?'<button type="button" class="primary" data-op="bind">Diesen Ordner verwenden</button>':''}</div>`:settings.provider?active:setup}
+    <div class="filing-row">${picker.back?'<button type="button" data-op="up">Zurück</button>':''}<button type="button" data-op="cancel">Abbrechen</button>${picker.canBind?'<button type="button" class="primary" data-op="bind">Diesen Ordner verwenden</button>':''}</div>`:active}
     <small>Verwende einen eigenen Ordner für diesen Betrieb. Mitarbeitende greifen mit ihren Werkzeugrechten über die Firmenverbindung darauf zu. Externe Dateien bleiben beim Trennen erhalten.</small></details>`;
-  if($('[data-provider]'))$('[data-provider]').onchange=async e=>{
-   const next=e.target.value;
-   if(busy){e.target.value=provider;return;}
-   if(pair){
-    busy=true;
-    try{settings=await post('cancelPair',{expires:pair.expires});pair=null;}
-    catch(err){message(err);e.target.value=provider;return;}
-    finally{busy=false;}
-   }
-   message();provider=next;showConnection();
-  };
  }
  const dirty=()=>JSON.stringify(template)!==baseline;
  function preview(){
@@ -232,33 +232,6 @@ export async function mountFiling(el){
   else folderForm();
  };
 
- function openServer(){
-  const modal=document.createElement('dialog');
-  modal.className='filing-dialog nas-dialog';
-  modal.setAttribute('aria-labelledby','serverTitle');
-  modal.innerHTML=serverDialog(!!settings.device);
-  el.append(modal);
-  modal.onclose=()=>modal.remove();
-  modal.querySelector('[data-op="closeServer"]').onclick=e=>{e.stopPropagation();if(!busy)modal.close();};
-  modal.oncancel=e=>{if(busy)e.preventDefault();};
-  modal.querySelector('form').onsubmit=async e=>{
-   e.preventDefault();
-   if(busy)return;
-   const submit=modal.querySelector('[type="submit"]'),error=modal.querySelector('[data-server-error]');
-   busy=true;submit.disabled=true;error.textContent='';
-   try{
-    const dir=projectDirectory(modal.querySelector('[data-project-dir]').value);
-    if(dirty())throw Error('Bitte zuerst die Ordnervorlage speichern.');
-    const pack=await post('serverSetup',{version:settings.version});
-    try{await downloadServer(dir,location.origin,pack);}
-    catch(e){await post('cancelPair',{expires:pack.expires});throw e;}
-    pair={server:true,expires:pack.expires};
-    modal.close();showConnection();
-   }catch(e){error.textContent=e.message;}
-   finally{busy=false;submit.disabled=false;}
-  };
-  modal.showModal();
- }
  el.onclick=async e=>{
   const btn=e.target.closest('[data-op]');if(!btn||busy||!settings)return;
   // Keep the native file download independent of pairing. A second download
@@ -266,11 +239,10 @@ export async function mountFiling(el){
   const download=btn.dataset.op==='download';
   if(download&&(pair&&pair.expires>Date.now()||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented))return;
   const action=download?'pair':btn.dataset.op;
-  if((action==='save'||action==='begin'||action==='pair'||action==='openServer')&&!finishName())return;
+  if((action==='save'||action==='begin'||action==='pair')&&!finishName())return;
   busy=true;btn.disabled=true;message();
   try{
    const version=settings.version;
-   if(action==='openServer'){openServer();return;}
    if(action==='serverUpdate'){
     await downloadServerUpdate(await post('serverUpdate',{version}));
     message('Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.');

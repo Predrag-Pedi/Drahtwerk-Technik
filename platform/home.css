@@ -399,6 +399,9 @@ button.button[data-demo-request]{font-family:inherit;border:0;cursor:pointer}
 .sample-docs {display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:7%;border-top:1px solid var(--line);margin-top:44px;padding-top:42px}
 .sample-intro h3 {font-size:clamp(26px,2.5vw,36px)}
 .sample-intro p:not(.eyebrow) {color:var(--muted);margin:15px 0;line-height:1.6;max-width:52ch}
+.sample-stores {display:flex;flex-wrap:wrap;gap:12px 22px;padding:0;margin:21px 0;list-style:none}
+.sample-stores li:not([hidden]) {display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700}
+.sample-stores svg {width:26px;height:26px}
 .sample-files {min-width:0;background:var(--theme-panel,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 36px #274c7a0d;--inset:20px}
 .sample-heading {display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:16px var(--inset);font-size:17px}
 .sample-heading span {font-size:13px;font-weight:600;background:var(--theme-blue-soft,#e9f1ff);color:var(--blue);padding:4px 9px;border-radius:6px}

@@ -6,15 +6,17 @@ Die [Anleitung für Firmen](PROJEKTABLAGE.md#firmenserver-mit-windows-x64) erkl�
 
 Bei `APP_ORIGIN=https://schaltbase.ch` steht das Paket nach dem Einspielen der Änderungen und dem Neustart der Webanwendung zur Verfügung. Der Server entpackt es einmal beim Start und prüft SHA-256 und die Ed25519-Signatur. Der direkte Download unter `/api/connector/SchaltBase-Setup.exe` liefert die geprüfte EXE. Der Einmalcode entsteht getrennt davon im angemeldeten Firmenportal. Andere Hosts erhalten dieses Paket nicht.
 
-Das mitgelieferte Paket 1.1.0 hat noch kein öffentlich vertrauenswürdiges Windows-Zertifikat. Windows kann vor einem unbekannten Herausgeber warnen. Vor der Kundenfreigabe die Windows-Abnahme unten durchführen und für die Verteilung möglichst mit Authenticode signieren. Automatische Updates sind in diesem Paket ausgeschaltet.
+Das mitgelieferte Paket 1.1.1 hat noch kein öffentlich vertrauenswürdiges Windows-Zertifikat. Windows kann vor einem unbekannten Herausgeber warnen. Vor der Kundenfreigabe die Windows-Abnahme unten durchführen und für die Verteilung möglichst mit Authenticode signieren. Automatische Updates sind in diesem Paket ausgeschaltet.
 
-Die EXE von Version 1.1.0 wurde mit Go 1.26.12 und rsrc 0.10.2 unter Linux x64 gebaut. Zur unabhängigen Prüfung in einer separaten Arbeitskopie mit derselben Toolchain ohne gesetzte Signier-Variablen `node tools/build-connector.mjs --bundle` ausführen. Die SHA-256-Prüfsumme von `runtime/connector-bundle/SchaltBase-Setup.exe` muss der ursprünglichen Prüfsumme in `connector/bundle/release.json` entsprechen. Bei einem Neubau mit einem Einmalschlüssel ändern sich Signatur und öffentlicher Schlüssel.
+Die EXE von Version 1.1.1 wurde mit Go 1.26.12 und rsrc 0.10.2 unter Linux x64 gebaut. Zur unabhängigen Prüfung in einer separaten Arbeitskopie mit derselben Toolchain ohne gesetzte Signier-Variablen `node tools/build-connector.mjs --bundle` ausführen. Die SHA-256-Prüfsumme von `runtime/connector-bundle/SchaltBase-Setup.exe` muss der ursprünglichen Prüfsumme in `connector/bundle/release.json` entsprechen. Bei einem Neubau mit einem Einmalschlüssel ändern sich Signatur und öffentlicher Schlüssel.
 
 Für eine neue mitgelieferte Version `node tools/build-connector.mjs --bundle` auf dem Build-Rechner ausführen. Das Paket in `connector/bundle/` und den öffentlichen Prüfschlüssel in `server/connector-key.mjs` gemeinsam prüfen und übernehmen. Ohne `SCHALTBASE_SIGNING_KEY_FILE` wird ein einmaliger Schlüssel im Arbeitsspeicher erzeugt und kein automatischer Updater eingerichtet. Für fortlaufende Updates vor der ersten Kundeninstallation einen langfristigen Schlüssel wie unten beschrieben verwenden. Eine bereits ohne Updater installierte Version benötigt dazu eine Neuinstallation.
 
 Ist `SCHALTBASE_CONNECTOR_PUBLIC_KEY` auf dem Server gesetzt, hat ausschliesslich das separat bereitgestellte Paket in `runtime/connector/` Vorrang. Ein fehlendes oder ungültiges Paket sperrt den Download in diesem Fall. Den privaten Schlüssel nie auf dem Webserver ablegen.
 
-## Windows-Dienst und NAS ab 1.1.0
+## Windows-Dienst und Netzwerkordner
+
+Ab 1.1.1 öffnet sich die Codeeingabe direkt. Nach der Wahl eines lokalen Ordners zeigt der Assistent sofort die Zusammenfassung. Der Benutzer bestätigt die Installation ausdrücklich. Netzwerkpfade und erkannte Laufwerke sind unter **Netzwerkordner verwenden** erreichbar.
 
 Vor der UAC-Abfrage ermittelt der Assistent SMB-Laufwerke mit `WNetGetConnectionW` und den gespeicherten Zuordnungen des Benutzers. Nur validierte Laufwerksbuchstaben und Netzwerkpfade dienen der Auswahl. Der Dienst verwendet den vollständigen UNC-Pfad und prüft bei jedem Öffnen die beim Einrichten gespeicherte Ordnerkennung.
 

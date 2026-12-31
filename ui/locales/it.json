@@ -6054,5 +6054,21 @@
   "Container stoppen, ZIP im Installationsordner entpacken und denselben Container starten. Die Kopplung bleibt erhalten.": "Arresta il container, estrai lo ZIP nella cartella di installazione e avvia lo stesso container. L’associazione viene mantenuta.",
   "Die Anleitung im ZIP erklärt die Ordnerprüfung nach einem Neustart. Den Ordner «privat» unverändert lassen.": "La guida nello ZIP spiega come verificare la cartella dopo un riavvio. Lascia invariata la cartella «privat».",
   "Status unbekannt": "Stato sconosciuto",
-  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "Verifica dello stato non riuscita. Il portale riproverà automaticamente."
+  "Die Statusabfrage ist fehlgeschlagen. Das Portal versucht es automatisch erneut.": "Verifica dello stato non riuscita. Il portale riproverà automaticamente.",
+  "Setup für Windows herunterladen": "Scarica il programma di installazione per Windows",
+  "Setup schon vorhanden? Code erstellen": "Hai già scaricato il programma? Genera un codice",
+  "Öffne das Setup auf dem Windows-Server mit Administratorrechten.": "Apri il programma sul server Windows con i diritti di amministratore.",
+  "Füge den Einmalcode aus dem Firmenportal ein.": "Incolla il codice monouso del portale aziendale.",
+  "Wähle einen leeren Projektordner und klicke auf «Jetzt installieren».": "Scegli una cartella di progetto vuota e fai clic su «Jetzt installieren» (Installa ora).",
+  "Der Dienst startet mit Windows. Solange der Server läuft, kann dein Büro-PC ausgeschaltet bleiben.": "Il servizio si avvia con Windows. Finché il server è attivo, il PC dell’ufficio può rimanere spento.",
+  "Serveranmeldung fehlgeschlagen. Benutzername und Passwort im Windows-Setup prüfen.": "Accesso al server non riuscito. Verifica il nome utente e la password nel programma di installazione per Windows.",
+  "Das Serverkonto ist gesperrt oder abgelaufen. Bitte auf dem Server prüfen.": "L’account del server è bloccato o scaduto. Verificalo sul server.",
+  "Windows konnte die Serveranmeldung nicht starten. Konto im Windows-Setup prüfen.": "Windows non ha potuto avviare l’accesso al server. Verifica l’account nel programma di installazione per Windows.",
+  "Auf dem verbundenen Rechner öffnen, um den Connector zu aktualisieren oder den Netzwerkzugang zu ändern. Die Kopplung bleibt erhalten.": "Apri sul computer collegato per aggiornare il connettore o modificare l’accesso alla rete. L’abbinamento rimane attivo.",
+  "Ein Projektordner von der Offerte bis zur Übergabe": "Una cartella di progetto dall’offerta alla consegna",
+  "SchaltBase erstellt die Ordner nach eurer Vorlage und legt die PDFs automatisch ab. Wird die Offerte zum Auftrag, wandert der ganze Ordner samt Dateien in die Auftragsablage.": "SchaltBase crea le cartelle secondo il vostro modello e salva automaticamente i PDF. Quando l’offerta diventa un ordine, l’intera cartella con tutti i file si sposta nell’archivio degli ordini.",
+  "In der Cloud meldest du dich an und wählst den Ordner. Auf eurem Windows-Server richtest du den Connector einmal ein. Danach kannst du auch vom Handy zugreifen, wenn dein Büro-PC ausgeschaltet ist.": "Per il cloud, accedi e scegli la cartella. Sul server Windows configura il connettore una sola volta. Potrai accedere ai file dal telefono anche quando il PC dell’ufficio è spento.",
+  "Im Auftrag siehst du, welche Nachweise pro Anlage noch fehlen. Du kannst sie direkt ausfüllen und unterschreiben.": "L’ordine indica quali certificati mancano per ogni impianto. Puoi compilarli e firmarli direttamente.",
+  "Auf PC, Tablet und Handy nutzt du SchaltBase direkt im Browser. Für detaillierte Schemazeichnungen empfehlen wir einen grossen Bildschirm und eine Maus.": "Usa SchaltBase direttamente nel browser su PC, tablet e telefono. Per gli schemi dettagliati consigliamo uno schermo grande e un mouse.",
+  "Für OneDrive oder SharePoint verbindet der Firmenadmin ein Konto mit Schreibrechten. Für Windows Server öffnest du das Setup direkt auf dem Server, gibst den Einmalcode ein und wählst einen leeren Projektordner. Der Dienst läuft im Hintergrund, solange der Server eingeschaltet ist.": "Per OneDrive o SharePoint, l’amministratore aziendale collega un account con diritti di scrittura. Per Windows Server, apri il programma di installazione sul server, inserisci il codice monouso e scegli una cartella di progetto vuota. Il servizio funziona in background finché il server è acceso."
 }

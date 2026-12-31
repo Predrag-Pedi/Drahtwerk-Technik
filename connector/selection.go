@@ -18,7 +18,7 @@ func localLogin(a action, existing login) (login, error) {
 	case "nas":
 		l := login{strings.TrimSpace(a.User), a.Password}
 		if l.User == "" || l.Password == "" {
-			return login{}, errors.New("Bitte Benutzername und Passwort für das NAS eingeben.")
+			return login{}, errors.New("Bitte Benutzername und Passwort für den Server eingeben.")
 		}
 		return l, validateLogin(l)
 	default:
