@@ -7,7 +7,7 @@
 | SharePoint | SchaltBase registriert eine Microsoft-App. Die Firma wählt Website, Dokumentbibliothek und Projektordner. | Ein Konto mit Schreibrechten auf die Bibliothek. Für gemeinsam genutzte Unterlagen in Microsoft 365 empfohlen. |
 | OneDrive | Dieselbe Microsoft-App. Die Firma wählt einen OneDrive-Ordner. | Das verbundene Konto muss aktiv bleiben, auch wenn Personal wechselt. |
 | Windows Server | Der Firmenadmin installiert den SchaltBase Connector einmal direkt auf dem Server und wählt einen leeren Ordner. | Windows x64 mit grafischer Oberfläche und Administratorrechten für die Installation. Der Server braucht ausgehenden HTTPS-Zugriff und muss eingeschaltet bleiben. |
-| Google Drive (nach Einrichtung) | Der Betreiber richtet den Google-Zugang ein. Die Firma wählt «Meine Ablage» oder eine geteilte Ablage und den Ordner. | Ein Konto mit Rechten zum Erstellen, Aktualisieren und Verschieben in dieser Ablage. |
+| Google Drive (nur für Tests) | Der Entwickler schaltet den Betrieb und das Google-Testkonto [getrennt frei](CLOUD-ANMELDUNG.md#google-drive-im-testbetrieb). Die Firma wählt «Meine Ablage» oder eine geteilte Ablage und den Ordner. | Ein Testkonto mit Schreibrechten. Nach sieben Tagen ist im Google-Testmodus eine neue Anmeldung nötig. |
 
 Pro Betrieb ist eine Verbindung aktiv. Für Cloud-Zugriff aus SchaltBase genügt nach der Einrichtung das SchaltBase-Konto mit den jeweiligen Werkzeugrechten. Die Firma entscheidet damit, welchen Mitarbeitenden sie über die gemeinsame Verbindung Zugriff gibt. Beim direkten Öffnen in SharePoint, OneDrive, Google Drive oder auf dem Netzlaufwerk gelten weiterhin die dortigen Berechtigungen.
 

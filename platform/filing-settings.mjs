@@ -97,7 +97,14 @@ export async function mountFiling(el){
    return;
   }
   const {path,online,waiting,failed}=settings;
+  if(settings.paused){
+   connection.innerHTML=`<h2>Testablage pausiert</h2>
+    <p>Diese Ablage ist nicht mehr freigeschaltet. Für einen anderen Speicherort zuerst die Verbindung trennen. Externe Dateien bleiben erhalten.</p>
+    <button type="button" data-op="disconnect">Verbindung trennen</button>`;
+   return;
+  }
   if(!picker&&!settings.provider){
+   if(provider==='google'&&!settings.available.google)provider='microsoft';
    connection.innerHTML=storageSetup(settings,provider,pair);
    const select=key=>connection.querySelector('[data-provider][value="'+key+'"]');
    for(const input of connection.querySelectorAll('[data-provider]'))input.onchange=async()=>{

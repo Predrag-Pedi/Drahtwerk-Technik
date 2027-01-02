@@ -183,7 +183,8 @@ test('Graph and Google listing follows pagination, skips shortcuts and supports 
 test('OAuth selects a subfolder, binds only to originating session and company, and never returns refresh tokens to browser',async t=>{
  const env={SCHALTBASE_DRIVE_KEY:Buffer.alloc(32,1).toString('base64'),SCHALTBASE_MICROSOFT_CLIENT_ID:'app',SCHALTBASE_MICROSOFT_CLIENT_SECRET:'value',SCHALTBASE_GOOGLE_CLIENT_ID:'app',SCHALTBASE_GOOGLE_CLIENT_SECRET:'value'};
  const s={hash:'session',company:{id:'c'}};
- const broker=cloudBroker('https://example.org',env);
+ let permitted=true;
+ const broker=cloudBroker('https://example.org',env,()=>permitted);
  assert.throws(()=>broker.begin(s,'sharepoint','https://example.com/sites/demo'));
  const folder={id:'project',name:'Ablage',folder:{}};
  t.mock.method(globalThis,'fetch',async url=>{
@@ -224,5 +225,10 @@ test('OAuth selects a subfolder, binds only to originating session and company, 
   await assert.rejects(broker.connect({...bound,company_id:'other'},()=>{}));
   const drive=await broker.connect({...bound,company_id:'c'},()=>{});
   assert.equal((await drive({op:'list',dir:'project'}))[0].name,'Ablage');
+  if(provider==='google'){
+   permitted=false;
+   await assert.rejects(drive({op:'list',dir:'project'}),{status:403});
+   await assert.rejects(broker.connect({...bound,company_id:'c'},()=>{}),{status:403});
+  }
  }
 });

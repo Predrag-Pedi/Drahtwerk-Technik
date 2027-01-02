@@ -139,7 +139,7 @@ export function recycleService({db,clock,json,body,requireArea,freshSession,rest
      if(val.number&&['customers','reports','orders'].includes(area)&&db.prepare("SELECT 1 FROM records WHERE company_id=? AND area=? AND data->>'$.number'=? COLLATE NOCASE").get(c,area,val.number))
       fail(409,'Diese Nummer ist bereits vergeben.');
      saveTrackedRecord(db,writer,clock,area,id,null,val,row.data,row.revision+1,id);
-     if(area==='orders'&&!writer.support&&db.prepare('SELECT 1 FROM filing WHERE company_id=? AND provider IS NOT NULL').get(c)){
+     if(area==='orders'&&!writer.support&&db.prepare('SELECT 1 FROM active_filing WHERE company_id=? AND provider IS NOT NULL').get(c)){
       const drawings=db.prepare("SELECT id FROM records WHERE company_id=? AND area='cad' AND data->>'$.orderId'=?").all(c,id);
       for(const drawing of drawings)scheduleFiling(db,c,'cad',drawing.id,3500);
      }

@@ -35,6 +35,8 @@ test('new storage connections show the enabled cloud options and one Windows set
  assert.match(storageSetup(settings,'local',{server:true,expires:Date.now()+5000}),/data-op="cancelPair"/);
  settings.available.google=true;
  assert.match(storageSetup(settings,'google'),/Google Drive/);
+ assert.match(storageSetup(settings,'google'),/Google-Testkonten/);
+ assert.doesNotMatch(storageSetup(settings,'microsoft'),/Google-Testkonten/);
  const active=connectorStatus({...settings,device:{version:'1.1.1',host:'Windows',folder:'Projekte'},online:true,waiting:0,failed:0});
  assert.doesNotMatch(active,/NAS|Linux|openServer|serverUpdate/);
 });

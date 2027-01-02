@@ -58,7 +58,7 @@ export async function proofFiles({db,s,req,method,id,file,record,body,freshSessi
   const current=freshSession(req,s),data=order(current);
   if(current.support||current.company.id!==company)fail(403,'Keine Berechtigung für diese Aktion.');
   if(!data.plants.some(p=>p.id===b.plantId))fail(404,'Anlage nicht gefunden.');
-  if(db.prepare('SELECT 1 FROM filing WHERE company_id=? AND provider IS NOT NULL').get(company))
+  if(db.prepare('SELECT 1 FROM active_filing WHERE company_id=? AND provider IS NOT NULL').get(company))
    fail(409,'Die Projektablage ist aktiv. Bitte das Prüfprotokoll im externen Anlagenordner ablegen.');
   addProofFile(db,company,id,b.plantId,{kind:'protocol',version:null,name,at:new Date(clock()).toISOString(),pdf});
   audit(db,s.user.id,company,'order.protocolAdded',id);

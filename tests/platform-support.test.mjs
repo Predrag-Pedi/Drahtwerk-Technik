@@ -39,6 +39,14 @@ async function fixture(t){
  return {db,auth,request,poll,select,send,action,refresh,approved,entered,paused,advance,login};
 }
 
+test('a support session cannot grant access to Google Drive tests',async t=>{
+ const f=await fixture(t);
+ await f.entered();
+ assert.equal((await f.request('/api/admin')).data.googleDriveTests,undefined);
+ assert.equal((await f.request('/api/admin/companies/alpha/google-drive','PATCH',{enabled:true})).status,403);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM google_drive_tests').get().n,0);
+});
+
 test('opening a business and legacy selected sessions never unlock its tools without consent',async t=>{
  const f=await fixture(t);f.db.prepare('INSERT INTO records VALUES (?,?,?,?,?,?,?)').run('alpha','reports','secret',JSON.stringify({customer:'Confidential'}),1,'member','now');
  await f.select();const session=(await f.refresh()).data;assert.equal(session.company.id,'developer-dev');assert.equal(session.managementCompany.id,'alpha');assert.equal(session.support,null);

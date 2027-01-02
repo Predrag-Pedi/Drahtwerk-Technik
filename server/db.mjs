@@ -29,6 +29,16 @@ export function openDatabase(path){
   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,template TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,
   provider TEXT,secret TEXT,root TEXT,drive TEXT,path TEXT,connector TEXT);
  CREATE UNIQUE INDEX IF NOT EXISTS filing_agent ON filing(secret) WHERE provider='local';
+ -- Keep developer grants separate from editable company profiles and licences.
+ CREATE TABLE IF NOT EXISTS google_drive_tests(
+  company_id TEXT PRIMARY KEY NOT NULL REFERENCES companies(id) ON DELETE CASCADE);
+ CREATE TEMP VIEW google_drive_access AS
+  SELECT id AS company_id FROM companies
+  WHERE id IN (SELECT company_id FROM google_drive_tests) OR json_type(data,'$.internalWorkspace')='true';
+ -- Pausing a test preserves its binding. Only management can see a paused row.
+ CREATE TEMP VIEW active_filing AS
+  SELECT * FROM filing f WHERE provider IS NOT 'google'
+   OR EXISTS (SELECT 1 FROM google_drive_access a WHERE a.company_id=f.company_id);
  CREATE TABLE IF NOT EXISTS filing_sync(
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,connector TEXT NOT NULL,
   completed INTEGER NOT NULL,PRIMARY KEY(company_id,connector));

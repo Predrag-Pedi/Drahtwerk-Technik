@@ -71,7 +71,7 @@ test('the public company information is linked from every example and the login'
   assert.match(home,/<section class="faq"[\s\S]*?<details[\s\S]*?data-demo-request/);
 });
 
-test('the homepage offers Windows Server alongside Microsoft storage and only shows configured Google Drive', async t => {
+test('the homepage only advertises Microsoft storage and Windows Server even with Google Drive configured', async t => {
   const db = openDatabase(':memory:');
   const previous = process.env;
   process.env = {...previous,SCHALTBASE_DRIVE_KEY:Buffer.alloc(32,1).toString('base64'),
@@ -92,9 +92,9 @@ test('the homepage offers Windows Server alongside Microsoft storage and only sh
   const initial=await page();
   assert.match(initial,/OneDrive[\s\S]*SharePoint[\s\S]*Windows Server/);
   assert.doesNotMatch(initial,/\bNAS\b|Synology|Docker Compose/);
-  assert.match(initial,/<li hidden data-google-drive>/);
+  assert.doesNotMatch(initial,/Google Drive|data-google-drive|storage\.svg#google/);
   process.env.SCHALTBASE_GOOGLE_CLIENT_SECRET='local-test';
-  assert.match(await page(),/<li data-google-drive>/);
+  assert.doesNotMatch(await page(),/Google Drive|data-google-drive|storage\.svg#google/);
 });
 
 test('public pages and assets are accessible while tool applications require a login', async t => {

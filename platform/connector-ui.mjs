@@ -28,7 +28,10 @@ export function storageSetup(settings,provider,pair){
  const cloud=`<div class="filing-row cloud-setup">
   ${provider==='sharepoint'?'<label>SharePoint-Website<input type="url" placeholder="https://firma.sharepoint.com/sites/Projekte" data-site></label>':''}
   <button type="button" class="primary" data-op="begin" ${settings.available[provider]?'':'disabled'}>Anmelden &amp; Ordner wählen</button>
-  <small>${settings.available[provider]?'Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.':'Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.'}</small>
+  <small>
+   ${provider==='google'&&settings.available.google?'<strong>Nur für freigeschaltete Google-Testkonten. Nach sieben Tagen ist eine neue Anmeldung nötig.</strong><br>':''}
+   ${settings.available[provider]?'Die Anmeldung kann Zugriff auf weitere Dateien gewähren. Verwende ein eigenes Konto, das nur den vorgesehenen Projektbereich bearbeiten darf.':'Die Cloud-Anmeldung für diesen Anbieter muss zuerst durch den SchaltBase-Betreiber eingerichtet werden.'}
+  </small>
  </div>`;
  return `<div class="storage-setup">
   <h2 id="storage-title">Speicherort</h2>

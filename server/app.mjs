@@ -162,7 +162,27 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      if(!res.destroyed)return json(res,page);
      return;
     }
-    if(path==='/api/admin'&&method==='GET'){requireRole(s,'developer');return json(res,{...(!s.support?{pendingDemos:demo.count()}:{}),pricing:currentPrices(db),subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),plans:[demoPlan,...db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data))],audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});}
+    if(path==='/api/admin'&&method==='GET'){
+     requireRole(s,'developer');
+     return json(res,{...(!s.support?{
+      pendingDemos:demo.count(),googleDriveConfigured:filing.googleDriveConfigured,
+      googleDriveTests:db.prepare('SELECT company_id FROM google_drive_tests').all().map(r=>r.company_id)
+     }:{}),pricing:currentPrices(db),
+      subscriptions:db.prepare('SELECT data FROM subscriptions').all().map(r=>JSON.parse(r.data)),
+      companies:db.prepare('SELECT data FROM companies').all().map(r=>JSON.parse(r.data)).filter(c=>!c.internalWorkspace),
+      users:db.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY email').all().map(publicUser),
+      plans:[demoPlan,...db.prepare('SELECT data FROM plans').all().map(r=>JSON.parse(r.data))],
+      audit:url.searchParams.get('audit')==='0'?[]:db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all(),
+      records:db.prepare('SELECT company_id,area,COUNT(*) count,SUM(length(CAST(data AS BLOB))) bytes FROM records GROUP BY company_id,area').all()});
+    }
+    const driveTest=path.match(/^\/api\/admin\/companies\/([^/]+)\/google-drive$/);
+    if(driveTest&&method==='PATCH'){
+     requireRole(s,'developer');
+     const b=await body(req,1024),current=freshSession(req,s);
+     requireRole(current,'developer');
+     if(current.support)fail(403,'Im Supportzugang nicht verfügbar.');
+     return json(res,filing.setGoogleTest(current.user.id,driveTest[1],b.enabled));
+    }
     if(path==='/api/admin/plans'&&method==='POST'){requireRole(s,'developer');const b=await body(req),id=b.id?text(b.id,60):randomUUID();if(!/^[a-zA-Z0-9-]+$/.test(id))fail(400,'Ungültige Paket-ID.');const p=plan(b,id);saveObject(db,'plans',p);audit(db,s.user.id,null,'plan.saved',id);return json(res,p);}
     if(path==='/api/admin/companies'&&method==='POST'){requireRole(s,'developer');const b=await body(req);requireRole(freshSession(req,s),'developer');const old=b.id?object(db,'companies',text(b.id,80)):null;if(b.id&&(!old||old.internalWorkspace))fail(404,'Betrieb nicht gefunden.');
      const c={id:old?.id||randomUUID(),name:text(b.name,200),startsOn:day(b.startsOn),endsOn:day(b.endsOn),
@@ -344,7 +364,6 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    let bytes=await readFile(file),type={'.html':'text/html; charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.pdf':'application/pdf','.ttf':'font/ttf','.webmanifest':'application/manifest+json','.txt':'text/plain'}[extname(file)]||'application/octet-stream';
    if(name.endsWith('.html')){
     let html=bytes.toString();
-    if(name==='home.html'&&filing.googleDriveAvailable)html=html.replace('hidden data-google-drive','data-google-drive');
     if(seo.isPublic(path)){res.setHeader('X-Robots-Tag','index, follow');html=html.replace(/<head>/i,'<head>'+seo.markup(path));}html=html.replace(/if\((['"]serviceWorker['"] in navigator|['"]serviceWorker['"]in navigator)/g,'if(!globalThis.__companyMode&&($1)').replaceAll('DRAHTWERK','SchaltBase').replaceAll('Drahtwerk','SchaltBase').replaceAll('TinLine','');html=html.replace(/<head>/i,()=>'<head>'+(s&&(module||tool||privatePage)?sessionMarkup(s):'')+'<script src="/platform/runtime.js"></script>'+(module||tool||privatePage?'<script type="module" src="/platform/shell.mjs"></script>':''));bytes=Buffer.from(html);}
    // The public brand favicon must not inherit the application's noindex rule.
    if(['platform/schaltbase-icon.png','platform/schaltbase-signatur.png'].includes(name)){

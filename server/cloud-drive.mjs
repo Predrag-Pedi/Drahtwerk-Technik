@@ -48,10 +48,11 @@ function entry(x){
  return {name:x.name,id:x.id,uid:x.id,folder:!!x.folder||x.mimeType===folderMime,
   size:Number(x.size||0),modified:x.lastModifiedDateTime||x.modifiedTime,etag:x.eTag};
 }
-export function cloudDrive(provider,access,driveId){
+export function cloudDrive(provider,access,driveId,checkAccess){
  const isGoogle=provider==='google',root=graph+'/drives/'+enc(driveId);
  const gApi=google+'/files',gOpt='supportsAllDrives=true&fields='+enc(googleFields);
  async function send(url,options={},binary=false){
+  checkAccess?.();
   return call(url,{...options,headers:{Authorization:'Bearer '+access,...options.headers}},binary);
  }
  const json=(method,value)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
@@ -95,6 +96,7 @@ export function cloudDrive(provider,access,driveId){
     method:uid?'PATCH':'POST',headers:{'Content-Type':'application/json','X-Upload-Content-Type':'application/octet-stream',
      'X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify(uid?{}:{name,parents:[dir]})
    },'upload');
+   checkAccess?.();
    return entry(await call(start,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:bytes}));
   }
   if(uid)return entry(await send(url+'/'+enc(id)+'?uploadType=media&'+gOpt,{method:'PATCH',body:bytes,headers:{'Content-Type':'application/octet-stream'}}));
@@ -106,7 +108,7 @@ export function cloudDrive(provider,access,driveId){
  };
 }
 
-export function cloudBroker(origin,env=process.env){
+export function cloudBroker(origin,env=process.env,googleAllowed=()=>false){
  const flows=new Map(),cache=new Map();
  const callback=origin+'/api/filing-return';
  const key=Buffer.from(env.SCHALTBASE_DRIVE_KEY||'','base64');
@@ -117,6 +119,9 @@ export function cloudBroker(origin,env=process.env){
  function enabled(provider){
   const c=credentials(provider);
   return ['microsoft','sharepoint','google'].includes(provider)&&key.length===32&&!!c.client_id&&!!c.client_secret;
+ }
+ function checkAccess(provider,company){
+  if(provider==='google'&&!googleAllowed(company))fail(403,'Diese Ablage ist für deinen Betrieb nicht freigeschaltet.');
  }
  function seal(company,provider,secret){
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
@@ -131,6 +136,7 @@ export function cloudBroker(origin,env=process.env){
   }catch{expired();}
  }
  function begin(s,provider,site){
+  checkAccess(provider,s.company.id);
   if(!enabled(provider))fail(409,'Die Cloud-Anmeldung ist für diesen Anbieter noch nicht eingerichtet.');
   let sitePath;
   if(provider==='sharepoint'){
@@ -152,6 +158,7 @@ export function cloudBroker(origin,env=process.env){
  function returned(url,res){
   const state=url.searchParams.get('state'),flow=flows.get(state);
   if(!flow||flow.expires<Date.now()||flow.returned)expired();
+  checkAccess(flow.provider,flow.company);
   flow.returned=true;
   flow.code=url.searchParams.get('code')||'';
   // Bounce through a same-site page: the existing session cookie stays SameSite=Strict.
@@ -167,14 +174,21 @@ export function cloudBroker(origin,env=process.env){
  async function select(s,{state,action,index}){
   const f=flows.get(state);
   if(!f||f.session!==s.hash||f.company!==s.company.id||f.expires<Date.now())expired();
+  // The server-side flow determines the provider, even if the client sends a different one.
+  function checkFlow(){
+   if(flows.get(state)!==f)expired();
+   checkAccess(f.provider,f.company);
+  }
+  checkFlow();
   const g=f.provider==='google';
   if(action==='finish'){
    if(!f.code)expired();
    const code=f.code;delete f.code;
    const t=await exchange(f.provider,{grant_type:'authorization_code',code,redirect_uri:callback,code_verifier:f.verifier});
+   checkFlow();
    if(!t.refresh_token)expired();
    f.access=t.access_token;f.secret=seal(s.company.id,f.provider,t.refresh_token);
-   const get=url=>call(url,{headers:{Authorization:'Bearer '+f.access}});
+   const get=url=>{checkFlow();return call(url,{headers:{Authorization:'Bearer '+f.access}});};
    if(f.sitePath){
     const site=await get(graph+f.sitePath);
     const drives=await get(graph+'/sites/'+enc(site.id)+'/drives');
@@ -209,19 +223,27 @@ export function cloudBroker(origin,env=process.env){
    flows.delete(state);
    return {provider:f.provider,root:at.id,drive:at.drive||'',secret:f.secret,path};
   }
-  f.choices=at.drives||(await cloudDrive(f.provider,f.access,at.drive)({op:'list',dir:at.id,folderOnly:true})).map(x=>({...x,drive:at.drive}));
+  f.choices=at.drives||(await cloudDrive(f.provider,f.access,at.drive,checkFlow)({op:'list',dir:at.id,folderOnly:true})).map(x=>({...x,drive:at.drive}));
+  checkFlow();
   return {state,path,canBind:!!at.id,back:f.stack.length>1,names:f.choices.map(x=>x.name)};
  }
  async function connect(config,update){
   const {provider,company_id:company,secret}=config;
+  const check=()=>checkAccess(provider,company);
+  check();
   if(!enabled(provider))expired();
   const hit=cache.get(company);
-  if(hit?.secret===secret&&Date.now()<hit.expires)return cloudDrive(provider,hit.access,config.drive);
+  if(hit?.secret===secret&&Date.now()<hit.expires)return cloudDrive(provider,hit.access,config.drive,check);
   const t=await exchange(provider,{grant_type:'refresh_token',refresh_token:unseal(company,provider,secret)});
   const next=t.refresh_token?seal(company,provider,t.refresh_token):secret;
   if(next!==secret)update(next);
-  cache.set(company,{secret:next,access:t.access_token,expires:Date.now()+Math.min(3000,Number(t.expires_in||3600)-90)*1000});
-  return cloudDrive(provider,t.access_token,config.drive);
+  check();
+  cache.set(company,{provider,secret:next,access:t.access_token,expires:Date.now()+Math.min(3000,Number(t.expires_in||3600)-90)*1000});
+  return cloudDrive(provider,t.access_token,config.drive,check);
  }
- return {enabled,begin,returned,select,connect,clear:company=>cache.delete(company)};
+ function clear(company,provider){
+  if(!provider||cache.get(company)?.provider===provider)cache.delete(company);
+  for(const [state,flow] of flows)if(flow.company===company&&(!provider||flow.provider===provider))flows.delete(state);
+ }
+ return {enabled,begin,returned,select,connect,clear};
 }
