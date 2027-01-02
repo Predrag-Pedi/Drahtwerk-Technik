@@ -55,7 +55,9 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
  }
  function offerTemplate(s){
   const config=settings(s.company.id).value.offer;
-  return {...config,closing:offerConditions(config.closing,s.company.profile?.documentLayout)};
+  const roundToFive=!!db.prepare(`SELECT 1 FROM bexio_connections WHERE company_id=? AND secret IS NOT NULL
+    AND json_extract(config,'$.rounding')='five'`).get(s.company.id);
+  return {...config,roundToFive,closing:offerConditions(config.closing,s.company.profile?.documentLayout)};
  }
  async function handle({req,res,path,method,s}){
   if(path.startsWith('/api/company/numbering/'))return numbering.handle({req,res,path,method,s});

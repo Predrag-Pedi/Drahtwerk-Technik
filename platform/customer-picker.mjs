@@ -15,7 +15,7 @@ export function attachCustomerPicker({customer,contact,apply,searchAllContacts=f
   input.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();close();return;}if(list.hidden)return;if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();index=Math.max(0,Math.min(matches.length-1,index+(e.key==='ArrowDown'?1:-1)));for(const [i,b]of [...list.children].entries())b.setAttribute('aria-selected',String(i===index));if(matches[index])input.setAttribute('aria-activedescendant',id+'-'+index);}if(e.key==='Enter'&&matches[index]){e.preventDefault();onPick(matches[index].value);close();}});
   input.addEventListener('blur',()=>setTimeout(close,180));
  }
- const choose=(record,person)=>{apply(customerSnapshot(record.value,person),person?.street?person:record.value);selected=record;};
+ const choose=(record,person)=>{apply(customerSnapshot(record.value,person),person?.street?person:record.value,record.id);selected=record;};
  suggest(customer,q=>records.filter(r=>!r.value.archived&&[r.value.name,r.value.number,r.value.city,r.value.street].join(' ').toLocaleLowerCase('de-CH').includes(q)).slice(0,12).map(r=>({value:r,label:[r.value.name,r.value.number,r.value.city].filter(Boolean).join(' · ')})),r=>choose(r));
  suggest(contact,q=>{
   const companies=selected?[selected]:searchAllContacts?records.filter(r=>!r.value.archived):[];

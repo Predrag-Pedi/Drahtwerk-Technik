@@ -32,7 +32,9 @@ export function totals(doc){
  const subtotal=round(plants.reduce((a,p)=>a+p.total,0)),discount=round(subtotal*doc.discount/100);
  const total=round(subtotal-discount),vatRate=doc.vatRate??8.1;
  if(!Number.isFinite(vatRate)||vatRate<0||vatRate>100)throw Error('MWST-Satz muss zwischen 0 und 100 % liegen.');
- const vat=round(total*vatRate/100);return {plants,subtotal,discount,total,vatRate,vat,gross:round(total+vat)};
+ const vat=round(total*vatRate/100),cents=Math.round(total*100)+Math.round(vat*100);
+ const adjustment=doc.roundToFive===true?Math.round(cents/5)*5-cents:0;
+ return {plants,subtotal,discount,total,vatRate,vat,rounding:adjustment/100,gross:(cents+adjustment)/100};
 }
 // Customer-facing amounts: distribute the discounted total in cents, keeping every subtotal consistent.
 export function offerPricing(doc){
@@ -70,7 +72,7 @@ export function offerText(doc,mode=true){
  s.items.forEach((i,ii)=>{const l=pricing.line(i);out.push(`${pi+1}.${si+1}.${ii+1} ${offerItemName(i)}\t${i.qty}\t${i.unit||'Stk.'}${mode==='detail'?'\t'+money(l.unit)+'\t'+money(l.total):''}`);});
  if(mode!=='plant')out.push(`Total ${s.name}: CHF ${money(t.plants[pi].parts[si].total)}`);});out.push('',`Total ${p.name}: CHF ${money(t.plants[pi].total)}`,'');});
  out.push('ZUSAMMENSTELLUNG');t.plants.forEach((p,i)=>out.push(`${i+1}. ${doc.plants[i].name}\tCHF ${money(p.total)}`));
- out.push(`Zwischentotal: CHF ${money(t.subtotal)}`);if(doc.discount&&!doc.hideDiscount)out.push(`Rabatt ${doc.discount} %: −CHF ${money(t.discount)}`);out.push(`${isOrder?'Auftragstotal':'Angebotstotal'} exkl. MWST: CHF ${money(t.total)}`,`Zzgl. MWST ${money(t.vatRate)} %: CHF ${money(t.vat)}`,`${isOrder?'Auftragstotal':'Angebotstotal'} inkl. MWST: CHF ${money(t.gross)}`,'',doc.closing);
+ out.push(`Zwischentotal: CHF ${money(t.subtotal)}`);if(doc.discount&&!doc.hideDiscount)out.push(`Rabatt ${doc.discount} %: −CHF ${money(t.discount)}`);out.push(`${isOrder?'Auftragstotal':'Angebotstotal'} exkl. MWST: CHF ${money(t.total)}`,`Zzgl. MWST ${money(t.vatRate)} %: CHF ${money(t.vat)}`,...(t.rounding?['5-Rappen-Rundung: CHF '+money(t.rounding)]:[]),`${isOrder?'Auftragstotal':'Angebotstotal'} inkl. MWST: CHF ${money(t.gross)}`,'',doc.closing);
  if(doc.customerMaterials?.length)out.push('ANGELIEFERTES MATERIAL · Vom Kunden bereitzustellen',...doc.customerMaterials.map(r=>`${r.qty} ${r.unit} · ${r.article} ${r.name}${r.notes?' · '+r.notes:''}`));
  return out.filter(x=>x!==undefined).join('\n').replace(/\n{3,}/g,'\n\n');
 }
@@ -100,7 +102,8 @@ export function validateOffer(raw){
  const num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?v:fail();
  if(!raw||!Array.isArray(raw.plants)||!raw.plants.length)fail();
  if(raw.hideDiscount!==undefined&&typeof raw.hideDiscount!=='boolean')fail();
- const d={id:uid(),customerMaterials:customerMaterials(raw.customerMaterials),hideDiscount:raw.hideDiscount===true,status:offerStatus(raw.status),outputMode:priceMode(raw.outputMode)};for(const k of ['number','customer','address','project','date','intro','closing'])d[k]=str(raw[k]);for(const k of ['markup','rate','discount'])d[k]=num(raw[k]);if(d.discount>100)fail();d.vatRate=raw.vatRate===undefined?8.1:num(raw.vatRate);if(d.vatRate>100)fail();for(const k of ['recipientAddress','validUntil','contact','customerNumber','customerEmail','customerPhone'])d[k]=raw[k]===undefined?'':str(raw[k]);
+ if(raw.roundToFive!==undefined&&typeof raw.roundToFive!=='boolean')fail();
+ const d={id:uid(),...(typeof raw.customerId==='string'&&/^[\w-]{1,120}$/.test(raw.customerId)?{customerId:raw.customerId}:{}),...(raw.roundToFive?{roundToFive:true}:{}),customerMaterials:customerMaterials(raw.customerMaterials),hideDiscount:raw.hideDiscount===true,status:offerStatus(raw.status),outputMode:priceMode(raw.outputMode)};for(const k of ['number','customer','address','project','date','intro','closing'])d[k]=str(raw[k]);for(const k of ['markup','rate','discount'])d[k]=num(raw[k]);if(d.discount>100)fail();d.vatRate=raw.vatRate===undefined?8.1:num(raw.vatRate);if(d.vatRate>100)fail();for(const k of ['recipientAddress','validUntil','contact','customerNumber','customerEmail','customerPhone'])d[k]=raw[k]===undefined?'':str(raw[k]);
  d.plants=raw.plants.map(p=>{const q={id:uid(),...(p.offerDescription!==undefined?{offerDescription:str(p.offerDescription)}:{})};for(const k of ['name','type','width','height','depth','ip','colour','notes'])q[k]=str(p[k]);if(!Array.isArray(p.parts)||!p.parts.length)fail();q.parts=p.parts.map(s=>{if(!Array.isArray(s.items))fail();return {id:uid(),name:str(s.name),notes:str(s.notes),items:s.items.map(i=>({id:uid(),...(i.offerDescription!==undefined?{offerDescription:str(i.offerDescription)}:{}),...(i.sbr?{sbr:restoreSbr(i.sbr)}:{}),...(i.cuts?{cuts:validateCuts(i.cuts)}:{}),article:str(i.article),name:str(i.name),unit:str(i.unit),qty:num(i.qty),price:i.price===null?null:num(i.price),minutes:num(i.minutes),rate:i.rate==null?null:num(i.rate),type:i.type===undefined?'Artikel':str(i.type)}))};});return q;});return d;
 }
 

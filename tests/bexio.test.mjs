@@ -50,18 +50,20 @@ async function setup(t){
   req.end(JSON.stringify(body));
  });
  const call=(action='',...args)=>request('/company/bexio'+(action?'/'+action:''),...args);
- const begin=async()=>{
-  const {url}=await call('begin',{});
+ const begin=async(deliveries=false)=>{
+  const {url}=await call('begin',{deliveries});
   const auth=new URL(url),state=auth.searchParams.get('state');
   assert.equal(auth.origin,'https://auth.bexio.com');
   assert.equal(auth.searchParams.get('redirect_uri'),origin+'/api/bexio-return');
   assert.doesNotMatch(auth.searchParams.get('scope'),/invoice|contact_edit/);
+  assert.doesNotMatch(auth.searchParams.get('scope'),/\b(?:file|inbox)/);
+  assert.equal(auth.searchParams.get('scope').split(' ').includes('kb_delivery_edit'),deliveries);
   const callback='/bexio-return?state='+state+'&code=one-time-code';
   assert.ok((await request(callback,undefined,'none')).includes('section=bexio#'+state));
   return {state,callback,auth};
  };
- const connect=async(status=200)=>{
-  const {state}=await begin();
+ const connect=async(status=200,deliveries=false)=>{
+  const {state}=await begin(deliveries);
   await call('preview',{state});
   return call('confirm',{state,tax:9,mode:'plant'},'admin',status);
  };
@@ -549,4 +551,253 @@ test('revoking the connection during the contact lookup prevents a later write',
  assert.equal(job().status,'paused');
  assert.equal(f.quotes.size,0);
  assert.deepEqual(await call(),{connected:false});
+});
+
+test('company rounding is snapshotted at creation and the approved order needs no manual approval when bexio agrees',async t=>{
+ const {call,request,f,connect,settings,save,order,tick,job}=await setup(t);
+ roundedResponses(settings,f);
+ await connect();
+ const template=async id=>(await request('/company/offer-number',{id})).template;
+ assert.equal((await template('old')).roundToFive,false);
+ await call('settings',{mode:'plant',tax:9,rounding:'wrong'},'admin',400);
+ await call('settings',{mode:'plant',tax:9,rounding:'five'});
+ const d=quote();
+ const assigned=await request('/company/offer-number',{id:d.id});
+ d.number=assigned.number;
+ d.roundToFive=assigned.template.roundToFive;
+ assert.equal(d.roundToFive,true);
+ d.plants[0].parts[0].items[0].price=98.55;
+ await save(d);await tick();
+ assert.equal(job().status,'draft');
+ assert.equal(job().comparison,null);
+ await call('settings',{mode:'plant',tax:9,rounding:'cent'});
+ assert.equal((await template('later')).roundToFive,false);
+ d.status='approved';
+ await save(d);await order(d);await tick();
+ assert.equal(job().status,'order');
+ assert.equal(f.orders.length,1);
+ const data=saleData(d);
+ const doc={total_net:'98.55',total:'106.55',total_taxes:'7.9826'};
+ assert.equal(compareTotals(doc,data).kind,'adjustment');
+ assert.equal(compareTotals({...doc,total:'106.53'},data).kind,'gross');
+ assert.equal(compareTotals({...doc,total_taxes:'8.00',total_rounding_difference:0.02},data).kind,'vat');
+});
+
+function writable(db){
+ db.exec("UPDATE users SET permissions=json_set(permissions,'$.customers','write') WHERE id='admin'");
+}
+function customers(db,c='a'){
+ return db.prepare("SELECT * FROM records WHERE company_id=? AND area='customers' ORDER BY data->>'$.name'").all(c)
+  .map(r=>({...r,value:JSON.parse(r.data)}));
+}
+test('opt-in daily import links people, honours numbers, preserves local edits and maps offers without an email search',async t=>{
+ const {db,f,call,connect,request,save,tick,job}=await setup(t);
+ await connect();
+ await call('customers-sync',{},'admin',403);
+ writable(db);
+ await call('customers-sync',{},'member',403);
+ const org={id:4,contact_type_id:1,nr:'00004',name_1:'Basis AG',street_name:'Bahnweg',house_number:'7',postcode:8000,city:'Zürich',country_id:1};
+ const person={id:5,contact_type_id:2,name_1:'Muster',name_2:'Anna',phone_mobile:'079 000 00 00'};
+ const rows=[org,person,{id:6,contact_type_id:2,nr:'00006',name_1:'Zeller',name_2:'Max'},
+  {id:8,contact_type_id:1,name_1:'Interessent',is_lead:true}];
+ let pulls=0;
+ f.intercept=path=>{
+  if(path==='/2.0/contact'){pulls++;return Response.json(rows);}
+  if(path==='/2.0/country')return Response.json([{id:1,name:'Schweiz'}]);
+  if(path==='/2.0/contact_relation')return Response.json([{id:12,contact_id:4,contact_sub_id:5,description:'Planung'}]);
+ };
+ await tick();
+ assert.equal(pulls,0);
+ assert.equal((await call('customers-sync',{})).customers.status,'queued');
+ await tick();
+ const result=(await call()).customers;
+ assert.equal(result.status,'done');
+ assert.equal(result.report.created,2);
+ assert.equal(customers(db,'b').length,0);
+ const [first,second]=customers(db);
+ assert.equal(first.value.number,'00004');
+ assert.equal(first.value.street,'Bahnweg 7');
+ assert.equal(first.value.country,'Schweiz');
+ assert.equal(first.value.contacts[0].name,'Anna Muster');
+ assert.equal(first.value.contacts[0].role,'Planung');
+ assert.equal(second.value.name,'Max Zeller');
+ const d=Object.assign(quote(),{customerId:first.id,customer:first.value.name,customerNumber:first.value.number,customerEmail:''});
+ await save(d);await tick();
+ assert.equal(job().status,'draft');
+ assert.equal(f.quotes.get(job().quote).contact_id,4);
+ assert.ok(!f.calls.some(c=>c.path==='/2.0/contact/search'));
+ await request('/records/customers/'+first.id,{revision:1,value:{...first.value,phone:'intern'}},'admin',200,'PUT');
+ org.phone_fixed='extern';org.city='Bern';
+ rows.push({id:11,contact_type_id:1,name_1:'Anderer Kunde',nr:'00004'});
+ await tick(3600000);assert.equal(pulls,1);
+ // The background worker also runs when the original session has expired.
+ await tick(23*3600000);assert.equal(pulls,2);
+ assert.equal(customers(db).length,2);
+ const edited=customers(db)[0];
+ assert.equal(edited.revision,3);
+ assert.equal(edited.value.phone,'intern');
+ assert.equal(edited.value.city,'Bern');
+ await tick(86400000);
+ assert.equal(customers(db)[0].revision,3);
+ db.exec("UPDATE users SET enabled=0 WHERE id='admin'");
+ await tick(86400000);
+ assert.equal(pulls,3);
+ assert.equal(db.prepare('SELECT status FROM bexio_customer_sync').get().status,'permission');
+});
+
+test('customer sync never creates duplicates or overwrites a local customer and can be stopped during a read',async t=>{
+ const {db,f,call,connect,request,tick}=await setup(t);
+ await connect();writable(db);
+ await request('/records/customers/local',{revision:0,value:{name:'Muster AG',contacts:[],number:'A'}},'admin',200,'PUT');
+ const page=[{id:4,contact_type_id:1,name_1:'Muster AG',nr:'B'},{id:6,contact_type_id:1,name_1:'Andere AG',nr:'A'}];
+ f.intercept=path=>path==='/2.0/contact'&&Response.json(page);
+ await call('customers-sync',{});await tick();
+ assert.equal((await call()).customers.report.protected,2);
+ assert.equal(customers(db).length,1);
+ assert.equal(customers(db)[0].revision,1);
+ f.intercept=async path=>{
+  if(path==='/2.0/contact'){
+   await call('customers-stop',{});
+   return Response.json([{id:44,name_1:'Kein Import',contact_type_id:1}]);
+  }
+ };
+ await call('customers-sync',{});await tick();
+ assert.equal((await call()).customers,null);
+ assert.equal(customers(db).length,1);
+});
+
+test('a failed page leaves the whole customer import untouched',async t=>{
+ const {db,f,call,settings,connect,tick}=await setup(t);
+ await connect();writable(db);
+ const pages=[];
+ settings.request=(url,opts)=>{
+  const u=new URL(url);
+  if(u.pathname!=='/2.0/contact')return f.fetch(url,opts);
+  pages.push(u.searchParams.get('offset'));
+  if(pages.length>1)return new Response(null,{status:429});
+  return Response.json(Array.from({length:500},(_,i)=>({id:i+1,contact_type_id:1,name_1:'Firma '+i})));
+ };
+ await call('customers-sync',{});await tick();
+ assert.deepEqual(pages,['0','500']);
+ assert.equal(customers(db).length,0);
+ assert.equal((await call()).customers.status,'limit');
+});
+
+
+async function deliverySetup(t,{mode='plant',enabled=true,defer=false,duplicate=false}={}){
+ const api=await setup(t);
+ const {connect,call,save,order,tick,request,db}=api;
+ await connect(200,enabled);
+ if(mode!=='plant')await call('settings',{mode,tax:9});
+ const d=quote();
+ d.status='approved';
+ d.plants[0].name='Hauptverteilung';
+ d.plants.push({...structuredClone(d.plants[0]),id:'additional',name:duplicate?'Hauptverteilung':'Unterverteilung'});
+ await save(d);
+ const {id,revision}=await order(d);
+ await request('/company/orders/'+id,{revision,value:{status:'progress'}},'admin',200,'PATCH');
+ if(!defer)await tick();
+ const base='/company/orders/'+id+'/deliveries';
+ const issue=(indices,extras={})=>{
+  const r=db.prepare("SELECT data,revision FROM records WHERE area='orders' AND id=?").get(id);
+  const {plants}=JSON.parse(r.data);
+  return request(base,{plantIds:indices.map(i=>plants[i].id),revision:r.revision,date:'2027-01-02',...extras},'admin',201);
+ };
+ return {...api,base,issue};
+}
+test('only explicitly authorised order notes transfer, one draft per partial delivery using sales order position IDs',async t=>{
+ const {issue,request,call,base,tick,f}=await deliverySetup(t);
+ const first=await issue([1]);
+ await request('/company/deliveries',{date:'2027-01-02',recipient:{customer:'Freier Versand'},items:[{unit:'Stk.',description:'Kabel',quantity:2}],requiresSignature:false},'admin',201);
+ await tick();
+ assert.equal(f.deliveries.length,1);
+ const [note]=(await call()).notes;
+ assert.equal(note.status,'draft');
+ assert.equal(note.id,first.note.id);
+ assert.equal(note.remote,f.deliveries[0].document_nr);
+ const posts=()=>f.calls.filter(c=>c.path.endsWith('/delivery'));
+ assert.deepEqual(posts()[0].data,{positions:[{id:501,type:'KbPositionCustom',amount:1}]});
+ await request(base+'/'+first.note.id+'/sign',{revision:first.revision,signature:{name:'Kunde',place:'Bern',paths:[[[0,0],[.3,.6],[1,.5]]]}});
+ await tick();
+ assert.equal(posts().length,1);
+ await issue([0],{requiresSignature:false});await tick();await tick();
+ assert.equal(posts().length,2);
+ assert.deepEqual(posts()[1].data,{positions:[{id:500,type:'KbPositionCustom',amount:1}]});
+ await call('delivery-retry',{id:note.id,ticket:note.ticket},'admin',409);
+ assert.equal((await call()).notes.length,2);
+});
+
+test('existing connections cannot grant themselves delivery access and never send historical notes',async t=>{
+ const {issue,call,connect,f,tick}=await deliverySetup(t,{enabled:false});
+ await call('deliveries-on',{},'admin',409);
+ await call('settings',{mode:'plant',tax:9,rounding:'five',deliveries:true});
+ await issue([0]);await tick();
+ assert.equal((await call()).deliveries,false);
+ assert.equal((await call()).notes.length,0);
+ const state=await connect(200,true);
+ assert.equal(state.deliveries,true);
+ assert.equal(state.rounding,'five');
+ await issue([1]);await tick();
+ assert.equal(f.deliveries.length,1);
+ assert.equal(f.deliveries[0].positions[0].text,'Unterverteilung');
+});
+
+test('delivery waits for sale and a lost POST response never allows a second draft',async t=>{
+ const {issue,call,f,tick,db}=await deliverySetup(t,{defer:true});
+ await issue([0]);await tick();
+ assert.equal((await call()).notes[0].status,'queued');
+ assert.equal(f.deliveries.length,0);
+ f.intercept=path=>{if(path.endsWith('/delivery'))throw Error('Timeout');};
+ await tick(2000);
+ const [n]=(await call()).notes;
+ assert.equal(n.status,'verify');
+ await call('delivery-retry',{id:n.id,ticket:n.ticket},'admin',409);
+ db.exec('UPDATE bexio_deliveries SET due=0');
+ await tick(90000);
+ assert.equal(f.calls.filter(c=>c.path.endsWith('/delivery')).length,1);
+});
+
+test('partial deliveries with ambiguous, grouped or edited positions never default to full delivery',async t=>{
+ for(const [options,reason] of [[{mode:'total'},'aggregate'],[{duplicate:true},'ambiguous'],[{},'conflict']]){
+  const {issue,tick,call,f}=await deliverySetup(t,options);
+  if(reason==='conflict')f.orders[0].positions[0].unit_price='99.99';
+  await issue([0]);await tick();
+  assert.equal((await call()).notes[0].status,reason);
+  assert.equal(f.deliveries.length,0);
+ }
+});
+
+test('complete deliveries work for aggregate orders, retries only after definitive rejection',async t=>{
+ const {issue,tick,call,f}=await deliverySetup(t,{mode:'total'});
+ f.intercept=path=>path.endsWith('/delivery')?new Response(null,{status:422}):null;
+ await issue([0,1]);await tick();
+ const [n]=(await call()).notes;
+ assert.equal(n.status,'rejected');
+ f.intercept=null;
+ await call('delivery-retry',{id:n.id,ticket:n.ticket});
+ await call('delivery-retry',{id:n.id,ticket:n.ticket},'admin',409);
+ await tick();
+ assert.equal(f.deliveries.length,1);
+ assert.equal(f.deliveries[0].positions.length,1);
+ assert.equal((await call()).notes[0].status,'draft');
+});
+
+test('disabling deliveries prevents both pending and subsequent transfers',async t=>{
+ const {issue,tick,call,f}=await deliverySetup(t);
+ await issue([0]);await call('deliveries-off',{});await tick();
+ await issue([1]);await call('deliveries-on',{});await tick();
+ assert.equal(f.deliveries.length,0);
+ assert.equal((await call()).notes.length,0);
+});
+
+test('a position that is already reserved in bexio cannot generate another delivery',async t=>{
+ const {issue,tick,call,f}=await deliverySetup(t);
+ Object.assign(f.orders[0].positions[0],{amount_open:'0.000000',amount_reserved:'1.000000'});
+ await issue([0]);await tick();
+ const [n]=(await call()).notes;
+ assert.equal(n.status,'quantity');
+ assert.equal(f.deliveries.length,0);
+ await issue([1]);await tick();
+ assert.equal(f.deliveries.length,1);
+ assert.equal(f.deliveries[0].positions[0].id,501);
 });

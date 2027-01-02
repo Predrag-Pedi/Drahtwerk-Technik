@@ -12,6 +12,25 @@ Jeder Betrieb entscheidet selbst, ob SchaltBase Offerten und Verkaufsaufträge a
 
 Beim Verbinden gibt es keinen Sammelimport. Neue sowie später bearbeitete Offerten mit einem Kunden und mindestens einer gültigen Position werden automatisch vorgemerkt. Sind Name und E-Mail nicht eindeutig, unter **Firmenportal → bexio → Kontakt auswählen** suchen und zuordnen. Bei Bedarf zuerst in bexio einen Kontakt anlegen. SchaltBase speichert diese Wahl pro Betrieb und Kundenidentität. Bei geändertem Namen, Adresse, Kundennummer oder E-Mail kann eine neue Zuordnung erforderlich sein.
 
+## Auf fünf Rappen runden
+
+Unter **Firmenportal → bexio → Einstellungen → Total inkl. MWST** die gleiche Rundung wie in bexio wählen und speichern. Die Voreinstellung beträgt einen Rappen. Die Wahl gilt für neue Offerten, auch beim Duplizieren. Ein Auftrag übernimmt die Rundung seiner Offerte. Bereits gespeicherte Belege bleiben beim Wechsel unverändert.
+
+Bei **Auf 5 Rappen** berechnet SchaltBase zuerst Rabatt und MWST. Aus CHF 98.55 netto und CHF 7.98 MWST werden nach der Rundung um CHF 0.02 insgesamt CHF 106.55. Die Anpassung erscheint auf dem Beleg und im Export. Stimmen Positionen, Beträge, MWST und ausgewiesene Rundung mit bexio überein, entfällt die Rückfrage. Die bisherige Einzelbestätigung bleibt bei abweichenden Totalen älterer Offerten verfügbar.
+
+## Kunden aus bexio übernehmen
+
+1. Mit Schreibrechten für den Kundenstamm **Täglichen Abgleich starten** wählen. SchaltBase liest die aktiven Kontakte der verbundenen bexio-Firma sofort und danach alle 24 Stunden im Hintergrund. Bei einer vorübergehenden Störung versucht der Server es nach einer Stunde erneut. **Jetzt abgleichen** startet einen zusätzlichen Lauf.
+2. Im **Kundenstamm** stehen Firmen und Privatpersonen zur Auswahl. Über die bexio-Kontaktbeziehungen zugeordnete Personen erscheinen bei ihrer Firma. Leads werden ausgelassen. Beim Auswählen in einer Offerte erkennt SchaltBase den bexio-Kontakt auch ohne E-Mail-Adresse.
+3. Neue Kunden erhalten ihre bestehende bexio-Nummer, sofern vorhanden. Bei einer Kollision mit einem Namen, einer Nummer oder einer E-Mail-Adresse legt SchaltBase keinen zweiten Eintrag an. Änderungen werden nur für Felder übernommen, die seit dem letzten Import lokal unverändert geblieben sind. Die Liste der Kontaktpersonen gilt als ein Feld. Bestehende Kundennummern und archivierte oder gelöschte SchaltBase-Kunden bleiben geschützt. Bei einer Löschung in bexio bleibt der lokale Eintrag erhalten.
+4. **Geschützt** zählt betroffene Kontakte einschliesslich unvollständiger Datensätze. Ein Kunde kann gleichzeitig aktualisierte und geschützte Felder haben. Bei Bedarf die Einträge im Kundenstamm mit bexio vergleichen. **Abgleich stoppen** beendet den täglichen Abruf und lässt die bereits importierten Daten im Betrieb. Es werden keine Kundenänderungen an bexio zurückgeschrieben.
+
+## Auftragslieferungen freigeben
+
+1. Unter **Firmenportal → bexio → Auftragslieferungen** auf **Lieferungen in bexio freigeben** klicken. In bexio zusätzlich `kb_delivery_edit` erlauben und in SchaltBase dieselbe Firma bestätigen. **Übertragung stoppen** deaktiviert neue und noch ausstehende Übertragungen. Bereits erstellte Belege bleiben erhalten.
+2. Im gespeicherten SchaltBase-Auftrag einen Lieferschein erstellen. Ist der zugehörige Verkaufsauftrag noch in Übertragung, wartet der Lieferschein auf ihn. Bei einer Teillieferung müssen die ausgewählten Anlagen eigenen, eindeutig erkennbaren Positionen entsprechen. Eine gemeinsame Gesamtposition kann nur vollständig geliefert werden. Unklare Zuordnungen und zusätzliche freie Positionen werden zur Prüfung angehalten.
+3. Unter **Übertragungen → Lieferscheine** die neue bexio-Nummer prüfen. SchaltBase erzeugt über `POST /2.0/kb_order/{order_id}/delivery` einen Entwurf aus den ausgewählten Auftragspositionen. bexio verwendet die Daten des dortigen Auftrags. Lieferdatum, Adresse und Hinweise vor dem Ausstellen in bexio prüfen. SchaltBase stellt den Entwurf nicht aus. Freie und früher erstellte Lieferscheine, PDF-Dateien sowie Unterschriften werden nicht an bexio gesendet. Die bestehende Projektablage funktioniert wie bisher.
+
 ## Übertragungen prüfen
 
 - Die Übertragung läuft im Hintergrund von SchaltBase zu bexio. Es gibt keine Rückübernahme von Änderungen aus bexio. Die Nummer und der Status stehen im Offerteneditor sowie im Firmenportal bei den letzten 100 Übertragungen. Offene Fälle erscheinen zuerst. Bei Handlungsbedarf gibt es auf der Übersicht einen Hinweis.

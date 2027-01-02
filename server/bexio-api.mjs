@@ -96,12 +96,12 @@ async function call(settings,url,{method='GET',access,body,form,guard,beforeSend
 export function bexioAPI({db,settings,origin,clock}){
  const flows=new Map(),refreshing=new Map(),callback=new URL('/api/bexio-return',origin).href;
  const removeExpired=()=>{for(const [k,f] of flows)if(f.until<=clock())flows.delete(k);};
- function begin(s){
+ function begin(s,deliveries=false){
   removeExpired();
   for(const [k,f] of flows)if(f.session===s.hash)flows.delete(k);
   const state=token(),verifier=token();
-  flows.set(state,{session:s.hash,company:s.company.id,verifier,until:clock()+600000});
-  return {url:oidc+'auth?'+params({client_id:settings.id,response_type:'code',redirect_uri:callback,scope:scopes,state,
+  flows.set(state,{session:s.hash,company:s.company.id,verifier,deliveries,until:clock()+600000});
+  return {url:oidc+'auth?'+params({client_id:settings.id,response_type:'code',redirect_uri:callback,scope:scopes+(deliveries?' kb_delivery_edit':''),state,
    code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256'})};
  }
  function returned(url,res){
@@ -120,9 +120,10 @@ export function bexioAPI({db,settings,origin,clock}){
   if(!f||f.session!==s.hash||f.company!==s.company.id||!f.returned)fail(409,'Die bexio-Anmeldung ist abgelaufen. Bitte erneut verbinden.');
   return f;
  }
- async function exchange(fields){
+ async function exchange(fields,deliveries=false){
   const t=await call(settings,oidc+'token',{method:'POST',form:{...fields,client_id:settings.id,client_secret:settings.secret}});
   if(!t?.access_token||!(t.refresh_token||fields.refresh_token))problem('auth');
+  if(deliveries&&t.scope&&!String(t.scope).split(/\s+/).includes('kb_delivery_edit'))problem('rights');
   return {access:t.access_token,refresh:t.refresh_token||fields.refresh_token,expires:clock()+(Number(t.expires_in)||120)*1000};
  }
  async function preview(s,state,guard){
@@ -131,7 +132,7 @@ export function bexioAPI({db,settings,origin,clock}){
   const code=f.code;
   delete f.code;
   const check=()=>{guard();flowFor(s,state);};
-  const tokens=await exchange({grant_type:'authorization_code',code,code_verifier:f.verifier,redirect_uri:callback});
+  const tokens=await exchange({grant_type:'authorization_code',code,code_verifier:f.verifier,redirect_uri:callback},f.deliveries);
   const user=await call(settings,oidc+'userinfo',{access:tokens.access,guard:check});
   if(!user?.company_id||typeof user.company_name!=='string'||!user.company_name.trim())problem('identity');
   const remote=String(user.company_id),name=String(user.company_name).slice(0,200);
@@ -144,8 +145,8 @@ export function bexioAPI({db,settings,origin,clock}){
   const rates=taxes.filter(t=>validId(t.id)&&t.type==='sales_tax'&&t.is_active!==false&&t.value!=null&&Number.isFinite(Number(t.value)))
     .map(t=>({id:t.id,label:String(t.display_name||t.code||t.value+' %').slice(0,100),rate:Number(t.value),code:t.code}));
   check();
-  f.proposal={remote,name,owner,currency,rates,secret:settings.seal(s.company.id,remote,tokens)};
-  return {name,rates};
+  f.proposal={remote,name,owner,currency,rates,deliveries:f.deliveries,secret:settings.seal(s.company.id,remote,tokens)};
+  return {name,rates,...(f.deliveries?{deliveries:true}:{})};
  }
  function take(s,state){
   const f=flowFor(s,state);

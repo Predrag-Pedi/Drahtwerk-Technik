@@ -25,8 +25,9 @@ export function saleData(raw){
  for(const p of [...positions].sort((a,b)=>b.fraction-a.fraction).slice(0,missing))p.value++;
  const name=clean(d.customer),email=clean(d.customerEmail).toLowerCase();
  const customer=digest(JSON.stringify([name.toLowerCase(),clean(d.customerNumber),email,clean(d.recipientAddress)]));
- return {customer,name,email,title:clean([d.number,d.project].filter(Boolean).join(' · '))||'SchaltBase',
-  positions:positions.map(({name,value})=>({name,value})),net,gross:cents(t.gross),vat:d.vatRate};
+ return {customer,name,email,...(d.customerId?{customerId:d.customerId,customerNumber:clean(d.customerNumber)}:{}),title:clean([d.number,d.project].filter(Boolean).join(' · '))||'SchaltBase',
+  positions:positions.map(({name,value})=>({name,value})),net,gross:cents(t.gross),vat:d.vatRate,
+  ...(t.rounding?{rounding:cents(t.rounding)}:{})};
 }
 
 function enqueue(db,c,doc,order,now){

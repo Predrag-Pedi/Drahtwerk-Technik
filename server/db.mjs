@@ -40,6 +40,21 @@ export function openDatabase(path){
   quote INTEGER, quote_nr TEXT, sale INTEGER, sale_nr TEXT, snapshot TEXT, sending TEXT, comparison TEXT, rejection TEXT,
   lease INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(company_id,offer_id), UNIQUE(company_id,quote), UNIQUE(company_id,sale));
  CREATE INDEX IF NOT EXISTS bexio_due ON bexio_jobs(due);
+ CREATE TABLE IF NOT EXISTS bexio_customer_sync(
+  company_id TEXT PRIMARY KEY REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
+  actor TEXT NOT NULL, ticket TEXT NOT NULL, due INTEGER NOT NULL, lease INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL, updated INTEGER, report TEXT);
+ CREATE TABLE IF NOT EXISTS bexio_customer_links(
+  company_id TEXT NOT NULL REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
+  contact INTEGER NOT NULL, local_id TEXT NOT NULL, baseline TEXT NOT NULL,
+  PRIMARY KEY(company_id,contact), UNIQUE(company_id,local_id));
+ CREATE TABLE IF NOT EXISTS bexio_deliveries(
+  company_id TEXT NOT NULL REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
+  note_id TEXT NOT NULL, order_id TEXT NOT NULL, number TEXT NOT NULL, order_nr TEXT NOT NULL,
+  status TEXT NOT NULL, due INTEGER, updated INTEGER NOT NULL, ticket TEXT NOT NULL,
+  lease INTEGER NOT NULL DEFAULT 0, sending INTEGER NOT NULL DEFAULT 0, remote INTEGER, remote_nr TEXT,
+  PRIMARY KEY(company_id,note_id), UNIQUE(company_id,remote));
+ CREATE INDEX IF NOT EXISTS bexio_delivery_due ON bexio_deliveries(due);
  CREATE TABLE IF NOT EXISTS filing(
   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,template TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,
   provider TEXT,secret TEXT,root TEXT,drive TEXT,path TEXT,connector TEXT);

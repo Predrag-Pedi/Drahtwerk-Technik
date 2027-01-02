@@ -20,18 +20,25 @@ export function csv(rows){return '\uFEFF'+rows.map(row=>row.map(value=>{
 }).join(';')).join('\r\n');}
 const identity=d=>[d.number,d.date,d.customerNumber||'',d.customer,d.contact||'',d.recipientAddress||'',d.customerEmail||'',d.customerPhone||'',d.project,d.address||''];
 const identityHeaders=['Belegnummer','Datum','Kundennummer','Kunde','Kontaktperson','Kundenadresse','E-Mail','Telefon','Projekt','Objektadresse'];
-export function summaryCSV(documents){return csv([
+export function summaryCSV(documents){
+ const rows=[
  ['Belegart',...identityHeaders,'Status','Offertenreferenz','Kundenreferenz','Lieferdatum','Währung','Zwischentotal CHF','Rabatt %','Rabatt CHF','Netto CHF','MWST %','MWST CHF','Brutto CHF'],
  ...documents.map(d=>{const t=totals(d);return [d.documentType==='order'?'Auftrag':'Offerte',...identity(d),d.status,d.sourceOfferNumber||'',d.reference||'',d.deliveryDate||'','CHF',t.subtotal,d.discount,t.discount,t.total,t.vatRate,t.vat,t.gross];})
-]);}
+ ];
+ if(documents.some(d=>d.roundToFive))rows.forEach((r,i)=>r.push(i?totals(documents[i-1]).rounding:'Rundung CHF'));
+ return csv(rows);
+}
 export function positionsCSV(documents){
+ const rounded=documents.some(d=>d.roundToFive);
  const rows=[['Belegart',...identityHeaders,'Anlage','Anlagenteil','Position','Artikelnummer','Bezeichnung','Menge','Einheit','Verkaufspreis CHF','Betrag vor Rabatt CHF','Rabatt %','Rabatt CHF','Netto CHF','MWST %','MWST CHF','Brutto CHF','Währung']];
+ if(rounded)rows[0].push('Rundung CHF');
  for(const d of documents){
   const t=totals(d),items=d.plants.flatMap((p,pi)=>p.parts.flatMap((s,si)=>s.items.map((i,ii)=>({p,s,i,pos:`${pi+1}.${si+1}.${ii+1}`,amount:line(i,d)}))));
   // Allocate rounded discount and tax in cents. The exported rows add up exactly to the document.
   const distribute=(amount,weights)=>{const sum=weights.reduce((a,b)=>a+b,0),cents=Math.round(amount*100);if(!sum)return weights.map(()=>0);const pieces=weights.map((w,index)=>{const exact=cents*w/sum;return {index,n:Math.floor(exact),fraction:exact-Math.floor(exact)};});const remaining=cents-pieces.reduce((a,b)=>a+b.n,0);const ranked=[...pieces].sort((a,b)=>b.fraction-a.fraction);for(let n=0;n<remaining;n++)ranked[n%ranked.length].n++;return pieces.map(p=>p.n/100);};
   const discounts=distribute(t.discount,items.map(x=>x.amount.total)),net=items.map((x,i)=>round(x.amount.total-discounts[i])),tax=distribute(t.vat,net);
-  items.forEach((x,i)=>rows.push([d.documentType==='order'?'Auftrag':'Offerte',...identity(d),x.p.name,x.s.name,x.pos,x.i.article,x.i.offerDescription??x.i.name,x.i.qty,x.i.unit,x.amount.unit,x.amount.total,d.discount,discounts[i],net[i],t.vatRate,tax[i],round(net[i]+tax[i]),'CHF']));
+  const adjustment=distribute(Math.abs(t.rounding),net).map(n=>n*Math.sign(t.rounding));
+  items.forEach((x,i)=>rows.push([d.documentType==='order'?'Auftrag':'Offerte',...identity(d),x.p.name,x.s.name,x.pos,x.i.article,x.i.offerDescription??x.i.name,x.i.qty,x.i.unit,x.amount.unit,x.amount.total,d.discount,discounts[i],net[i],t.vatRate,tax[i],round(net[i]+tax[i]+adjustment[i]),'CHF',...(rounded?[adjustment[i]]:[])]));
  }
  return csv(rows);
 }

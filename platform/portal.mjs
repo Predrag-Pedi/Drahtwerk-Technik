@@ -132,7 +132,7 @@ function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.
  if(account.user.mustChangePassword){document.querySelector('.portal-sidebar').hidden=true;$('main').innerHTML=heading('Dein eigenes Passwort','Bitte ändere das Startpasswort, bevor du weiterarbeitest.')+passwordForm();wirePassword();return;}
  if(section==='documents'){$('main').innerHTML=heading('Dokumente & Nummernkreise · '+esc(account.company.name),'Gestalte die Firmendokumente und richte die Nummernkreise ein.')+'<div id="documentSettings"></div>';mountDocumentSettings($('documentSettings'));
  }else if(section==='bexio'){
-  $('main').innerHTML=heading('bexio · '+esc(account.company.name),'Übertrage Offerten und Verkaufsaufträge aus SchaltBase an bexio.')+'<div id="bexioSettings" data-ui-text></div>';
+  $('main').innerHTML=heading('bexio · '+esc(account.company.name),'Gleiche Kunden mit bexio ab und übertrage Offerten, Aufträge und Lieferungen.')+'<div id="bexioSettings" data-ui-text></div>';
   mountBexio($('bexioSettings'));
  }else if(section==='filing'){
   $('main').innerHTML=heading('Projektablage · '+esc(account.company.name),'Lege fest, wo SchaltBase Dokumente und Bilder für deinen Betrieb ablegt.')+'<div id="filingSettings" data-ui-text></div>';
