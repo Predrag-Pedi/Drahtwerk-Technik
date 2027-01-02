@@ -1,3 +1,4 @@
+import {todayHandler} from './workspace-today.mjs';
 import {fail} from './security.mjs';
 import {mayReadTool} from '../platform/model.mjs';
 import {tools,documentTools} from '../platform/tools.mjs';
@@ -25,6 +26,7 @@ export function workspaceHandler({db,body,json,freshSession,requireArea,clock}) 
   }
   const readers=new Map(documentTools.map(key=>[key,{one:query(key,true),all:query(key,false)}]));
   const allowed=(s,key)=>Object.hasOwn(tools,key)&&mayReadTool(key,s.permissions[key]);
+  const today=todayHandler({db,clock,json,allowed,requireArea});
   function lookup(s,area,id) {
     if(!readers.has(area)||!allowed(s,area))return;
     requireArea(s,area);
@@ -50,6 +52,9 @@ export function workspaceHandler({db,body,json,freshSession,requireArea,clock}) 
     const current=method==='GET'?s:freshSession(req,s);
     if(!current.company)fail(403,'Kein Betrieb gewählt.');
     const keys=[current.company.id,current.user.id];
+    if(/^\/api\/company\/workspace\/(today|tasks)(?:\/|$)/.test(path)){
+      return today({res,current,keys,method,path,payload});
+    }
     const stored=get.get(...keys);
     const recent=JSON.parse(stored?.recent||'[]');
     if(method==='GET'&&path==='/api/company/workspace'){

@@ -140,6 +140,12 @@ export function openDatabase(path){
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   favourites TEXT, recent TEXT NOT NULL DEFAULT '[]', PRIMARY KEY(company_id,user_id));
+ CREATE TABLE IF NOT EXISTS workspace_tasks(
+  company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL, text TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+  done INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL, PRIMARY KEY(company_id,user_id,id));
  CREATE TABLE IF NOT EXISTS planning_views(
   company_id TEXT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

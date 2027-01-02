@@ -265,6 +265,16 @@ Das Dashboard bietet eine Werkzeugsuche und zeigt nur freigegebene Werkzeuge. Le
 
 Die statischen Detailseiten können mit `node tools/build-product-pages.mjs`, das Dashboard mit `node tools/build-dashboard.mjs` aus dem Repository-Hauptverzeichnis neu erzeugt werden.
 
+### Heute wichtig
+
+Auf dem Dashboard zeigt **Heute wichtig** über den Favoriten offene Hinweise und persönliche Aufgaben. Gib eine Aufgabe ein und drücke die Eingabetaste oder klicke auf **+**. Mit dem Kalendersymbol kannst du ein Fälligkeitsdatum setzen. Aufgaben ohne Datum bleiben sichtbar, bis du sie abhakst. Zukünftige Aufgaben findest du unter **Später**. Am Fälligkeitstag erscheinen sie automatisch in der offenen Liste. Unter **Erledigt** kannst du ein Häkchen wieder entfernen. Mit dem Stift kannst du Text und Datum bearbeiten oder eine Aufgabe löschen.
+
+SchaltBase speichert Aufgaben für dein Benutzerkonto im jeweiligen Betrieb. Andere Benutzer sehen sie im Dashboard nicht. Bei einem Supportzugriff ist der Bereich ausgeblendet.
+
+Die **automatischen Hinweise** fassen pro offenem oder laufendem Auftrag fehlendes Kunden- und Lagermaterial, offene Nachweise, Mängel, ausstehende Unterschriften und fällige oder überfällige Lieferungen zusammen. Ein Klick auf einen Hinweis öffnet die entsprechende Stelle im Auftrag. Sobald der Grund behoben ist, verschwindet der Hinweis beim nächsten Abgleich. Dafür brauchst du Leserechte für die Aufträge. Bestehende Hinweise aus Einsatzplanung, bexio und Demo-Verwaltung erscheinen je nach Berechtigung ebenfalls hier.
+
+Das sichtbare Dashboard prüft Aufgaben und Aufträge jede Minute sowie bei der Rückkehr zum Browserfenster. Die Fälligkeit richtet sich nach Schweizer Zeit. **Aktualisieren** lädt alle Hinweise und Aufgaben sofort neu.
+
 ## Einsatzplanung
 
 Unter **Büro → Einsatzplanung** zeigen Mitarbeiterplan, Lieferplan und Fahrzeuge dieselben Buchungen aus drei Blickwinkeln. Beim ersten Start nach dem Update ergänzt die Datenbankversion 7 einmalig das Modul im Paket **Komplett**. Eigene Pakete bleiben unverändert. Im Entwicklerportal lassen sich auch andere Pakete um das Modul erweitern.

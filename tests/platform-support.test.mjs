@@ -247,3 +247,15 @@ test('accepted read support opens the orders list with JavaScript modules and no
  assert.equal((await f.action(id,'stop')).status,200);
  assert.equal((await f.request('/api/company/orders')).status,409);
 });
+
+test('developer tasks stay in the developer workspace and are unavailable during support',async t=>{
+ const f=await fixture(t),base='/api/company/workspace';
+ const personal=await f.request(base+'/tasks','POST',{text:'Testaufgabe'});
+ assert.equal(personal.status,201);
+ const id=await f.entered();
+ assert.equal((await f.request(base+'/today')).status,403);
+ assert.equal((await f.request(base+'/tasks','POST',{text:'Support'})).status,403);
+ assert.equal((await f.action(id,'stop')).status,200);
+ await f.refresh();
+ assert.deepEqual((await f.request(base+'/today')).data.tasks,personal.data.tasks);
+});
