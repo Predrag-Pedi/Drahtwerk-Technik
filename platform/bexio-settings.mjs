@@ -1,0 +1,145 @@
+import {api} from './client.mjs';
+import {icon} from './tool-icons.mjs';
+import {confirmMessage} from '../ui/locale-text.mjs';
+
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const path='/company/bexio';
+const post=(action,body={})=>api(path+'/'+action,{method:'POST',body});
+const messages={
+ draft:'Entwurf', order:'Verkaufsauftrag', queued:'In Bearbeitung', match:'Kontakt fehlt',
+ difference:'Beträge oder Positionen weichen ab. Bitte beide Offerten vergleichen.',
+ conflict:'Die Offerte wurde in bexio geändert oder abgeschlossen. Bitte beide Offerten vergleichen.',
+ tax:'Der MWST-Satz passt nicht zur Offerte. Bitte die Einstellungen prüfen.',
+ verify:'Antwort unklar. Bitte in bexio prüfen, ob der Beleg erstellt wurde. Der Versand ist gesperrt.',
+ auth:'Bitte bexio erneut verbinden.', rights:'Bitte die Zugriffsrechte in bexio prüfen.',
+ limit:'Zu viele Anfragen. SchaltBase versucht es später erneut.',
+ network:'bexio ist gerade nicht erreichbar. SchaltBase versucht es später erneut.',
+ rejected:'bexio hat die Anfrage abgelehnt. Bitte die Einstellungen prüfen.',
+ invalid:'Bitte die Offerte und ihre Positionen prüfen.', stopped:'Wird erneut geprüft', inactive:'Lizenz prüfen'
+};
+const retryable=['difference','network','limit','rights','tax','rejected','conflict'];
+const badge=(text,style='')=>`<span class="badge ${style}">${text}</span>`;
+const btn=(id,text,primary=false)=>`<button type="button" data-bx="${id}" class="${primary?'primary':''}">${text}</button>`;
+const mark=name=>`<span class="bx-icon">${icon(name)}</span>`;
+function fields({mode,tax,rates}){
+ const standard=rates.filter(t=>t.rate===8.1);
+ const selected=tax??(standard.find(t=>t.code==='UN81')||(standard.length===1?standard[0]:null))?.id;
+ return `<div class="bx-fields"><label>Positionen in bexio
+  <select name="mode"><option value="plant">Eine Position pro Anlage</option>
+  <option value="total" ${mode==='total'?'selected':''}>Eine Gesamtposition</option></select></label>
+  <label>MWST in bexio<select name="tax" required><option value="">Bitte auswählen</option>
+  ${rates.map(t=>`<option translate="no" value="${t.id}" ${t.id===selected?'selected':''}>${esc(t.label)} (${t.rate} %)</option>`).join('')}
+  <option value="0" ${selected===0?'selected':''}>Ohne MWST</option></select></label></div>`;
+}
+function processSteps(){
+ return `<div class="bx-steps">
+ <div>${mark('quotes')}<h3>Offerte als Entwurf</h3><p>Sobald Kunde und Positionen erfasst sind, legt SchaltBase einen Entwurf an. Änderungen aktualisieren denselben Entwurf.</p></div>
+ <div>${mark('clients')}<h3>Kontakte zuordnen</h3><p>Name und E-Mail müssen eindeutig passen. Bei mehreren Treffern oder fehlenden Angaben wählst du den Kontakt selbst.</p></div>
+ <div>${mark('orders')}<h3>Verkaufsauftrag erstellen</h3><p>Erst wenn du aus der genehmigten Offerte einen Auftrag erstellst, übernimmt bexio die Offerte als Verkaufsauftrag.</p></div>
+ </div><p class="muted">Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.</p>`;
+}
+function jobRow(j,i){
+ const done=['draft','order'].includes(j.status),pending=['stopped','queued'].includes(j.status);
+ const text=messages[j.status]||messages.invalid;
+ const task=j.status==='match'?btn('find','Kontakt auswählen',true):retryable.includes(j.status)?btn('retry','Erneut prüfen'):'';
+ return `<article data-row="${i}"><div class="bx-doc">
+  <div><a translate="no" href="offerten.html?id=${encodeURIComponent(j.id)}">${esc(j.number||'Offerte')}</a>
+  <span class="muted" translate="no">${esc(j.customer)}</span></div>
+  <div><small class="muted">bexio</small><span translate="no">${esc([j.quote,j.sale].filter(Boolean).join(' → ')||'–')}</span></div>
+  <div>${done||pending||j.status==='match'?badge(text,pending?'bx-pending':done?'':'off'):badge('Prüfen','off')}
+  ${!done&&!pending&&j.status!=='match'?`<small>${text}</small>`:''}
+  ${j.ordered&&!j.sale?'<small>Auftrag ausstehend</small>':''}</div>
+  <div>${task||`<small class="muted">${new Date(j.updated).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}</small>`}</div>
+ </div><div class="bx-search"></div></article>`;
+}
+function connected(data){
+ return `<section class="card"><div class="bx-line"><div class="bx-actions">${mark('check')}<h2 translate="no">${esc(data.name)}</h2>
+ ${data.authError?badge('Anmeldung nötig','off'):badge('Verbunden')}</div>
+ ${data.authError?btn('begin','Erneut verbinden',true):''}</div>
+ <details><summary>Einstellungen</summary><form data-form="settings">${fields(data)}
+ <div class="bx-line"><button class="primary">Einstellungen speichern</button>
+ <div class="bx-actions">${btn('begin','Erneut verbinden')}${btn('disconnect','Verbindung trennen')}</div></div>
+ </form>${processSteps()}</details></section>
+ <section class="card"><div class="bx-line"><h2>Übertragungen</h2>${btn('refresh',icon('refresh')+' Aktualisieren')}</div>
+ <div class="bx-list">${data.jobs.length?data.jobs.map(jobRow).join(''):'<p class="muted">Noch keine Übertragungen. Erstelle eine Offerte mit Kunde und Positionen.</p>'}</div></section>`;
+}
+function welcome(proposal){
+ return `<section class="card">
+ ${proposal?`<form data-form="confirm"><p class="muted">Ausgewählte bexio-Firma</p>
+ <h2 translate="no">${esc(proposal.name)}</h2><p>Prüfe die Firma vor dem Verbinden. Später kannst du nur dieselbe bexio-Firma erneut verbinden.</p><p class="muted">Für die Zuordnung sucht SchaltBase in deinen bexio-Kontakten. Übertragen werden Projekttitel, Offertennummer und Verkaufspreise mit den gewählten Positionen.</p>
+ ${fields(proposal)}<div class="bx-actions"><button class="primary">Firma verbinden</button>${btn('refresh','Abbrechen')}</div></form>`:
+ `<div class="bx-line"><div><h2>Offerten und Aufträge</h2><p class="muted">Melde dich bei bexio an und bestätige anschliessend deine Firma.</p></div>
+ ${btn('begin','Mit bexio verbinden',true)}</div>`}
+ ${processSteps()}</section>`;
+}
+
+export function mountBexio(root){
+ let timer,busy=false,data,proposal;
+ const state=location.hash.slice(1);
+ if(state)history.replaceState(null,'',location.pathname+location.search);
+ root.innerHTML='<div role="alert"></div><div class="bx-body">Verbindung wird geprüft …</div>';
+ const panel=root.lastElementChild,alert=root.firstElementChild;
+ function render(){
+  if(!root.isConnected)return;
+  clearTimeout(timer);
+  panel.innerHTML=data?.connected?connected(data):welcome(proposal);
+  if(data?.jobs?.some(j=>j.status==='queued')&&!data.authError)timer=setTimeout(()=>{
+   if(!root.isConnected||busy||document.hidden||panel.querySelector('details[open],form[data-form="search"]'))return;
+   run('background');
+  },4000);
+ }
+ async function run(action,fields={},row){
+  if(busy)return;
+  if(action==='disconnect'&&!confirmMessage('Verbindung trennen und ausstehende Übertragungen stoppen? Die Belege in bexio bleiben erhalten.'))return;
+  busy=true;alert.textContent='';
+  panel.setAttribute('aria-busy','true');
+  try{
+   if(action==='begin'){
+    const {url}=await post('begin');
+    if(root.isConnected)location.assign(url);
+    return;
+   }
+   if(action==='preview')proposal=await post('preview',{state});
+   else if(action==='refresh'||action==='background'){
+    data=await api(path+(action==='background'?'?background=1':''));
+    if(action==='background'&&panel.querySelector('details[open],form[data-form="search"]'))return;
+    proposal=null;
+   }else if(action==='confirm'||action==='settings'){
+    data=await post(action,{...fields,tax:Number(fields.tax),...(action==='confirm'?{state}:{})});
+    proposal=null;
+   }else if(action==='disconnect')data=await post(action);
+   else if(row){
+    const j=data.jobs[Number(row.dataset.row)],target=row.querySelector('.bx-search');
+    const ref={id:j.id,ticket:j.ticket};
+    if(action==='find'){
+     target.innerHTML=`<form data-form="search"><label>Kontakt in bexio suchen<input required name="term" maxlength="150" value="${esc(j.customer)}"></label><button class="primary">Suchen</button>${btn('cancel','Abbrechen')}</form><div aria-live="polite"></div>`;
+     target.querySelector('input').select();
+     return;
+    }
+    if(action==='cancel'){target.replaceChildren();return;}
+    if(action==='search'){
+     const {contacts}=await post('search',{...ref,term:fields.term.trim()});
+     target.lastElementChild.innerHTML=contacts.length?`<p class="muted">SchaltBase merkt sich die Zuordnung für diesen Kunden.</p>`+contacts.map(c=>
+      `<div class="bx-line"><strong translate="no">${esc([c.name,c.number,c.city].filter(Boolean).join(' · '))}</strong>
+      <button type="button" data-bx="match" data-id="${c.id}">Zuordnen</button></div>`).join(''):
+      '<p>Kein Treffer. Prüfe den Namen oder lege den Kontakt zuerst in bexio an.</p>';
+     return;
+    }
+    data=await post(action,{...ref,...fields});
+   }
+   render();
+  }catch(e){
+   if(!data&&!proposal)panel.innerHTML=btn('refresh','Zurück zur Übersicht');
+   alert.textContent=e.message;
+  }finally{busy=false;panel.removeAttribute('aria-busy');}
+ }
+ panel.addEventListener('click',e=>{
+  const b=e.target.closest('[data-bx]');
+  if(b)run(b.dataset.bx,b.dataset.id?{contact:Number(b.dataset.id)}:{},b.closest('[data-row]'));
+ });
+ panel.addEventListener('submit',e=>{
+  e.preventDefault();
+  run(e.target.dataset.form,Object.fromEntries(new FormData(e.target)),e.target.closest('[data-row]'));
+ });
+ run(state?'preview':'refresh');
+}

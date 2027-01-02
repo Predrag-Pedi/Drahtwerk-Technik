@@ -83,3 +83,4 @@ body{background:var(--canvas);color:var(--ink);font-family:Inter,-apple-system,B
 #vsasLive[data-warning=true] { color:var(--theme-warning,#873702); background:var(--theme-warning-soft,#fff4df); }
 #productDrawer #detailError { margin:0 0 10px; font-size:.9rem; line-height:1.4; }
 #productDrawer #detailError:empty { display:none; }
+#orderHint #bexioHint { display:inline-block; margin-inline-start:.3em; color:var(--theme-link,#1452bb); font-weight:600; text-underline-offset:3px; }

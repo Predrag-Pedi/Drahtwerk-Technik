@@ -1,3 +1,5 @@
+import {bexioService} from './bexio.mjs';
+import {bexioSettings} from './bexio-api.mjs';
 import {gzip} from 'node:zlib';
 import {checkCadOrder} from './cad-orders.mjs';
 import {promisify} from 'node:util';
@@ -42,7 +44,7 @@ import {workshopHandler} from './workshop.mjs';
 import {companyStorageBytes,companyStorageLimit} from './storage.mjs';
 const areas={cad:'cad',cadTemplates:'cad',offers:'offers',heat:'heat',heatTemplate:'heat',reports:'reports',customers:'customers'};
 const json=(res,value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(value));};
-const sessionPayload=s=>({user:s.user,company:s.company,plan:s.plan,permissions:s.permissions,...(s.user.role==='developer'?{managementCompany:s.managementCompany,support:s.supportInfo}:{}),csrf:s.csrf,expiresAt:new Date(s.expires).toISOString()});
+const sessionPayload=s=>({user:s.user,...(s.bexio?{bexio:s.bexio}:{}),company:s.company,plan:s.plan,permissions:s.permissions,...(s.user.role==='developer'?{managementCompany:s.managementCompany,support:s.supportInfo}:{}),csrf:s.csrf,expiresAt:new Date(s.expires).toISOString()});
 // Escape HTML delimiters even inside a non-executable JSON script element.
 const sessionMarkup=s=>'<script type="application/json" id="schaltbase-session">'+JSON.stringify(sessionPayload(s)).replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+'</script>';
 function validPermissions(value){if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'Berechtigungen fehlen.');return Object.fromEntries(permissionKeys.map(k=>{const v=value[k]??(k==='orders'?value.offers:undefined)??(k==='customers'?(['cad','offers','heat','reports'].some(x=>value[x]==='write')?'write':['cad','offers','heat','reports'].some(x=>value[x]==='read')?'read':'none'):licenseModule(k)==='workshop'?value.workshop:'none')??'none';if(v!=='none'&&!mayReadTool(k,v))fail(400,'Ungültige Berechtigung.');return [k,v];}));}
@@ -50,7 +52,7 @@ function day(value){const s=text(value,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!N
 function profile(value){const p=emptyProfile();for(const k of Object.keys(profileFields))p[k]=text(value?.[k]??'',k==='street'?400:200);const logo=value?.logo||'';if(logo&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(logo)||logo.length>700000)fail(400,'Logo: PNG, JPEG oder WebP, maximal 500 KB.');if(logo){const bytes=Buffer.from(logo.split(',')[1],'base64'),kind=logo.split(';')[0];if(kind.endsWith('png')&&!bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))||kind.endsWith('jpeg')&&(bytes.length<2||bytes.readUInt16BE(0)!==0xffd8)||kind.endsWith('webp')&&!(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'))fail(400,'Ungültige Bilddatei.');}p.logo=logo;return p;}
 function plan(value,id){const name=text(value.name,80),selected=value.modules;if(!name||!Array.isArray(selected)||!selected.length||selected.some(k=>!Object.hasOwn(modules,k)))fail(400,'Paketname und gültige Module angeben.');if(!Number.isInteger(value.seats)||value.seats<1||value.seats>10000)fail(400,'Benutzeranzahl muss zwischen 1 und 10000 liegen.');return {id,name,modules:[...new Set(selected)],seats:value.seats};}
 async function body(req,limit=64*1024*1024){if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON erforderlich.');let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>limit)fail(413,`Datei zu gross (maximal ${limit/1024/1024} MB pro Anfrage).`);chunks.push(chunk);}try{const v=JSON.parse(Buffer.concat(chunks).toString());if(!v||typeof v!=='object'||Array.isArray(v))fail(400,'Ungültige Anfrage.');return v;}catch{fail(400,'Ungültige JSON-Anfrage.');}}
-export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,secure=origin.startsWith('https:'),clock=()=>Date.now(),vsas=vsasSettings()}){
+export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,secure=origin.startsWith('https:'),clock=()=>Date.now(),vsas=vsasSettings(),bexio=bexioSettings()}){
  const allowed=new URL(origin);if(!secure&&!['localhost','127.0.0.1','[::1]'].includes(allowed.hostname))throw Error('Für öffentliche Adressen ist HTTPS erforderlich.');
  const seo=publicSEO(root,allowed.origin);
  const support=supportService({db,clock});
@@ -75,7 +77,9 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
   const p=licence(db,company);
   // Delivery slips are another view of the orders tool, including its licence and support scope.
   const rights=grant?.permissions||permissionsFor(u,company,p);
-  return {...s,user:u,company,plan:p,permissions:{...rights,deliveries:rights.orders},management:dev&&management,managementCompany,touch,support:grant,supportInfo:grant?support.describe(grant.request,u):null};
+  const showBexio=bexio&&!grant&&!management&&company&&(u.role==='admin'||dev&&company.internalWorkspace)&&
+   rights.offers==='write'&&rights.orders==='write'&&mayReadTool('customers',rights.customers);
+  return {...s,user:u,company,plan:p,bexio:showBexio?{attention:bridge.needsAttention(company.id)}:null,permissions:{...rights,deliveries:rights.orders},management:dev&&management,managementCompany,touch,support:grant,supportInfo:grant?support.describe(grant.request,u):null};
  }
  function freshSession(req,previous){const current=session(req,{management:previous.management,touch:previous.touch});if(!current||current.user.mustChangePassword)fail(401,'Bitte erneut anmelden.');if(current.user.id!==previous.user.id||current.company?.id!==previous.company?.id||current.support?.request.id!==previous.support?.request.id)fail(409,'Anmeldung oder Betrieb wurde gewechselt. Bitte neu laden.');return current;}
  function requireRole(s,...roles){if(!roles.includes(s.user.role))fail(403,'Keine Berechtigung für diese Aktion.');}
@@ -83,6 +87,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
  function seatCheck(id,except=null){const c=object(db,'companies',id);if(!c||c.internalWorkspace)fail(404,'Betrieb nicht gefunden.');const count=db.prepare('SELECT COUNT(*) n FROM users WHERE company_id=? AND enabled=1 AND id!=?').get(id,except||'').n;if(count>=c.seats)fail(409,'Alle gebuchten Benutzerplätze sind belegt.');}
  const demo=demoRequests({db,clock,sendDemo,body,json,requireRole,freshSession});
  const release=connectorRelease(root,origin,secure);
+ const bridge=bexioService({db,clock,settings:bexio,origin,body,json,requireArea,freshSession});
  const filing=filingService({db,origin,body,json,requireArea,freshSession,release,pairSession:hash=>session(null,{hash,touch:false})});
  const handleDocumentPreview=documentPreview({db,json,body,requireArea,freshSession});
  const inventory=inventoryService({db,body,json,freshSession,requireArea,clock});
@@ -119,6 +124,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    if(path.startsWith('/api/')){
     if(path.startsWith('/api/connector/'))return await filing.connector(req,res,path);
     if(path==='/api/filing-agent'&&method==='POST')return await filing.poll(req,res);
+    if(path==='/api/bexio-return'&&method==='GET')return bridge.returned(url,res);
     if(path==='/api/filing-return'&&method==='GET')return filing.returned(url,res);
     if(!['GET','POST','PUT','PATCH','DELETE'].includes(method))fail(405,'Methode nicht erlaubt.');
     if(method!=='GET'&&!validRequestOrigin(req,allowed,codespaceProxyPort))fail(403,'Anfrage stammt nicht aus dieser Anwendung.');
@@ -133,7 +139,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      return json(res,{ok:true,mustChangePassword:login.mustChangePassword});
     }
     const checking=path==='/api/session/status'&&method==='GET';
-    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&!path.startsWith('/api/company/catalog/vsas')&&path!=='/api/support/state'&&!(path==='/api/company/filing'&&url.searchParams.has('background'))});
+    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&!path.startsWith('/api/company/catalog/vsas')&&path!=='/api/support/state'&&!(['/api/company/filing','/api/company/bexio'].includes(path)&&url.searchParams.has('background'))});
     if(!s)return json(res,{error:'Bitte anmelden.',reason:sessions.reason(req)||undefined},401);
     if(checking)return json(res,{current:s.csrf===req.headers['x-csrf-token']});
     if(method!=='GET'&&req.headers['x-csrf-token']!==s.csrf)fail(403,'Sicherheitsprüfung fehlgeschlagen. Seite neu laden.');
@@ -143,7 +149,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|deliveries|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|filing|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|deliveries|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|filing|bexio|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -276,6 +282,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(path.startsWith('/api/company/recycle/')||path.startsWith('/api/company/edition/')){
      cleanup();return await recycle({req,res,path,method,s});
     }
+    if(path==='/api/company/bexio'||path.startsWith('/api/company/bexio/'))return await bridge.handle({req,res,path,method,s,url});
     if(path.startsWith('/api/company/filing'))return await filing.handle({req,res,path,method,s});
     if(path==='/api/company/document-mail/report')return await reportOutput({db,s,req,res,method,body,json,requireArea,freshSession});
     if(path==='/api/company/document-mail/pdf')return await handleDocumentPreview({req,res,method,s});
@@ -388,7 +395,8 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    res.setHeader('Content-Type',type);res.setHeader('Content-Length',bytes.length);res.end(method==='HEAD'?undefined:bytes);
   }catch(error){const status=error.status||500;if(!res.headersSent)json(res,{error:status===500?'Interner Fehler. Bitte erneut versuchen.':error.message},status);else res.end();if(status===500)console.error('Request failed:',error.code||error.name);}
  });
+ server.once('listening',bridge.start);
  server.once('listening',vsasCatalog.start);
- server.once('close',()=>{vsasCatalog.close();clearInterval(timer);filing.close();});
+ server.once('close',()=>{bridge.close();vsasCatalog.close();clearInterval(timer);filing.close();});
  return server;
 }

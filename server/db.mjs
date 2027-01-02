@@ -25,6 +25,21 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS proof_images(
   company_id TEXT NOT NULL REFERENCES companies(id),id TEXT NOT NULL,slot TEXT,image TEXT NOT NULL,
   PRIMARY KEY(company_id,id), UNIQUE(company_id,slot));
+ -- Never include provider credentials or work queues in portal responses or company exports.
+ CREATE TABLE IF NOT EXISTS bexio_connections(
+  company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+  remote TEXT NOT NULL, name TEXT NOT NULL, generation TEXT NOT NULL, secret TEXT,
+  config TEXT NOT NULL, auth_error INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS bexio_contacts(
+  company_id TEXT NOT NULL REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
+  customer TEXT NOT NULL, contact INTEGER NOT NULL, PRIMARY KEY(company_id,customer));
+ CREATE TABLE IF NOT EXISTS bexio_jobs(
+  company_id TEXT NOT NULL REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
+  offer_id TEXT NOT NULL, order_id TEXT, number TEXT NOT NULL, customer TEXT NOT NULL,
+  payload TEXT, ticket TEXT NOT NULL, due INTEGER, status TEXT NOT NULL, updated INTEGER NOT NULL,
+  quote INTEGER, quote_nr TEXT, sale INTEGER, sale_nr TEXT, snapshot TEXT, sending TEXT,
+  lease INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(company_id,offer_id), UNIQUE(company_id,quote), UNIQUE(company_id,sale));
+ CREATE INDEX IF NOT EXISTS bexio_due ON bexio_jobs(due);
  CREATE TABLE IF NOT EXISTS filing(
   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,template TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 1,
   provider TEXT,secret TEXT,root TEXT,drive TEXT,path TEXT,connector TEXT);
