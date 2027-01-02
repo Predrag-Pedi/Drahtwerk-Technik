@@ -1,5 +1,5 @@
 import {fileURLToPath} from 'node:url';
-import {renderOfferPages,renderReportPages,renderDeliveryPages,a4} from '../offerten/offer-pdf.mjs';
+import {renderOfferPages,renderReportPages,renderDeliveryPages,parcelAddressFits,a4} from '../offerten/offer-pdf.mjs';
 import {documentTitle} from '../offerten/document-data.mjs';
 
 let driver;
@@ -21,6 +21,12 @@ async function graphics(){
 export async function documentPdf(doc,mode,profile,author={}){
  return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,{...env,...author}));
 }
+const pdfFont=profile=>bold=>(profile.documentLayout?.font==='lato'?'Lato':'SB')+(bold?'Bold':'Regular')+', sans-serif';
+// Load the PDF fonts before entering the synchronous issue transaction.
+export async function prepareParcelCheck(){
+ const {createCanvas}=await (driver??=graphics());
+ return (note,profile)=>parcelAddressFits(note,()=>createCanvas(1,1),pdfFont(profile));
+}
 export function deliveryPdf(note,profile,print=false){
  return renderPdf('Lieferschein '+note.number,profile,env=>renderDeliveryPages(note,env),print);
 }
@@ -34,7 +40,7 @@ export async function proofPdf(order,plant,kind,images={},print=false){
 async function renderPdf(title,profile,renderPages,print=false){
  const {createCanvas,PDFDocument,loadImage}=await (driver??=graphics());
  return renderPages({
-  profile,font:bold=>(profile.documentLayout?.font==='lato'?'Lato':'SB')+(bold?'Bold':'Regular')+', sans-serif',createCanvas:()=>createCanvas(1,1),
+  profile,font:pdfFont(profile),createCanvas:()=>createCanvas(1,1),
   loadImage:src=>loadImage(Buffer.from(src.split(',')[1],'base64')),
   render(pages){
    // Print signed pages as a single flattened image per sheet. The user's

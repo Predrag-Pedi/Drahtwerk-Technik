@@ -16,11 +16,14 @@ export const deliverySummary=n=>({id:n.id,number:n.number,date:n.date,signed:!!n
 export const receiptText=n=>n.items?.length?'Ich bestätige den Empfang der aufgeführten Lieferung.':'Ich bestätige den Empfang der oben aufgeführten Anlagen.';
 export const needsSignature=n=>n.requiresSignature!==false&&!n.signature&&!n.signed;
 export const receiptLabel=n=>n.signature||n.signed?'Unterschrieben':needsSignature(n)?'Unterschrift ausstehend':'Ohne Unterschrift';
+// Target text areas in mm from the folded sheet's top left, with the
+// address upright. These are print guides, not the pouch's outer dimensions.
+const smallWindow={x:28,y:49,width:62,height:28};
 export const pockets={
  none:{name:'A4 · Ohne Falzmarken',folds:[]},
- dl:{name:'DIN lang / C6/5',folds:[99,198],hint:'An beiden Marken nach hinten falten. Die Adresse bleibt vorne.'},
- c5:{name:'C5',folds:[148.5],hint:'Die untere Hälfte nach hinten falten.'},
- c6:{name:'C6',folds:[148.5],vertical:105,hint:'Erst die rechte, dann die untere Hälfte nach hinten falten.'}
+ dl:{name:'DIN lang / C6/5',folds:[99,198],address:smallWindow,hint:'Fenster unten links. Erst an der unteren Marke nach hinten falten, dann an der oberen.'},
+ c5:{name:'C5',folds:[148.5],address:{x:36,y:73,width:80,height:36},hint:'Fenster unten links. Die untere Hälfte nach hinten falten.'},
+ c6:{name:'C6',folds:[148.5],vertical:105,address:smallWindow,hint:'Fenster unten links. Erst die rechte, dann die untere Hälfte nach hinten falten. Anschliessend um 90° nach rechts drehen.'}
 };
 export const addressText=r=>[r.extra,r.street,[r.postcode,r.city].filter(Boolean).join(' '),r.country].filter(Boolean).join('\n');
 export function splitLocation(value=''){

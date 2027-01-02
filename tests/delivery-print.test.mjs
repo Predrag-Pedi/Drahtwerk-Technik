@@ -14,16 +14,18 @@ async function layout(data){
  return renderDeliveryPages(data,{
   createCanvas:()=>createCanvas(1,1),profile:{name:'Werkstatt AG',street:'Teststrasse 1',city:'Zug',postcode:'6300'},
   render:pages=>pages.map(commands=>{
-   const texts=[],rects=[],ctx={
-    fillText(value,x,y){texts.push({value,x:x/mm,y:y/mm});},
-    fillRect(x,y,w,h){rects.push({x:(x+w/2)/mm,y:(y+h/2)/mm,w:w/mm,h:h/mm});}
+   const texts=[],rects=[],ctx=createCanvas(1,1).getContext('2d');
+   ctx.fillText=(value,x,y)=>{
+    const m=ctx.getTransform(),p=m.transformPoint({x,y});
+    texts.push({value,x:p.x/mm,y:p.y/mm,w:ctx.measureText(value).width/mm,rotation:m.b});
    };
+   ctx.fillRect=(x,y,w,h)=>rects.push({x:(x+w/2)/mm,y:(y+h/2)/mm,w:w/mm,h:h/mm});
    for(const draw of commands)draw(ctx);
    return {texts,rects};
   })
  });
 }
-test('postal address stays on the visible A4 panel, all positions and details below it, marks at measured edges',async()=>{
+test('all six lines fit the lower left window after folding, including the quarter turn for C6',async()=>{
  for(const [format,marks] of [['dl',[99,198]],['c5',[148.5]],['c6',[148.5]]]){
   const [{texts,rects}]=await layout({...sample,format});
   const horizontal=rects.filter(r=>Math.abs(r.w-6)<.01);
@@ -32,10 +34,18 @@ test('postal address stays on the visible A4 panel, all positions and details be
   const vertical=rects.filter(r=>Math.abs(r.h-6)<.01);
   assert.deepEqual(vertical.map(r=>Math.round(r.x)),format==='c6'?[105,105]:[]);
   const find=s=>texts.find(t=>t.value===s);
-  const recipient=[sample.customer,sample.contact,...sample.location.split('\n')].map(find);
-  assert.ok(recipient.every(r=>r.y>10&&r.y<marks[0]-6&&(format==='c6'?r.x<100:r.x>105)));
+  const recipient=[sample.customer,sample.contact,...sample.location.split('\n')].map(value=>{
+   const r=find(value);
+   assert.equal(r.rotation,format==='c6'?-1:0);
+   return format==='c6'?{...r,x:148.5-r.y,y:r.x}:r;
+  });
+  const [left,top,right,bottom]=format==='c5'?[36,73,116,109]:[28,49,90,77];
+  assert.ok(recipient.every(r=>Math.abs(r.x-left)<.01&&r.x+r.w<=right+.01&&r.y>=top&&r.y+3.5<=bottom));
   assert.ok(recipient.every((r,i)=>!i||r.y>recipient[i-1].y));
-  for(const line of ['Lieferschein LS-10428','Klemmleiste','4.25 m','Abgabe am Empfang'])assert.ok(find(line).y>marks[0]);
+  for(const line of ['Lieferschein LS-10428','Klemmleiste','4.25 m','Abgabe am Empfang']){
+   assert.ok(find(line).y>marks[0]);
+   assert.equal(find(line).rotation,0);
+  }
   assert.ok(texts.every(t=>!/Unterschrift|Bestätigung|Rechnungsadresse|Gelieferte Anlagen/.test(t.value)));
  }
 });

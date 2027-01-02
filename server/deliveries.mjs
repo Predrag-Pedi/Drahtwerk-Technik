@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {audit} from './db.mjs';
 import {fail,text,rateLimit} from './security.mjs';
-import {deliveryPdf} from './document-pdf.mjs';
+import {deliveryPdf,prepareParcelCheck} from './document-pdf.mjs';
 import {signaturePaths} from '../regie/model.mjs';
 import {deliveryProgress,deliveryMatches,deliverySummary,needsSignature,pockets,addressText} from '../platform/delivery-model.mjs';
 
@@ -145,8 +145,10 @@ export function deliveryService({db,clock,body,json,requireArea,freshSession,rec
    return json(res,print?{pages:bytes}:{pdf:bytes.toString('base64')});
   }
   requireArea(s,eventId?'planning':'orders',!eventId);
-  const b=await body(req,1024*1024),current=freshSession(req,s);
+  const b=await body(req,1024*1024);
   if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Ungültige Lieferung.');
+  const checkAddress=create&&typeof b.format==='string'&&pockets[b.format]?.address?await prepareParcelCheck():null;
+  const current=freshSession(req,s);
   const result=atomic(()=>{
    const {order,revision,note,canSign,profile}=read(current);
    if((order||sign)&&b.revision!==revision)fail(409,'Das Dokument wurde inzwischen geändert. Bitte neu laden.');
@@ -154,6 +156,7 @@ export function deliveryService({db,clock,body,json,requireArea,freshSession,rec
    const now=new Date(clock()).toISOString();
    const next=sign?{...note,signature:receipt(b.signature,current.user,now)}:
     issue(order,b,current.user,now,key=>numbering.allocate(current,'delivery',key,b.leaderId));
+   if(checkAddress&&!checkAddress(next,profile))fail(400,'Die Lieferadresse passt nicht ins Sichtfenster. Bitte kürzen oder ein grösseres Format wählen.');
    let saved;
    if(order){
     order.deliveryNotes=sign?order.deliveryNotes.map(n=>n.id===id?next:n):[...(order.deliveryNotes||[]),next];

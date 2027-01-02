@@ -157,9 +157,7 @@
  .slip-paper[data-pocket=dl] i+i{top:66.666%}
  .slip-paper[data-pocket=c6] i+i{top:0;left:50%;width:0;height:100%;border-left:1px dashed var(--ds-link)}
  .slip-paper[data-pocket=none] i,.slip-paper[data-pocket=c5] i+i{display:none}
- .slip-paper b{position:absolute;left:53%;top:19%;background:var(--ds-link);height:9px;width:37%;border-radius:2px}
- .slip-paper[data-pocket=dl] b{top:13%}
- .slip-paper:is([data-pocket=none],[data-pocket=c6]) b{left:6%}
+ .slip-paper b{position:absolute;left:6%;top:19%;background:var(--ds-link);height:9px;width:37%;border-radius:2px}
  .slip-options fieldset{border:none;margin:0;padding:0;gap:8px}
  .slip-options legend{margin:0 0 8px;font-weight:650;font-size:.89rem;padding:0}
  .slip-options fieldset label{display:flex;cursor:pointer;align-items:center;gap:10px;padding:11px;border:1px solid var(--ds-line);background:var(--ds-paper);border-radius:9px}

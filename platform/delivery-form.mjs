@@ -78,7 +78,14 @@ export async function editDelivery(order,{modal,display,onChange,esc,label,base}
   const r=recipient(),format=el('format').value;
   const pocket=pockets[format];
   find('[data-address]').textContent=[r.customer,r.contact,addressText(r)].filter(Boolean).join('\n')||'–';
-  find('.slip-paper').dataset.pocket=format;
+  const paper=find('.slip-paper'),box=paper.querySelector('b');
+  paper.dataset.pocket=format;
+  if(pocket.address){
+   const {x,y,width,height}=pocket.address;
+   // C6 goes into the pouch in landscape orientation after folding.
+   const [left,top,w,h]=pocket.vertical?[y,pocket.folds[0]-x-width,height,width]:[x,y,width,height];
+   Object.assign(box.style,{left:left/210*100+'%',top:top/297*100+'%',width:w/210*100+'%',height:h/297*100+'%'});
+  }else box.removeAttribute('style');
   find('[data-fold]').textContent=pocket.hint||'A4 ohne Falzmarken';
   for(const key of ['street','postcode','city'])el(key).required=format!=='none';
   el('customer').required=!r.contact;

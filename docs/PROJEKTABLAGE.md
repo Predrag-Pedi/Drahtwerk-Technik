@@ -143,13 +143,13 @@ Unter **Büro → Lieferscheine** stehen die Lieferscheine aus Aufträgen und di
 - **Ohne Auftrag** über **Neuer Lieferschein** eine Firma oder Kontaktperson im Kundenstamm suchen oder direkt eintragen. Änderungen an der Lieferadresse gelten nur für diesen Beleg. Bezeichnung, Menge und Einheit pro Position erfassen. Der Beleg bleibt in SchaltBase und lässt sich als PDF herunterladen.
 - Bei **Mit Unterschrift** kann der Kunde direkt am Gerät unterschreiben. Bei **Ohne Unterschrift** entfällt die Empfangsbestätigung im PDF und es bleibt keine Unterschrift offen.
 
-Für eine Sichttasche das Format vor dem Erstellen auswählen. Einseitig auf A4 im Hochformat mit 100 % Grösse drucken. Die Vorderseite mit der Adresse bleibt aussen. Beim ersten Versand den Sitz in der eigenen Tasche prüfen und die Frankierung separat anbringen.
+Für eine Sichttasche mit **Fenster unten links** das Format vor dem Erstellen auswählen. Einseitig auf A4 im Hochformat mit 100 % Grösse drucken. Die Vorderseite mit der Adresse bleibt aussen. Je nach Hersteller unterscheiden sich die Fenster auch bei gleicher Taschengrösse. Vor dem ersten Versand mit einem gefalteten Testdruck prüfen, ob die ganze Adresse auch bei leichtem Verrutschen lesbar bleibt. Die Frankierung separat anbringen.
 
 | Auswahl | Falzmarken auf A4 | So falten |
 | --- | --- | --- |
 | DIN lang / C6/5 | 99 und 198 mm von oben | Erst das untere Drittel nach hinten falten, dann den gefalteten Teil hinter das Adressfeld legen. |
 | C5 | 148,5 mm von oben | Die untere Hälfte nach hinten falten. |
-| C6 | 105 mm von links und 148,5 mm von oben | Erst die rechte und dann die untere Hälfte nach hinten falten. |
+| C6 | 105 mm von links und 148,5 mm von oben | Erst die rechte und dann die untere Hälfte nach hinten falten. Das gefaltete Blatt um 90° nach rechts drehen. |
 | A4 ohne Falzmarken | Keine | Das Blatt bleibt flach. |
 
 ## Regierapport

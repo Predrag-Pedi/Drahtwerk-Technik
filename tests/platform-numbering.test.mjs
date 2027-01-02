@@ -1510,6 +1510,9 @@ test('standalone slips validate the complete payload before allocation and accep
   {recipient:{...payload.recipient,contact:'a\nb'}},{format:'constructor'},{requiresSignature:'false'}
  ])assert.equal((await request(path,'POST',{...payload,...patch})).status,400);
  assert.equal((await configure({delivery:{prefix:'PACK-',digits:4,next:41}})).status,200);
+ const oversized=await request(path,'POST',{...payload,recipient:{...payload.recipient,customer:'W'.repeat(100),contact:'M'.repeat(100)}});
+ assert.equal(oversized.status,400);
+ assert.match(oversized.data.error,/Sichtfenster/);
  const created=await request(path,'POST',{...payload,recipient:{contact:'Alex'},format:'none',requiresSignature:true});
  assert.equal(created.status,201);
  const {note,revision,canSign}=created.data;
