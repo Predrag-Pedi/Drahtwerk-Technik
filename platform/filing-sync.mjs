@@ -9,6 +9,7 @@ const chevron=icon('M9 5l7 7-7 7');
 const groups={
  offers:['Offerten','M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h4'],
  orders:['Aufträge','M3 5h7l2 3h9v12H3zM3 10h18'],
+ deliveries:['Lieferscheine ohne Auftrag','M2 5h12v12H8M3 17H2V5m12 4h4l4 5v3h-2m-4 0h-2M8 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0'],
  reports:['Regierapporte','M9 5H5v16h14V5h-4M9 3h6v4H9zM9 14l2 2 4-5'],
  cad:['Schema &amp; Dispo','M3 4h6v6H3zM15 14h6v6h-6zM9 7h9v7M6 10v7h9']
 };
@@ -22,7 +23,7 @@ function entries(items){
  return `<ul class="sync-list">${items.sort((a,b)=>rank[a.state]-rank[b.state]||a.number.localeCompare(b.number,'de-CH',{numeric:true})).map(row=>
   `<li><div><strong translate="no">${esc([row.number,row.title].filter(Boolean).join(' · '))}</strong>
     ${row.reason?`<small>${esc(row.reason)}</small>`:''}
-    ${row.path?`<small>${row.folderMissing?'<span>Projektordner fehlt</span> · ':''}<span translate="no">${esc(row.path)}</span></small>`:''}</div>
+    ${row.path?`<small>${row.folderMissing?`<span>${row.area==='deliveries'?'Ordner fehlt':'Projektordner fehlt'}</span> · `:''}<span translate="no">${esc(row.path)}</span></small>`:''}</div>
    <span class="sync-${row.state}">${row.pdfs?`<b translate="no">${row.pdfs}</b> <span>${row.pdfs===1?'PDF fehlt':'PDFs fehlen'}</span>`:
      row.state==='missing'?'Ordner fehlt':labels[row.state]}</span></li>`).join('')}</ul>`;
 }

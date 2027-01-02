@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {products} from '../platform/products.mjs';
+import {productScene} from '../platform/workflow-demo.mjs';
 import {formatDocumentNumber, validateNumberSetting} from '../platform/number-format.mjs';
 import {createApp} from '../server/app.mjs';
 import {openDatabase} from '../server/db.mjs';
@@ -12,6 +13,18 @@ const root = resolve(import.meta.dirname,'..');
 const home = readFileSync(resolve(root,'home.html'),'utf8');
 const published = products.filter(product => product.promote !== false);
 const sampleDocuments = ['offerte','schema','dispo','stuecknachweis','bauartnachweis','konformitaet'];
+
+test('the office links to a parcel example and a separate signed order delivery', () => {
+  const office=home.match(/<article [^>]*id="buero"[\s\S]*?<\/article>/)[0];
+  assert.match(office,/produkte\/lieferscheine\.html[\s\S]*produkte\/regierapport\.html/);
+  const page=readFileSync(resolve(root,'produkte/lieferscheine.html'),'utf8');
+  const [slip,parcel,receipt]=[0,1,2].map(i=>productScene('lieferscheine',i));
+  assert.ok(page.includes(slip));
+  assert.match(slip,/LS-00042[\s\S]*Ohne Auftrag[\s\S]*Ohne Unterschrift/);
+  assert.match(parcel,/LS-00042[\s\S]*Sichttasche C5[\s\S]*Elektro Linde AG[\s\S]*Ordner «Lieferscheine»/);
+  assert.match(receipt,/LS-00043[\s\S]*Unterschrieben[\s\S]*AU-0100-100000[\s\S]*Auftragsordner/);
+  assert.doesNotMatch(receipt,/LS-00042/);
+});
 
 test('the public workspace identifies the demo without a personal profile', () => {
   const header = home.match(/<div class="preview-top">([\s\S]*?)<\/div>/)[1];

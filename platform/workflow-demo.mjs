@@ -1,4 +1,5 @@
 // Fictional public examples; no sessions, company records or API calls.
+import {icon} from './tool-icons.mjs';
 export const workflowExample = Object.freeze({initial:24,required:6,remaining:18,barLength:6000,cutLength:1500,count:4,kerf:3,rests:[1491,4497]});
 const badge=(text,tone='ok')=>`<span class="flow-badge ${tone}">${text}</span>`;
 const row=(name,detail,value)=>`<div class="flow-row"><div><strong>${name}</strong><small>${detail}</small></div><b>${value}</b></div>`;
@@ -25,9 +26,40 @@ function quoteItems() {
  return `<table class="quote-items" aria-label="Offertpositionen UV Werkstatt in Franken"><thead><tr><th scope="col">Position</th><th scope="col">Menge × Ansatz</th><th scope="col">Betrag CHF</th></tr></thead><tbody>${rows}</tbody></table>
  <div class="flow-total"><span>Total exkl. MwSt.</span><strong>${quoteTotal}</strong></div>`;
 }
+// The generated product page and its playback start with the same example.
+const productSlides={
+ auftraege:['quote','order','received'],
+ einsatzplanung:['team','delivery','schedule'],
+ lager:['inventory','cuts','remnants'],
+ lieferscheine:['slip','parcel','receipt']
+};
+export function productScene(id,index){
+ const name=productSlides[id]?.[index];
+ if(name)return workflowScene(name);
+}
+const parcelAddress='<span translate="no"><strong>Elektro Linde AG</strong><br>Jana Müller<br>Lindenstrasse 14<br>8003 Zürich</span>';
+const parcelWindow=`<div class="parcel-pocket">
+ <strong>Lieferschein</strong>
+ <div class="parcel-address">${parcelAddress}</div>
+ <span translate="no">${icon('truck')}LS-00042</span>
+</div>`;
+const receiptSignature=`<div class="receipt-signature">
+ <span>Empfang bestätigt</span>
+ <svg class="preview-signature" viewBox="0 0 180 60" aria-hidden="true"><path d="M8 47Q32 2 35 15L20 49M15 36L43 33Q64 7 56 25T41 48Q60 20 70 33T91 31Q72 61 112 37T164 32M50 52L166 45" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+ <strong translate="no">Alex Meier</strong>
+</div>`;
 export function workflowScene(name){
  const e=workflowExample;
  const scenes={
+  slip:()=>top('LS-00042','Paketversand',badge('Ohne Auftrag','neutral'))+
+   `<div class="parcel-recipient">${parcelAddress}</div>`+
+   row('Hilfskontakt','2-polig','12 Stk.')+row('Beschriftungsstreifen','24 × 6 mm','3 Stk.')+
+   note('Ohne Unterschrift · Sichttasche C5'),
+  parcel:()=>top('LS-00042','Sichttasche C5',badge('Druckbereit'))+
+   parcelWindow+note('PDF im Ordner «Lieferscheine» gespeichert.'),
+  receipt:()=>top('LS-00043','Umbau Lagerhalle',badge('Unterschrieben'))+
+   row('Hauptverteilung','AU-0100-100000','1 Stk.')+
+   receiptSignature+note('Unterschriebenes PDF im Auftragsordner aktualisiert.'),
   team:()=>top('EINSATZPLANUNG','Team verwalten')+row('Werkstatt 01','Schaltanlagenbau',badge('W1','neutral'))+row('Montage 01','Montage',badge('M1'))+row('Service 01','Kundendienst',badge('S1','pending')),
   delivery:()=>top('LIEFERPLAN','Umbau Lagerhalle',badge('Lieferung','neutral'))+row('Auftrag','AU-0100-100000','Mittwoch')+row('Werkstatt 01','Schaltanlagenbau',badge('08:00 – 11:00','neutral'))+row('Montage 01','Montage',badge('08:00 – 11:00')),
   schedule:()=>top('MITARBEITERPLAN','Umbau Lagerhalle')+`<div class="flow-schedule"><b></b><b>Mo</b><b>Di</b><b>Mi</b><strong>Werkstatt 01</strong><span>Verdrahtung</span><span>Lieferung</span><strong>Montage 01</strong><span>Montage</span><span>Lieferung</span></div>`+note('Ein Termin für beide Mitarbeitenden.'),

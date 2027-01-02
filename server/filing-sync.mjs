@@ -6,7 +6,7 @@ import {pathKey} from '../platform/filing-model.mjs';
 
 const expired=()=>fail(409,'Daten oder Speicherort geändert. Bitte die Ablage erneut überprüfen.');
 const running=job=>job?.phase==='checking'||job?.phase==='syncing';
-const rights=s=>['orders','offers','reports','cad'].filter(area=>s.permissions[area]==='write'&&
+const rights=s=>['orders','offers','reports','cad','deliveries'].filter(area=>s.permissions[area]==='write'&&
  (area!=='cad'||['read','write'].includes(s.permissions.orders)));
 
 // Keep only record references and labels in the preview. The offer collection
@@ -35,6 +35,13 @@ function catalog(db,c,areas,offers){
     offers?.set(doc.id,doc);
     add(area,r,doc.id,doc.number,doc.project||doc.customer,sources.get(doc.id));
    }
+  }else if(area==='deliveries'){
+   // Order slips are already part of their order. Only standalone records
+   // have a nested note and a snapshot of the issuing company.
+   const slips=db.prepare(`SELECT id,revision,updated_at,json_extract(data,'$.note.number') number,
+    coalesce(nullif(json_extract(data,'$.note.customer'),''),json_extract(data,'$.note.contact')) title
+    FROM records WHERE company_id=? AND area='deliveries' ORDER BY updated_at DESC,id`);
+   for(const r of slips.all(c))add(area,r,r.id,r.number,r.title);
   }else for(const r of area==='orders'?orders.values():query.all(c,area)){
    if(area==='cad'&&!r.orderId){unlinked++;continue;}
    add(area,r,r.id,r.number,r.title,area==='orders'?undefined:r.orderId);

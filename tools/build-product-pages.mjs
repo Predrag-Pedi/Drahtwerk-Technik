@@ -1,7 +1,7 @@
 // Run from the repository root. All marketing links point to public examples.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {products} from '../platform/products.mjs';
-import {workflowScene} from '../platform/workflow-demo.mjs';
+import {productScene} from '../platform/workflow-demo.mjs';
 import {icon} from '../platform/tool-icons.mjs';
 import {drawing} from '../platform/tool-art.mjs';
 import {tools, initialFavourites} from '../platform/tools.mjs';
@@ -120,7 +120,7 @@ function dashboard() {
         ${['rails','wireColors','inventory','ew','spacing'].map(row).join('\n')}
         <a href="/produkte/litzenquerschnitte.html">${icon('wires')}Technische Tabellen</a>
         <small>Büro</small>
-        ${['offers','orders','planning','reports','customers','cad'].map(row).join('\n')}
+        ${['offers','orders','planning','deliveries','reports','customers','cad'].map(row).join('\n')}
       </div>
       <div class="preview-content">
         <div class="preview-top">
@@ -166,9 +166,9 @@ for(const p of promoted){writeFileSync(`produkte/${p.id}.html`,`<!doctype html><
 <div class="product-hero-copy"><p class="eyebrow">${p.group} <span aria-hidden="true">/</span> ${p.title}</p><h1>${p.headline}</h1><p class="product-intro">${p.intro}</p>
 <div class="product-cta"><a class="button primary" href="${p.app}">Werkzeug öffnen${arrow}</a><a class="product-text-link" href="#ablauf">So funktioniert es</a>${p.id==='schienenrechner'?'<a class="product-text-link" href="/home.html#schienen-demo">Beispiel ausprobieren</a>':''}</div><p class="product-access">Mit deinem Firmenkonto und der passenden Werkzeugfreigabe.</p></div>
 <div class="product-showcase">
-<div class="product-window-bar">${icon(symbol(p))}<strong>${p.title}</strong><span>BEISPIEL</span></div><div id="productPreview" class="product-preview">${['auftraege','lager','einsatzplanung'].includes(p.id)?workflowScene({auftraege:'quote',lager:'inventory',einsatzplanung:'team'}[p.id]):p.image?`<img src="/platform/demos/${p.image}" alt="Beispiel einer ${p.id==='schema'?'Schemazeichnung':'Disposition'} in SchaltBase">`:`
-<div class="product-placeholder"><strong>${p.title}</strong><p>${p.summary}</p></div>`}</div>
-<div class="product-playback"><div><span id="previewStep">01 / 03</span><strong id="previewCaption">${p.steps[0][0]}</strong></div><button type="button" id="productPause" aria-label="Produktvorführung pausieren">Pause</button></div></div></section>${['auftraege','lager'].includes(p.id)?'<p class="section-wrap demo-note">Animierte Produktbeispiele mit fiktiven Artikeln und Musterwerten. Kein Kundenprojekt.</p>':''}
+<div class="product-window-bar">${icon(symbol(p))}<strong>${p.title}</strong><span>BEISPIEL</span></div><div id="productPreview" class="product-preview">${productScene(p.id,0) ?? (p.image?`<img src="/platform/demos/${p.image}" alt="Beispiel einer ${p.id==='schema'?'Schemazeichnung':'Disposition'} in SchaltBase">`:`
+<div class="product-placeholder"><strong>${p.title}</strong><p>${p.summary}</p></div>`)}</div>
+<div class="product-playback"><div><span id="previewStep">01 / 03</span><strong id="previewCaption">${p.steps[0][0]}</strong></div><button type="button" id="productPause" aria-label="Produktvorführung pausieren">Pause</button></div></div></section>${['auftraege','lager','lieferscheine'].includes(p.id)?'<p class="section-wrap demo-note">Animierte Produktbeispiele mit fiktiven Artikeln und Musterwerten. Kein Kundenprojekt.</p>':''}
 <section class="product-benefits">
 <div class="product-section-head"><p class="eyebrow">IM ARBEITSALLTAG</p><h2>Funktionen im Überblick</h2></div>
 <div class="product-benefit-grid">${p.features.map(([title,body],i)=>`<article><span>0${i+1}</span><h3>${title}</h3><p>${body}</p></article>`).join('')}</div></section>

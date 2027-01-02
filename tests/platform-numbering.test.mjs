@@ -1406,7 +1406,7 @@ test('delivery notes replace the same PDF in the configured delivery folder afte
  const {template,version}=(await settings({action:'settings'})).data;
  template.delivery=template.reports;
  const saved=await settings({action:'save',version,template});
- await withFolderService(request,saved.data.version,async({route,ready})=>{
+ await withFolderService(request,saved.data.version,async({route,ready,home})=>{
   const {id,revision}=(await order(undefined,'')).data;
   const path='/api/company/orders/'+id;
   const {data:row}=await request(path,'PATCH',{revision,value:{status:'progress'}});
@@ -1421,6 +1421,7 @@ test('delivery notes replace the same PDF in the configured delivery folder afte
   await ready(files);
   assert.deepEqual(await readdir(dir),names);
   assert.notDeepEqual(await readFile(file),before);
+  assert.ok(!(await readdir(home)).includes('Lieferscheine'));
  });
 });
 
@@ -1442,6 +1443,106 @@ const parcel=()=>({
  date:'2027-01-12',reference:'Paket 4711',format:'dl',requiresSignature:false,notes:'Nur für den Empfänger',
  recipient:{customer:'Linde AG',contact:'Alex Roth',street:'Lindenweg 17',extra:'Tor 2',postcode:'8003',city:'Zürich',country:'Schweiz'},
  items:[{description:'Endhalter',quantity:17,unit:'Stk.'},{description:'Kabelkanal',quantity:4.25,unit:'m'}]
+});
+
+test('standalone slips share a dedicated folder and signing updates only the matching PDF',async t=>{
+ const {request,db}=await setup(t);
+ const {readFile,readdir}=await import('node:fs/promises');
+ const {setTimeout:pause}=await import('node:timers/promises');
+ const path='/api/company/deliveries';
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const folder=resolve(home,'Lieferscheine');
+  const first=await request(path,'POST',parcel());
+  const second=await request(path,'POST',{...parcel(),format:'none',requiresSignature:true});
+  assert.equal(first.status,201);assert.equal(second.status,201);
+  const {note,revision}=second.data;
+  async function waitForPdfs(n){
+   const jobs=db.prepare("SELECT scheduled,error FROM filing_jobs WHERE company_id='a' AND area='deliveries'");
+   assert.equal(jobs.all().length,n);
+   for(let i=0;i<100;i++){
+    const all=jobs.all();
+    for(const row of all)assert.ifError(row.error);
+    if(all.length===n&&all.every(r=>r.scheduled===null))return;
+    await pause(100);
+   }
+   assert.fail('PDF transfer timed out');
+  }
+  await waitForPdfs(2);
+  assert.deepEqual(await readdir(home),['Lieferscheine']);
+  const files=(await readdir(folder)).sort();
+  assert.equal(files.length,2);
+  assert.match(files[0],/^Lieferschein LS-00001 .*\.pdf$/);
+  assert.match(files[1],/^Lieferschein LS-00002 .*\.pdf$/);
+  const read=i=>readFile(resolve(folder,files[i]));
+  const original=await read(0),unsigned=await read(1);
+  assert.equal(original.subarray(0,5).toString(),'%PDF-');
+  assert.equal((await request(path+'/'+note.id+'/sign','POST',{revision,signature:signature()})).status,200);
+  await waitForPdfs(2);
+  assert.deepEqual((await readdir(folder)).sort(),files);
+  assert.deepEqual(await read(0),original);
+  assert.notDeepEqual(await read(1),unsigned);
+  const state=await syncClient(request,route,cfg.version).run();
+  assert.deepEqual(state.items.map(r=>[r.area,r.path,r.state]),Array(2).fill(['deliveries','Lieferscheine','ready']));
+  assert.equal((await request(route+'/files','POST',{area:'deliveries',id:note.id,action:'list'})).status,403);
+ });
+});
+
+test('signing a standalone slip leaves a same-size external edit intact',async t=>{
+ const {request,db}=await setup(t);
+ const {readFile,readdir,writeFile}=await import('node:fs/promises');
+ const {setTimeout:pause}=await import('node:timers/promises');
+ const path='/api/company/deliveries';
+ const {note,revision}=(await request(path,'POST',{...parcel(),requiresSignature:true})).data;
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const {run}=syncClient(request,route,cfg.version);
+  const preview=await run();
+  assert.equal((await run('syncStart',preview.review)).items[0].state,'ready');
+  const folder=resolve(home,'Lieferscheine');
+  const target=resolve(folder,(await readdir(folder))[0]);
+  const external=await readFile(target);
+  external.fill(42);
+  await writeFile(target,external);
+  assert.equal((await request(path+'/'+note.id+'/sign','POST',{revision,signature:signature()})).status,200);
+  const job=db.prepare("SELECT error FROM filing_jobs WHERE company_id='a' AND area='deliveries' AND ref=?");
+  for(let i=0;i<100&&!job.get(note.id)?.error;i++)await pause(100);
+  assert.match(job.get(note.id).error,/bereits vorhanden/);
+  assert.deepEqual(await readFile(target),external);
+ });
+});
+
+test('backfill includes existing standalone notes, isolates companies and protects files added by hand',async t=>{
+ const {request,db}=await setup(t);
+ const {readFile,readdir,writeFile,unlink}=await import('node:fs/promises');
+ const path='/api/company/deliveries';
+ const a=await request(path,'POST',parcel());
+ const b=await request(path,'POST',{...parcel(),recipient:{...parcel().recipient,customer:'',contact:'Ella Frei'}});
+ assert.equal(a.status,201);assert.equal(b.status,201);
+ assert.equal((await request(path,'POST',parcel(),'other')).status,201);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM filing_jobs WHERE area='deliveries'").get().n,0);
+ await withFolderService(request,0,async({home,route,cfg})=>{
+  const {run}=syncClient(request,route,cfg.version);
+  const preview=await run();
+  assert.deepEqual(preview.items.map(r=>r.title).sort(),['Ella Frei','Linde AG']);
+  assert.ok(preview.items.every(r=>r.path==='Lieferscheine'&&r.pdfs===1&&r.folderMissing));
+  assert.deepEqual(await readdir(home),[]);
+  const result=await run('syncStart',preview.review);
+  assert.ok(result.items.every(r=>r.state==='ready'),JSON.stringify(result));
+  const folder=resolve(home,'Lieferscheine'),files=await readdir(folder);
+  assert.equal(files.length,2);
+  assert.equal((await run()).review,undefined);
+  const target=resolve(folder,files[0]);
+  await unlink(target);
+  const gap=await run();
+  assert.equal(gap.items.filter(r=>r.state==='missing').length,1);
+  await writeFile(target,'Fremde Datei');
+  const conflict=await run('syncStart',gap.review);
+  assert.equal(conflict.items.filter(r=>r.state==='conflict').length,1);
+  assert.equal(await readFile(target,'utf8'),'Fremde Datei');
+  await unlink(target);
+  const next=await run();
+  assert.ok((await run('syncStart',next.review)).items.every(r=>r.state==='ready'));
+  assert.equal((await readFile(target)).subarray(0,5).toString(),'%PDF-');
+ });
 });
 
 test('delivery register unifies both sources with a single number range and independent, tenant-scoped snapshots',async t=>{

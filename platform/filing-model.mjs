@@ -97,14 +97,16 @@ export function editDirectory(t,scope,{path,parent='',name,remove=false}){
 }
 
 export function folderPlan(t,stage,doc){
- const base=folderPath(t[stage+'Base'],doc);
+ // Standalone notes share one directory. The delivery target in the
+ // company template only applies to documents attached to an order.
+ const base=stage==='delivery'?'Lieferscheine':folderPath(t[stage+'Base'],doc);
  const folders=[];
  function add(kind,path,p,relative=path){
   validate(join(base,path));
   folders.push({kind,path,relative,plant:p?.id||'',name:p?.name||'',typeNumber:p?.typeNumber||''});
  }
- if(stage==='report'){
-  add('reports','');
+ if(stage==='report'||stage==='delivery'){
+  add(stage==='report'?'reports':'delivery','');
   return {base,folders};
  }
  const projectPaths=new Set();

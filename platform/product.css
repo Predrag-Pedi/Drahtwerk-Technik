@@ -15,8 +15,25 @@
 .product-window-bar>span:last-child {font-size:11px;letter-spacing:.08em;color:#c8ddf3;margin-left:auto}
 .product-preview {min-height:385px;padding:26px;background:radial-gradient(var(--theme-dots,#cddced) .9px,transparent 1px) 0 0/16px 16px,var(--theme-inset,#f6faff);display:grid;align-items:safe center;gap:12px;grid-template-columns:minmax(0,1fr)}
 .product-preview>img {height:360px;width:100%;object-fit:contain;background:white;box-shadow:0 5px 15px #13375809}
-.product-page:is([data-product=auftraege],[data-product=lager],[data-product=einsatzplanung]) .product-preview {height:auto;min-height:455px;padding:0;align-items:stretch}
+.product-page:is([data-product=auftraege],[data-product=lager],[data-product=einsatzplanung],[data-product=lieferscheine]) .product-preview {height:auto;min-height:455px;padding:0;align-items:stretch}
 .product-preview .flow-scene {min-width:0;height:auto}
+.parcel-recipient,.receipt-signature {background:var(--theme-panel,#fff);border:1px solid var(--theme-line,#dce6ef);border-radius:9px;padding:15px 18px;font-size:14px;line-height:1.55}
+.parcel-recipient {border-left:4px solid var(--product-accent)}
+.parcel-pocket {position:relative;isolation:isolate;width:min(100%,360px);aspect-ratio:1.45;margin:8px auto 12px;border:1px solid #bb4925;border-radius:5px;color:#421e17;background:linear-gradient(142deg,#ff9664,#ff7140 54%,#f96530);box-shadow:0 8px 14px #5534221a,inset 0 0 0 4px #ffffff2b}
+.parcel-pocket::before {content:"";position:absolute;inset:6px;border:1px dashed #a53c1a80;border-radius:2px}
+.parcel-pocket::after {content:"";position:absolute;inset:1px;background:linear-gradient(135deg,transparent 45%,#ffffff21 45%,transparent 70%);pointer-events:none}
+.parcel-pocket>strong {position:absolute;top:12%;left:10%;letter-spacing:.06em;text-transform:uppercase;font-size:clamp(15px,2.4vw,22px)}
+.parcel-address {position:absolute;bottom:19%;left:10%;width:55%;height:46%;display:grid;align-items:center;background:#fffcf7;box-shadow:inset 0 1px 5px #33251525,0 0 0 1px #0002;border-radius:4px;color:#14273b;padding:0 5%;font-size:13px;line-height:1.35}
+.parcel-pocket>span {position:absolute;right:9%;bottom:19%;font:600 11px monospace;letter-spacing:.09em}
+.parcel-pocket>span .sb-ic {display:block;width:34px;height:34px;margin:0 auto 4px}
+.receipt-signature span {color:var(--theme-muted,#5e768c);font-size:13px}
+.receipt-signature svg {color:var(--theme-link,#175cc0)}
+.receipt-signature strong {display:block;border-top:1px solid var(--theme-line,#dce6ef);padding-top:6px}
+@media(max-width:440px){
+ .parcel-address {font-size:11px;padding:0 3%}
+ .parcel-pocket>span {font-size:9px}
+ .product-page[data-product=lieferscheine] .flow-head {flex-wrap:wrap}
+}
 .product-playback {display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--line);gap:15px;background:var(--theme-panel,white)}
 .product-playback>div {display:flex;gap:13px;align-items:center}
 .product-playback span {font-size:12px;font-variant-numeric:tabular-nums;color:var(--theme-muted,#58728b);white-space:nowrap}
@@ -62,7 +79,7 @@
   .product-benefits,.product-workflow,.product-related {padding-block:36px}
   .product-benefit-grid,.product-workflow {grid-template-columns:minmax(0,1fr);gap:24px}
   .product-playback {padding:10px;gap:10px}
-  .product-playback>div {display:block}
+  .product-playback>div {display:grid;gap:2px}
   .product-playback strong {font-size:13px}
   .product-playback button {font-size:13px;padding-inline:9px}
   .product-preview {min-height:340px;padding:12px}
