@@ -9,7 +9,7 @@ export function scheduleFiling(db,c,area,id,delay=0){
   .run(c,area,id,randomUUID(),Date.now()+delay);
 }
 export function enqueueFiling(db,c,area,id,old,value){
- if(!['reports','orders','offers','cad'].includes(area)||area==='offers'&&id!=='offers')return;
+ if(!['reports','orders','offers','cad','deliveries'].includes(area)||area==='offers'&&id!=='offers')return;
  if(!db.prepare('SELECT 1 FROM active_filing WHERE company_id=? AND provider IS NOT NULL').get(c))return;
  if(area==='cad'){
   // CAD saves on every edit. Coalesce changes and invalidate obsolete destinations.
@@ -23,5 +23,5 @@ export function enqueueFiling(db,c,area,id,old,value){
   const prev=new Map((Array.isArray(before)?before:[]).map(x=>[x?.id,x]));
   for(const d of value)if(d?.number&&typeof d.id==='string'&&!isDeepStrictEqual(prev.get(d.id),d))
    scheduleFiling(db,c,area,d.id,2400);
- }else if(value?.number)scheduleFiling(db,c,area,id,1200);
+ }else if(area==='deliveries'?value?.note?.number:value?.number)scheduleFiling(db,c,area,id,1200);
 }

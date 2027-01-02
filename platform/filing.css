@@ -24,6 +24,8 @@
   #filingSettings .filing-preview select{width:auto}
   .filing-tree,.filing-picker{overflow:auto;max-height:calc(100dvh - 265px);min-height:200px;border-radius:11px;padding:14px;background:var(--theme-inset,#f5f8fc)}
   .filing-tree ul{list-style:none;margin:0;padding:0}
+  .filing-tree:has(.filing-slips){min-height:0}
+  .filing-slips .filing-badge{font-size:.72rem;padding:3px 6px;border-radius:5px}
   .filing-tree ul ul{border-left:1px solid var(--theme-border,#c5d4eb);padding-left:11px;margin-left:8px}
   .filing-tree li>div,.filing-picker button{display:flex;align-items:center;gap:7px;font-size:.9rem;padding:.22rem 0;line-height:1.4}
   .filing-tree svg,.filing-picker svg{color:var(--f-link);flex-shrink:0}

@@ -67,7 +67,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
    const config=settings(c);
    if(!config?.provider||!db.prepare('SELECT 1 FROM filing_jobs WHERE company_id=? AND ticket=?').get(c,ticket))return;
    const check=()=>{
-    if(area==='cad'&&!db.prepare('SELECT 1 FROM filing_jobs WHERE company_id=? AND ticket=?').get(c,ticket))changed();
+    if((area==='cad'||area==='deliveries')&&!db.prepare('SELECT 1 FROM filing_jobs WHERE company_id=? AND ticket=?').get(c,ticket))changed();
    };
    await syncProject(db,config,await tree(config),area,ref,check);
    if(!stopped)db.prepare('UPDATE filing_jobs SET scheduled=NULL,error=NULL,updated=? WHERE company_id=? AND ticket=?').run(Date.now(),c,ticket);

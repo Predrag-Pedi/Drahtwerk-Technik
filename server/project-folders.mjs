@@ -32,6 +32,14 @@ export function recordFor(db,c,area,id){
 export function projectFor(db,config,area,id,offers){
  const {company_id:c,connector}=config;
  const source=area==='offers'&&offers?offers.get(id):recordFor(db,c,area,id);
+ const linkFor=project=>db.prepare('SELECT * FROM filing_links WHERE company_id=? AND connector=? AND project=?').get(c,connector,project);
+ if(area==='deliveries'){
+  // One tracked directory per company and connector, with separate PDF ownership per note.
+  const doc=source?.note,project='deliveries',stage='delivery';
+  if(!doc?.number||doc.id!==id)missing();
+  const link=linkFor(project),template=JSON.parse(link?.template||config.template);
+  return {project,stage,source,doc,area,id,link,template,...folderPlan(template,stage,doc)};
+ }
  if(area==='cad'?!source?.orderId:!source?.number)missing();
  const fromOffer=area==='offers'?db.prepare('SELECT order_id FROM order_sources WHERE company_id=? AND offer_id=?').get(c,id):null;
  const orderId=area==='orders'?id:area==='reports'||area==='cad'?source.orderId:fromOffer?.order_id;
@@ -40,7 +48,7 @@ export function projectFor(db,config,area,id,offers){
  const stage=order?'order':area==='reports'?'report':source.status==='cancelled'?'cancelled':'offer';
  const project=order?'o:'+order.sourceOfferId:area==='reports'?'r:'+id:'o:'+id;
  const doc=order||source;
- const link=db.prepare('SELECT * FROM filing_links WHERE company_id=? AND connector=? AND project=?').get(c,connector,project);
+ const link=linkFor(project);
  // A purged order never hands its directory to a second order or a reopened quotation.
  if(link?.order_id&&link.order_id!==orderId)conflict();
  const template=JSON.parse(link?.template||config.template);
@@ -126,8 +134,17 @@ export function directoryTree(config,call){
  return {walk,lookup:path=>walk(path,false,true),place,find,children,write,read};
 }
 function pdfRecord(db,config,project,filename){
- return db.prepare('SELECT * FROM filing_pdfs WHERE company_id=? AND connector=? AND project=? AND filename=?')
+ const record=db.prepare('SELECT * FROM filing_pdfs WHERE company_id=? AND connector=? AND project=? AND filename=?')
   .get(config.company_id,config.connector,project,filename);
+ if(!record)return;
+ // Slips in the shared folder also track the exported bytes. Other records
+ // keep their existing source hash. Local file IDs can be reused after deletion.
+ const [source,size,checksum]=record.source.split(':');
+ return {source,size,checksum,remote_id:record.remote_id};
+}
+function verifyPdf(file,prior){
+ if(!prior||file.folder||file.uid!==prior.remote_id)conflict();
+ if(prior.size!==undefined&&file.size!==Number(prior.size))conflict();
 }
 
 // Review uses exactly the destinations of the regular export, without
@@ -150,7 +167,7 @@ export async function inspectProject(db,config,tree,plan,check){
   const dir=dirs.get(path),file=dir&&await tree.find(dir,name);
   const filename=join(path,name);
   if(!file){gaps.push(filename);pdfs++;}
-  else if(file.folder||pdfRecord(db,config,project,filename)?.remote_id!==file.uid)conflict();
+  else verifyPdf(file,pdfRecord(db,config,project,filename));
  },check);
  return {base,project,gaps,pdfs};
 }
@@ -165,7 +182,7 @@ export async function writeProject(db,config,tree,plan,check,review=null){
  if(!company||!company.internalWorkspace&&!licenseActive(company))fail(403,'Betrieb ist nicht aktiv.');
  const {order,link,template,project,base,folders,area}=plan;
  const params=[c,connector,project];
- if(area==='cad'||review)check();
+ if(area==='cad'||area==='deliveries'||review)check();
  if(review&&(base!==review.base||project!==review.project||link&&link.base!==base))conflict();
  const folder=review&&link?await tree.lookup(base):await tree.place(plan);
  if(review&&link&&folder?.uid!==link.remote_id)conflict();
@@ -179,25 +196,28 @@ export async function writeProject(db,config,tree,plan,check,review=null){
   const filename=join(dir.path,name);
   const prior=pdfRecord(db,config,project,filename);
   const target=await tree.walk(join(base,dir.path));
-  if(review){
-   const existing=await tree.find(target,name);
-   if(existing){
-    if(existing.folder||existing.uid!==prior?.remote_id)conflict();
-    return;
-   }
-   if(!review.gaps.includes(filename))conflict();
-  }
+  const existing=review||prior?await tree.find(target,name):null;
+  if(existing)verifyPdf(existing,prior);
+  if(review&&existing)return;
+  if(review&&!review.gaps.includes(filename))conflict();
   const hash=digest(JSON.stringify(content));
-  if(prior?.source===hash&&(await tree.find(target,name))?.uid===prior.remote_id){
+  if(existing&&prior.source===hash){
    if(!fileKinds(db,config,project,dir.path)({name,uid:prior.remote_id}))
     rememberFile(db,config,project,dir,name,prior.remote_id,true);
    return;
+  }
+  // Only read the previous PDF when replacing it after a signature.
+  if(existing&&prior.checksum){
+   check();
+   const original=await tree.read(target,name);
+   if(digest(Buffer.from(original,'base64'))!==prior.checksum)conflict();
   }
   const bytes=await render();
   check();
   const item=await tree.write(target,name,Buffer.from(bytes),review?undefined:prior?.remote_id);
   rememberFile(db,config,project,dir,name,item.uid,true);
-  db.prepare('INSERT OR REPLACE INTO filing_pdfs VALUES(?,?,?,?,?,?)').run(...params,filename,item.uid,hash);
+  const fingerprint=area==='deliveries'?[hash,bytes.length,digest(bytes)].join(':'):hash;
+  db.prepare('INSERT OR REPLACE INTO filing_pdfs VALUES(?,?,?,?,?,?)').run(...params,filename,item.uid,fingerprint);
  }
  return projectDocuments(db,config,plan,company,store,check);
 }
@@ -206,6 +226,11 @@ async function projectDocuments(db,config,plan,company,store,check){
  const {source,doc,order,area,id}=plan;
  const {company_id:c}=config;
  const profile=company.profile||{};
+ function storeDelivery(note,brand){
+  const name='Lieferschein '+cleanPart(note.number,92)+' – '+digest(note.id).slice(0,8)+'.pdf';
+  return store('delivery',null,name,[note,brand],()=>deliveryPdf(note,brand));
+ }
+ if(area==='deliveries')return storeDelivery(doc,source.profile||profile);
  if(area==='cad'){
   const {fileDrawings}=await import('./cad-pdf.mjs');
   return fileDrawings(source,order,profile,store,check);
@@ -233,10 +258,7 @@ async function projectDocuments(db,config,plan,company,store,check){
  }
  if(!order||area==='offers')return;
  const {plantProofs,proofEdits,inventory,internalNotes,sourceOfferSnapshot,deliveryNotes=[],...confirmation}=order;
- for(const note of deliveryNotes){
-  const name='Lieferschein '+cleanPart(note.number,92)+' – '+digest(note.id).slice(0,8)+'.pdf';
-  await store('delivery',null,name,[note,order.companyProfile||profile],()=>deliveryPdf(note,order.companyProfile||profile));
- }
+ for(const note of deliveryNotes)await storeDelivery(note,order.companyProfile||profile);
  await commercial(confirmation,'confirmation',order.companyProfile||profile,'Auftragsbestätigung');
  for(const plant of doc.plants){
   const form=proofsFor(doc,plant);

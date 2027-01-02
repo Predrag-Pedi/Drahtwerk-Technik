@@ -17,7 +17,12 @@ function sortPaths(a,b){
  }
  return 0;
 }
-function tree(plan){
+function tree(plan,stage){
+ if(stage==='delivery'){
+  const slips=['LS-00041','LS-00042'].map(number=>
+   `<li><div translate="no"><span class="filing-badge">PDF</span>${number}</div></li>`).join('');
+  return `<ul class="filing-slips"><li><div>${treeIcon}<span translate="no">${esc(plan.base)}</span></div><ul>${slips}</ul></li></ul>`;
+ }
  const root=new Map();
  for(const f of plan.folders){
   let level=root;
@@ -44,8 +49,9 @@ export async function mountFiling(el){
  <div><h3>Dokumente zuweisen</h3><div data-assignments></div><small>Wähle einen Zielordner oder ziehe die Dokumentart auf einen Ordner.</small></div></div>
  <details><summary>Ordnernamen und Nummerierung</summary><div data-fields></div></details>
  <div class="filing-save"><button type="button" class="primary" data-op="save">Vorlage speichern</button><button type="button" data-op="reset">Standard einsetzen</button><div role="status" data-saved></div></div></section>
- <section class="card filing-preview"><div class="filing-row"><h2>Vorschau</h2><select aria-label="Vorschau" data-preview><option value="order">Auftrag</option><option value="offer">Offerte</option><option value="cancelled">Archiv</option><option value="report">Regierapport</option></select></div>
- <div class="filing-tree" data-tree></div><small>Bei der Auftragserstellung zieht der Offertordner mit allen Dateien um. SchaltBase legt den aktuellen PDF-Entwurf automatisch ab.</small></section></div>`;
+ <section class="card filing-preview"><div class="filing-row"><h2>Vorschau</h2><select aria-label="Vorschau" data-preview><option value="order">Auftrag</option><option value="offer">Offerte</option><option value="cancelled">Archiv</option><option value="report">Regierapport</option><option value="delivery">Lieferschein</option></select></div>
+ <div class="filing-tree" data-tree></div><small data-project-hint>Bei der Auftragserstellung zieht der Offertordner mit allen Dateien um. SchaltBase legt den aktuellen PDF-Entwurf automatisch ab.</small>
+ <small data-delivery-hint hidden>Hier liegen alle Lieferscheine ohne Auftrag. Lieferscheine mit Auftrag bleiben im jeweiligen Auftragsordner. Nach der Unterschrift aktualisiert SchaltBase das PDF.</small></section></div>`;
  let template,baseline,scope='project';
  let settings,provider='microsoft',picker,busy=false,pair,pollTimer;
  const probeOK='Verbindung und Schreibzugriff erfolgreich geprüft.';
@@ -138,11 +144,13 @@ export async function mountFiling(el){
  function preview(){
   if(!template)return;
   const stage=$('[data-preview]').value;
+  $('[data-project-hint]').hidden=stage==='delivery';
+  $('[data-delivery-hint]').hidden=stage!=='delivery';
   const save=$('[data-op=save]');
   try{
    const data=validateTemplate(template);
    const number={offer:'OF-0100-100000',cancelled:'OF-0100-100000',report:'RR-0012'}[stage]||sample.number;
-   $('[data-tree]').innerHTML=tree(folderPlan(data,stage,{...sample,number}));
+   $('[data-tree]').innerHTML=tree(folderPlan(data,stage,{...sample,number}),stage);
    save.disabled=busy;
   }catch(e){$('[data-tree]').innerHTML='<p class="filing-error">'+esc(e.message)+'</p>';save.disabled=true;}
  }
