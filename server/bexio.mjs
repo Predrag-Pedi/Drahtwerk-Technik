@@ -3,6 +3,8 @@ import {audit} from './db.mjs';
 import {fail,text,rateLimit} from './security.mjs';
 import {bexioAPI,validId} from './bexio-api.mjs';
 import {bexioWorker,contactInfo,searchContacts} from './bexio-sync.mjs';
+import {customerSummary,setCustomerSync} from './bexio-customers.mjs';
+import {stopDeliveries,retryableDeliveries} from './bexio-deliveries.mjs';
 
 const errors={
  auth:'Bitte bexio erneut verbinden.',identity:'Die bexio-Firma konnte nicht ermittelt werden.',
@@ -10,12 +12,14 @@ const errors={
  limit:'bexio ist ausgelastet. Bitte später erneut versuchen.',network:'bexio ist gerade nicht erreichbar.',
  rejected:'bexio hat die Anfrage abgelehnt. Bitte die Einstellungen prüfen.'
 };
-function selection(b,rates){
+function selection(b,rates,previous={}){
  const mode=b.mode;
  if(!['plant','total'].includes(mode))fail(400,'Bitte die Gruppierung wählen.');
  const tax=b.tax===0?{id:0,rate:0,label:'Ohne MWST'}:rates.find(t=>t.id===b.tax);
  if(!tax)fail(400,'Bitte den MWST-Satz auswählen.');
- return {tax,mode};
+ const rounding=b.rounding??previous.rounding??'cent';
+ if(!['cent','five'].includes(rounding))fail(400,'Bitte die Rundung wählen.');
+ return {tax,mode,rounding};
 }
 export function bexioService({db,clock,settings,origin,body,json,requireArea,freshSession}){
  const api=bexioAPI({db,settings,origin,clock});
@@ -30,7 +34,7 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
  function status(c){
   const link=row(c);
   if(!link?.secret)return {connected:false};
-  const {mode,rates,tax}=JSON.parse(link.config);
+  const {mode,rates,tax,rounding='cent',deliveries=false,deliveryAccess=false}=JSON.parse(link.config);
   const jobs=db.prepare(`SELECT offer_id AS id,number,status,quote_nr AS quote,sale_nr AS sale,updated,
     COALESCE(json_extract(payload,'$.name'),(SELECT json_extract(r.data,'$.customer') FROM records r
      WHERE r.company_id=bexio_jobs.company_id AND r.area='orders' AND r.id=bexio_jobs.order_id)) AS customer,
@@ -44,23 +48,33 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
    const {kind,expected,actual}=JSON.parse(j.comparison);
    j.comparison={kind,expected,actual};
   }
-  return {connected:true,name:link.name,mode,rates,tax:tax.id,authError:!!link.auth_error,jobs};
+  const notes=db.prepare(`SELECT note_id AS id,number,order_nr AS orderNumber,status,updated,remote_nr AS remote,ticket
+    FROM bexio_deliveries WHERE company_id=? AND status!='paused'
+    ORDER BY (status='draft'),updated DESC LIMIT 100`).all(c);
+  for(const n of notes)n.retry=deliveries&&retryableDeliveries.includes(n.status);
+  return {connected:true,name:link.name,mode,rates,tax:tax.id,rounding,authError:!!link.auth_error,jobs,
+   customers:customerSummary(db,c),deliveries,deliveryAccess,notes};
  }
  function needsAttention(c){
   return !!settings&&!!db.prepare(`SELECT 1 FROM bexio_connections b WHERE company_id=? AND secret IS NOT NULL
-    AND (auth_error OR EXISTS(SELECT 1 FROM bexio_jobs WHERE company_id=b.company_id AND status NOT IN ('draft','order','queued','paused','stopped')))`).get(c);
+    AND (auth_error OR EXISTS(SELECT 1 FROM bexio_jobs WHERE company_id=b.company_id AND status NOT IN ('draft','order','queued','paused','stopped'))
+    OR EXISTS(SELECT 1 FROM bexio_customer_sync WHERE company_id=b.company_id AND status NOT IN ('queued','done'))
+    OR EXISTS(SELECT 1 FROM bexio_deliveries WHERE company_id=b.company_id AND status NOT IN ('draft','queued','paused','waiting','stopped')) )`).get(c);
  }
  function connect(s,b){
   const c=s.company.id;
-  const {remote,name,secret,rates,currency,owner}=api.take(s,b.state);
+  const {remote,name,secret,rates,currency,owner,deliveries}=api.take(s,b.state);
   const current=row(c);
   if(current&&current.remote!==remote)fail(409,'Dieser Betrieb ist bereits einer anderen bexio-Firma zugeordnet. Bitte die ursprüngliche Firma verbinden.');
-  const config=JSON.stringify({...selection(b,rates),rates,currency,owner});
+  const config=JSON.stringify({...selection(b,rates,JSON.parse(current?.config||'{}')),rates,currency,owner,deliveries,deliveryAccess:deliveries});
   db.prepare(`INSERT INTO bexio_connections(company_id,remote,name,generation,secret,config)
    VALUES(?,?,?,?,?,?) ON CONFLICT(company_id) DO UPDATE SET name=excluded.name,generation=excluded.generation,
    secret=excluded.secret,config=excluded.config,auth_error=0`).run(c,remote,name,randomUUID(),secret,config);
   db.prepare("UPDATE bexio_jobs SET due=?,status='queued' WHERE company_id=? AND status IN ('auth','rights','tax') AND sending IS NULL").run(clock(),c);
   api.invalidate(c);
+  if(!deliveries)stopDeliveries(db,c);
+  else db.prepare("UPDATE bexio_deliveries SET due=?,status='queued' WHERE company_id=? AND status IN ('auth','rights') AND sending=0").run(clock(),c);
+  db.prepare("UPDATE bexio_customer_sync SET due=?,status='queued' WHERE company_id=? AND status IN ('auth','rights')").run(clock(),c);
   audit(db,s.user.id,c,'bexio.connected');
  }
  async function route({method,path,req,res,s,url}){
@@ -77,10 +91,12 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   guard();
   if(action==='/begin'){
    rateLimit(db,'bexio-login:'+s.user.id,20);
-   return json(res,api.begin(s));
+   return json(res,api.begin(s,b.deliveries===true));
   }
   if(action==='/preview'){
    const preview=await api.preview(s,b.state,guard);
+   const saved=JSON.parse(row(c)?.config||'{}');
+   if(saved.mode)Object.assign(preview,{mode:saved.mode,tax:saved.tax.id,rounding:saved.rounding});
    return json(res,preview);
   }
   if(action==='/confirm'){
@@ -91,6 +107,8 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   if(!link?.secret)fail(409,'Bitte zuerst bexio verbinden.');
   if(action==='/disconnect'){
    api.invalidate(c);
+   stopDeliveries(db,c);
+   db.prepare('DELETE FROM bexio_customer_sync WHERE company_id=?').run(c);
    db.prepare('UPDATE bexio_connections SET secret=NULL,generation=?,auth_error=0 WHERE company_id=?').run(randomUUID(),c);
    db.prepare(`UPDATE bexio_jobs SET due=NULL,ticket=?,payload=NULL,comparison=NULL,rejection=NULL,status=CASE
     WHEN sending IS NOT NULL OR status='verify' THEN 'verify' ELSE 'paused' END
@@ -100,13 +118,35 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   }
   if(action==='/settings'){
    const cfg=JSON.parse(link.config);
-   Object.assign(cfg,selection(b,cfg.rates));
+   Object.assign(cfg,selection(b,cfg.rates,cfg));
    db.prepare('UPDATE bexio_connections SET config=? WHERE company_id=?').run(JSON.stringify(cfg),c);
    db.prepare("UPDATE bexio_jobs SET due=?,status='queued' WHERE company_id=? AND status='tax' AND sending IS NULL").run(clock(),c);
    audit(db,s.user.id,c,'bexio.settings');
    return json(res,status(c));
   }
+  if(action==='/customers-sync'||action==='/customers-stop'){
+   requireArea(freshSession(req,s),'customers',true);
+   if(action==='/customers-sync')rateLimit(db,'bexio-import:'+c,10,60000);
+   setCustomerSync(db,s,action==='/customers-sync',clock());
+   return json(res,status(c));
+  }
+  if(action==='/deliveries-on'||action==='/deliveries-off'){
+   const cfg=JSON.parse(link.config);
+   cfg.deliveries=action==='/deliveries-on';
+   if(cfg.deliveries&&!cfg.deliveryAccess)fail(409,'Bitte die Berechtigung für Lieferungen in bexio bestätigen.');
+   db.prepare('UPDATE bexio_connections SET config=? WHERE company_id=?').run(JSON.stringify(cfg),c);
+   if(!cfg.deliveries)stopDeliveries(db,c);
+   audit(db,s.user.id,c,cfg.deliveries?'bexio.deliveries.enabled':'bexio.deliveries.disabled');
+   return json(res,status(c));
+  }
   const id=text(b.id,200);
+  if(action==='/delivery-retry'){
+   const n=db.prepare('SELECT status,ticket FROM bexio_deliveries WHERE company_id=? AND note_id=?').get(c,id);
+   if(!JSON.parse(link.config).deliveries||!n||n.ticket!==b.ticket||!retryableDeliveries.includes(n.status)||
+    !db.prepare("UPDATE bexio_deliveries SET status='queued',due=?,ticket=? WHERE company_id=? AND note_id=? AND ticket=? AND sending=0 AND remote IS NULL")
+     .run(clock(),randomUUID(),c,id,n.ticket).changes)fail(409,'Die Übertragung hat sich geändert. Bitte aktualisieren.');
+   return json(res,status(c));
+  }
   function current(){
    guard();
    const j=job(c,id);

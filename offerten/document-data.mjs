@@ -24,7 +24,9 @@ export function documentData(d,value){
  ].filter(([,v])=>v);
  const totals=[];
  if(d.discount&&!d.hideDiscount)totals.push(['Zwischentotal',t.subtotal],[`Rabatt ${d.discount} %`,-t.discount]);
- totals.push([kind+' exkl. MWST',t.total],['Zzgl. MWST '+money(t.vatRate)+' %',t.vat],[kind+' inkl. MWST',t.gross]);
+ totals.push([kind+' exkl. MWST',t.total],['Zzgl. MWST '+money(t.vatRate)+' %',t.vat]);
+ if(t.rounding)totals.push(['5-Rappen-Rundung',t.rounding]);
+ totals.push([kind+' inkl. MWST',t.gross]);
  return {mode,detail:mode==='detail',title:documentTitle(d),facts,pricing,totals,
   recipient:[d.customer,d.contact,d.recipientAddress].filter(Boolean)};
 }

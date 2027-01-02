@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {queueDelivery} from './bexio-deliveries.mjs';
 import {audit} from './db.mjs';
 import {fail,text,rateLimit} from './security.mjs';
 import {deliveryPdf,prepareParcelCheck} from './document-pdf.mjs';
@@ -161,6 +162,7 @@ export function deliveryService({db,clock,body,json,requireArea,freshSession,rec
    if(order){
     order.deliveryNotes=sign?order.deliveryNotes.map(n=>n.id===id?next:n):[...(order.deliveryNotes||[]),next];
     saved=write(current,'orders',orderId,order);
+    if(create)queueDelivery(db,current.company.id,orderId,next,clock());
     audit(db,current.user.id,current.company.id,sign?'order.deliverySigned':'order.deliveryCreated',orderId);
    }else{
     saved=write(current,'deliveries',next.id,{note:next,profile});

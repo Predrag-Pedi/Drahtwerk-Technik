@@ -3,14 +3,14 @@ import {object} from './db.mjs';
 import {licence} from './pricing.mjs';
 import {licenseActive,planAllows,swissDay} from '../platform/model.mjs';
 import {validId,problem} from './bexio-api.mjs';
-import {compareTotals} from './bexio-rounding.mjs';
+import {quoteBody,cents,label,comparable,same,signature,validateQuote,compareQuote} from './bexio-compare.mjs';
+import {linkedContact,syncCustomers} from './bexio-customers.mjs';
+import {syncDelivery} from './bexio-deliveries.mjs';
+export {quoteBody};
 import {convertQuote} from './bexio-conversion.mjs';
 
 const quotePath='/2.0/kb_offer';
-const cents=value=>value==null||value===''?NaN:Math.round(Number(value)*100);
 const norm=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase();
-const label=t=>String(t||'').trim().slice(0,200);
-const plain=t=>label(t).replace(/[<>]/g,' ');
 const contactName=c=>[c.name_1,c.name_2].filter(Boolean).join(' ');
 export const contactInfo=c=>({id:c.id,number:label(c.nr),name:label(contactName(c)),city:label(c.city)});
 export async function searchContacts(request,field,value,criteria){
@@ -24,39 +24,13 @@ export function hasLicence(db,c,clock){
 async function resolveContact(db,request,company,data){
  const mapped=db.prepare('SELECT contact FROM bexio_contacts WHERE company_id=? AND customer=?').get(company,data.customer);
  if(mapped)return mapped.contact;
+ const linked=linkedContact(db,company,data);
+ if(linked)return linked;
  if(!data.email)problem('match');
  const candidates=await searchContacts(request,'mail',data.email,'=');
  // No guessing by name, customer number or substring. Ambiguous hits require a human.
  if(candidates.length!==1||norm(candidates[0].mail)!==data.email||norm(contactName(candidates[0]))!==norm(data.name))problem('match');
  return candidates[0].id;
-}
-
-export function quoteBody(data,config,contact,reference){
- const {tax,owner,currency,mode}=config;
- if(tax.rate!==data.vat)problem('tax');
- const rows=mode==='total'?[{name:data.title,value:data.net}]:data.positions;
- return {title:plain(data.title),contact_id:contact,user_id:owner,currency_id:currency,api_reference:reference,
-  mwst_type:tax.id?0:2,mwst_is_net:true,positions:rows.map(p=>({
-   type:'KbPositionCustom',text:plain(p.name),amount:'1.000000',unit_price:(p.value/100).toFixed(2),
-   discount_in_percent:'0.000000',...(tax.id?{tax_id:tax.id}:{})}))};
-}
-const comparable=p=>[String(p.text??'').trim(),Number(p.amount),cents(p.unit_price),Number(p.discount_in_percent||0),p.tax_id??null,!!p.is_optional];
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-function signature(q){
- return digest(JSON.stringify([q.title,q.contact_id,q.currency_id,q.mwst_type,q.mwst_is_net,
-  q.positions.map(p=>[p.id,p.type,...comparable(p)])]));
-}
-function validateQuote(q,ref,id){
- if(!validId(q?.id)||q.id!==id||q.api_reference!==ref||!Array.isArray(q.positions)||
-    q.positions.some(p=>p.type!=='KbPositionCustom'||!validId(p.id)))problem('conflict');
-}
-function compareQuote(q,body,data){
- if(q.mwst_type!==body.mwst_type||q.mwst_is_net!==body.mwst_is_net)return {kind:'tax'};
- if(q.contact_id!==body.contact_id||q.currency_id!==body.currency_id||q.title!==body.title)return {kind:'header'};
- if(!same(q.positions.map(comparable),body.positions.map(comparable))||
-    q.positions.some((p,i)=>Number(p.unit_price)!==Number(body.positions[i].unit_price)))return {kind:'positions'};
- if(q.positions.some(p=>p.tax_value!=null&&Number(p.tax_value)!==data.vat))return {kind:'tax'};
- return compareTotals(q,data);
 }
 
 // Only mutate our own, unchanged drafts. Position endpoints are separate from
@@ -82,7 +56,11 @@ async function editDraft(request,q,body){
 }
 
 export function bexioWorker({db,api,clock}){
- let busy=false,closed=false;
+ let busy=false,closed=false,importing=false,delivering=false;
+ function active(c){
+  if(closed||!db.isOpen)problem('stopped');
+  if(!hasLicence(db,c,clock))problem('inactive');
+ }
  async function transfer(connection,job){
   const {company_id:c,offer_id:id,ticket,order_id:order}=job;
   const keys=[c,id];
@@ -91,8 +69,7 @@ export function bexioWorker({db,api,clock}){
   const consent=job.status==='queued'&&job.comparison?JSON.parse(job.comparison):null;
   const ref='SB-'+digest(JSON.stringify([c,id]));
   const guard=()=>{
-   if(closed||!db.isOpen)problem('stopped');
-   if(!hasLicence(db,c,clock))problem('inactive');
+   active(c);
    const state=db.prepare(`SELECT j.ticket,j.lease,b.config FROM bexio_jobs j JOIN bexio_connections b USING(company_id)
     WHERE j.company_id=? AND offer_id=? AND b.generation=? AND b.secret IS NOT NULL AND NOT b.auth_error`).get(...keys,connection.generation);
    if(state?.ticket!==ticket||state.lease!==job.lease)problem('stopped');
@@ -182,7 +159,7 @@ export function bexioWorker({db,api,clock}){
   return 'order';
  }
 
- async function tick(){
+ async function tickSales(){
   if(busy||closed||!db.isOpen)return;
   busy=true;
   try{
@@ -206,8 +183,23 @@ export function bexioWorker({db,api,clock}){
    const report=['rounding','draft','order','difference'].includes(status)&&job.report?JSON.stringify(job.report):null;
    db.prepare(`UPDATE bexio_jobs SET due=?,status=?,updated=?,comparison=?,rejection=? WHERE company_id=? AND offer_id=? AND ticket=? AND lease=?`)
     .run(retry?clock()+retry:null,status,clock(),report,rejection,c,id,ticket,job.lease);
+   if(status==='order')db.prepare(`UPDATE bexio_deliveries SET due=?,status='queued'
+    WHERE company_id=? AND order_id=? AND status='waiting' AND sending=0`).run(clock(),c,job.order_id);
    db.prepare('UPDATE bexio_jobs SET lease=0 WHERE company_id=? AND offer_id=? AND lease=?').run(c,id,job.lease);
   }finally{busy=false;}
+ }
+ async function tick(){
+  if(closed||!db.isOpen)return;
+  const tasks=[tickSales()];
+  if(!importing){
+   importing=true;
+   tasks.push(syncCustomers({db,clock,api,active}).finally(()=>{importing=false;}));
+  }
+  if(!delivering){
+   delivering=true;
+   tasks.push(syncDelivery({db,clock,api,active}).finally(()=>{delivering=false;}));
+  }
+  await Promise.all(tasks);
  }
  return {tick,close(){closed=true;}};
 }
