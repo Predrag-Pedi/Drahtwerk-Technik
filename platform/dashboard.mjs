@@ -2,6 +2,7 @@ import {account,api,canTool,serverMode} from './client.mjs';
 import {documentLink,documentTools,office,tools,workshop,initialFavourites} from './tools.mjs';
 import {loadWorkspace,saveFavourites} from './favourites.mjs';
 import {icon} from './tool-icons.mjs';
+import {createToday} from './today.mjs';
 import {drawing} from './tool-art.mjs';
 import {trialDays,trialText} from './demo-model.mjs';
 import {uiText} from '../ui/locale-text.mjs';
@@ -11,7 +12,9 @@ const search = document.getElementById('toolSearch');
 const available = [...office,...workshop].filter(k=>canTool(k));
 const canSearch = serverMode && documentTools.some(k=>canTool(k));
 let favourites = initialFavourites(k=>canTool(k)), recent = [], ready = false;
-let timer, pending, loadFailed = false, pendingDemos = 0, expiring = 0, planningChanges = [];
+let timer, pending, loadFailed = false;
+const today = serverMode && account?.company && !account.support && !account.user.mustChangePassword
+  ? createToday({node,button}) : null;
 function node(tag,cls,text) {
   const el = document.createElement(tag);
   if (cls) el.className = cls;
@@ -155,6 +158,7 @@ function render() {
   main.replaceChildren();
   const term = search.value.trim().toLowerCase();
   if (!available.length) {
+    if(today)main.append(today);
     main.append(node('p','workspace-note','Aktuell ist kein Werkzeug freigeschaltet. Dein Firmenadministrator kann deine Berechtigungen prüfen.'));
     return;
   }
@@ -181,28 +185,7 @@ function render() {
     }));
     main.append(banner);
   }
-  if(account?.bexio?.attention){
-    const link=node('a','workspace-button',uiText('Heute wichtig · bexio prüfen'));
-    link.href='portal.html?section=bexio';
-    main.append(link);
-  }
-  if(planningChanges.length){
-    const link=node('a','workspace-button','Dein Einsatzplan hat sich geändert');
-    link.href='planung.html?view=me&day='+encodeURIComponent(planningChanges[0]);
-    main.append(link);
-  }
-  if(expiring){
-    const link=node('a','workspace-button');
-    link.href='portal.html?section=demoRequests';
-    link.append(node('strong','',String(expiring)),node('span','','Demos enden in Kürze'));
-    main.append(link);
-  }
-  if(pendingDemos){
-    const link=node('a','workspace-button');
-    link.href='portal.html?section=demoRequests';
-    link.append(node('strong','',String(pendingDemos)),node('span','','Offene Demo-Anfragen'));
-    main.append(link);
-  }
+  if(today)main.append(today);
   const head = node('div','workspace-heading');
   head.append(node('h1','','Favoriten'));
   if (ready) head.append(button('Anpassen','pen',editFavourites));
@@ -227,7 +210,9 @@ async function load() {
     ready = true;
     loadFailed = false;
   } catch { loadFailed = true; }
+  const active=today?.contains(document.activeElement)?document.activeElement:null;
   render();
+  active?.focus({preventScroll:true});
 }
 search.oninput = render;
 search.onkeydown = e=>{
@@ -250,21 +235,7 @@ document.addEventListener('click',event=>{
 window.addEventListener('hashchange',route);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 document.addEventListener('schaltbase-languagechange',()=>{
-  if (!main.querySelector('form')) render();
+  if (!main.querySelector('.workspace-editor')) render();
 });
 route();
 load();
-if(account?.user.role==='developer'&&!account.support&&!account.user.mustChangePassword){
-  api('/admin/demo-requests?overview=1',{timeoutMs:8000}).then(({total,expiring:n})=>{
-    expiring=n;
-    pendingDemos=total;
-    if((total||expiring)&&!main.querySelector('form')&&!search.value)render();
-  }).catch(()=>{}); // Opening the portal reads the current count again.
-}
-
-if(serverMode&&available.includes('planning')&&!account?.support){
-  api('/company/planning/alerts',{timeoutMs:8000}).then(({dates})=>{
-    planningChanges=dates;
-    if(dates.length&&!main.querySelector('form')&&!search.value)render();
-  }).catch(()=>{}); // The planner also checks when opened or refreshed.
-}

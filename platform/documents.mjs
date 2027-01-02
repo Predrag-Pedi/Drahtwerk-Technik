@@ -130,16 +130,47 @@ function render(){
  $('documentList').setAttribute('aria-busy',String(!loaded));
  $('documentList').innerHTML=shown.length?`<div class="documents-table-wrap"><table class="documents-table"><thead><tr><th>NUMMER / PROJEKT</th><th>KUNDE</th><th>STATUS / DATUM</th><th>MATERIAL &amp; NACHWEISE</th><th>LIEFERUNG</th><th class="document-amount">NETTO / BRUTTO</th></tr></thead><tbody>${shown.map(orderRow).join('')}</tbody></table></div>`:`<div class="documents-empty"><h3>${state.orders.length?'Keine passenden Dokumente':'Hier erscheinen deine Aufträge.'}</h3><p>${state.orders.length?'Prüfe die Projektfilter, die Suche oder den Zeitraum.':'Öffne eine genehmigte Offerte und wähle «Auftrag erstellen».'}</p></div>`;
  for(const button of $('documentList').querySelectorAll('[data-jump]'))button.onclick=()=>{
-  openDocument(shown[Number(button.dataset.row)],button);
-  const target=$(button.dataset.jump);
-  target.scrollIntoView({block:'center'});
-  target.querySelector('button')?.focus({preventScroll:true});
+  openDocument(shown[Number(button.dataset.row)],button,button.dataset.jump);
  };
  for(const button of document.querySelectorAll('[data-open]'))button.onclick=()=>openDocument(shown[Number(button.dataset.open)],button);
 }
+function jumpToSection(section,layout){
+ if(!['receivedMaterials','orderStock','plantProofs','orderDeliveries'].includes(section))return;
+ const target=$(section);
+ if(!target||target.hidden)return;
+ const head=dialog.querySelector('.document-dialog-head');
+ function align(){
+  const top=getComputedStyle(head).position==='sticky'?head.offsetHeight:0;
+  const gap=Math.max(12,(dialog.clientHeight-top-target.offsetHeight)/2);
+  dialog.scrollTop+=target.getBoundingClientRect().top-dialog.getBoundingClientRect().top-top-gap;
+ }
+ target.tabIndex=-1;
+ target.focus({preventScroll:true});
+ align();
+ // Proofs and the PDF preview finish after the dialog opens. Reposition
+ // only while the user is still at the requested section.
+ const controller=new AbortController();
+ for(const event of ['pointerdown','wheel','keydown','close']){
+  dialog.addEventListener(event,()=>controller.abort(),{signal:controller.signal,passive:true});
+ }
+ Promise.allSettled(layout.map(async ready=>{
+  await ready;
+  if(!controller.signal.aborted&&dialog.open&&document.activeElement===target)align();
+ })).then(()=>controller.abort());
+}
 async function load(quiet=false){
  $('refreshDocuments').disabled=true;message('');
- try{const [rows]=await Promise.all([api('/company/orders'),projects.load()]);if(quiet===true&&dialog.open)return false;state.orders=rows.map(r=>({...r.value,_revision:r.revision}));loaded=true;render();const id=new URLSearchParams(location.search).get('id');if(quiet!==true&&id&&!dialog.open){const d=state.orders.find(x=>x.id===id);if(d)openDocument(d);else message('Dieser Auftrag ist nicht verfügbar.');}}
+ try{
+  const [rows]=await Promise.all([api('/company/orders'),projects.load()]);
+  if(quiet===true&&dialog.open)return false;
+  state.orders=rows.map(r=>({...r.value,_revision:r.revision}));loaded=true;render();
+  const params=new URLSearchParams(location.search),id=params.get('id');
+  if(quiet!==true&&id&&!dialog.open){
+   const d=state.orders.find(x=>x.id===id);
+   if(d)openDocument(d,null,params.get('section'));
+   else message('Dieser Auftrag ist nicht verfügbar.');
+  }
+ }
  catch(error){message(error.message);if(!loaded)$('documentList').textContent='Dokumente konnten nicht geladen werden. Bitte erneut versuchen.';}
  finally{$('refreshDocuments').disabled=false;}
 }
@@ -208,7 +239,7 @@ async function showProofs(d){
   showProofs(next);showDeliveries(next);render();
  });
 }
-function openDocument(d,button){
+function openDocument(d,button,section){
  const files=$('projectFiles');
  files.hidden=!serverMode||!d.id||!!account?.support;
  files.onclick=async()=>{
@@ -219,7 +250,8 @@ function openDocument(d,button){
  changeNotice($('projectOwner'),'orders',d.id);
  selected=d;dirty=false;orderConflict=false;opener=button||document.activeElement;$('documentTitle').textContent='Auftrag '+(d.number||'');$('documentError').textContent='';
  projects.edit(d.id);
- showLinks(d);showProofs(d);showDeliveries(d);
+ const links=showLinks(d),proofs=showProofs(d);
+ showDeliveries(d);
  const editable=can('orders',true);
  if(d.draft)$('documentTitle').textContent+=' · '+uiText('Entwurf');
  if(editable&&!$('trashOrder')){
@@ -253,8 +285,9 @@ function openDocument(d,button){
  }
  const check=()=>{notice.hidden=!deliveryConflict(d,$('deliveryDate').value);};
  $('deliveryDate').oninput=check;check();
- previewOrder(d);
+ const preview=previewOrder(d);
  if(!dialog.open)dialog.showModal();
+ if(section)jumpToSection(section,[links,proofs,preview]);
 }
 function feedback(text,failed=false){
  const status=$('documentError');

@@ -139,7 +139,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
      return json(res,{ok:true,mustChangePassword:login.mustChangePassword});
     }
     const checking=path==='/api/session/status'&&method==='GET';
-    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&!path.startsWith('/api/company/catalog/vsas')&&path!=='/api/support/state'&&!(['/api/company/filing','/api/company/bexio'].includes(path)&&url.searchParams.has('background'))});
+    const s=session(req,{management:managementRequest(path.slice(4)),touch:!checking&&!path.startsWith('/api/company/catalog/vsas')&&path!=='/api/support/state'&&!(['/api/company/filing','/api/company/bexio','/api/company/workspace/today'].includes(path)&&url.searchParams.has('background'))});
     if(!s)return json(res,{error:'Bitte anmelden.',reason:sessions.reason(req)||undefined},401);
     if(checking)return json(res,{current:s.csrf===req.headers['x-csrf-token']});
     if(method!=='GET'&&req.headers['x-csrf-token']!==s.csrf)fail(403,'Sicherheitsprüfung fehlgeschlagen. Seite neu laden.');

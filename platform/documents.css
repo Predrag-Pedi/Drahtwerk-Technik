@@ -25,3 +25,8 @@
 @media print{.order-links{display:none}}
 
 @media screen and (max-height:600px){.document-dialog-head{position:relative;top:auto}}
+@media screen {
+ #documentDialog :is(#receivedMaterials,#orderStock,#plantProofs,#orderDeliveries):focus {
+  outline:2px solid var(--theme-focus,#548ce7);outline-offset:4px;border-radius:8px;
+ }
+}
