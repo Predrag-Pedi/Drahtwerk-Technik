@@ -6303,7 +6303,6 @@
   "Kontakte zuordnen": "Abbina i contatti",
   "Name und E-Mail müssen eindeutig passen. Bei mehreren Treffern oder fehlenden Angaben wählst du den Kontakt selbst.": "Nome ed e-mail devono identificare un solo contatto. Se mancano dati o ci sono più risultati, scegli il contatto.",
   "Verkaufsauftrag erstellen": "Crea ordine di vendita",
-  "Erst wenn du aus der genehmigten Offerte einen Auftrag erstellst, übernimmt bexio die Offerte als Verkaufsauftrag.": "bexio converte l’offerta approvata in un ordine di vendita quando crei l’ordine in SchaltBase.",
   "Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.": "Il collegamento lascia invariate le offerte esistenti. SchaltBase non crea fatture né invia e-mail.",
   "Ausgewählte bexio-Firma": "Azienda bexio selezionata",
   "Prüfe die Firma vor dem Verbinden. Später kannst du nur dieselbe bexio-Firma erneut verbinden.": "Controlla l’azienda prima di collegarla. In seguito potrai ricollegare solo questa azienda bexio.",
@@ -6374,5 +6373,17 @@
   "Differenz": "Differenza",
   "Rundung bestätigen": "Conferma arrotondamento",
   "Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?": "Creare l’ordine di vendita in bexio per l’importo arrotondato?",
-  "Der SchaltBase-Auftrag bleibt unverändert.": "L’ordine in SchaltBase rimane invariato."
+  "Der SchaltBase-Auftrag bleibt unverändert.": "L’ordine in SchaltBase rimane invariato.",
+  "Wenn du aus der genehmigten Offerte einen Auftrag erstellst, stellt SchaltBase die Offerte in bexio aus, markiert sie als angenommen und erstellt den Verkaufsauftrag.": "Quando crei un ordine dal preventivo approvato, SchaltBase emette il preventivo in bexio, lo contrassegna come accettato e crea l’ordine di vendita.",
+  "Die Offerte wird in bexio als angenommen markiert. Es wird keine E-Mail versendet.": "Il preventivo verrà contrassegnato come accettato in bexio. Non verrà inviata alcuna e-mail.",
+  "bexio hat die Abfrage abgelehnt.": "bexio ha rifiutato la richiesta.",
+  "bexio hat das Speichern der Offerte abgelehnt.": "bexio ha rifiutato il salvataggio del preventivo.",
+  "bexio hat das Ausstellen der Offerte abgelehnt.": "bexio ha rifiutato l’emissione del preventivo.",
+  "Die Offerte konnte in bexio nicht als angenommen markiert werden.": "Impossibile contrassegnare il preventivo come accettato in bexio.",
+  "bexio hat die Erstellung des Verkaufsauftrags abgelehnt.": "bexio ha rifiutato la creazione dell’ordine di vendita.",
+  "Bitte die Belegnummerierung in bexio prüfen.": "Verifica la numerazione dei documenti in bexio.",
+  "Bitte den Status der Offerte in bexio prüfen.": "Verifica lo stato del preventivo in bexio.",
+  "Bitte die Positionen der Offerte prüfen.": "Verifica le voci del preventivo.",
+  "Bitte den Kontakt und die Adresse in bexio prüfen.": "Verifica il contatto e l’indirizzo in bexio.",
+  "Bitte die MWST-Einstellungen in bexio prüfen.": "Verifica le impostazioni IVA in bexio."
 }

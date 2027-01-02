@@ -4,6 +4,7 @@ import {licence} from './pricing.mjs';
 import {licenseActive,planAllows,swissDay} from '../platform/model.mjs';
 import {validId,problem} from './bexio-api.mjs';
 import {compareTotals} from './bexio-rounding.mjs';
+import {convertQuote} from './bexio-conversion.mjs';
 
 const quotePath='/2.0/kb_offer';
 const cents=value=>value==null||value===''?NaN:Math.round(Number(value)*100);
@@ -95,17 +96,26 @@ export function bexioWorker({db,api,clock}){
    const state=db.prepare(`SELECT j.ticket,j.lease,b.config FROM bexio_jobs j JOIN bexio_connections b USING(company_id)
     WHERE j.company_id=? AND offer_id=? AND b.generation=? AND b.secret IS NOT NULL AND NOT b.auth_error`).get(...keys,connection.generation);
    if(state?.ticket!==ticket||state.lease!==job.lease)problem('stopped');
-   if(consent&&state.config!==connection.config)problem('conflict');
-   if(order&&!db.prepare("SELECT 1 FROM records WHERE company_id=? AND area='orders' AND id=?").get(c,order))problem('paused');
+   if(state.config!==connection.config)problem('conflict');
+   if(order&&!db.prepare(`SELECT 1 FROM records r JOIN order_sources src
+    ON src.company_id=r.company_id AND src.order_id=r.id
+    WHERE r.company_id=? AND r.area='orders' AND r.id=? AND src.offer_id=?
+    AND json_extract(r.data,'$.status')!='cancelled'
+    AND json_extract(r.data,'$.sourceOfferSnapshot.status')='approved'`).get(c,order,id))problem('paused');
    db.prepare('UPDATE bexio_jobs SET lease=? WHERE company_id=? AND offer_id=?').run(job.lease=clock()+90000,...keys);
   };
-  const request=(path,options={})=>api.request(connection,path,{...options,guard});
+  const request=(path,options={})=>{
+   const action=path.split('/').at(-1);
+   job.step=['issue','accept','order'].includes(action)?action:
+    path.startsWith(quotePath)&&options.method==='POST'?'quote':'check';
+   return api.request(connection,path,{...options,guard});
+  };
   // Journal non-idempotent requests before sending. A lost response must
   // never turn a restart, another save or an impatient double click into POST #2.
   async function createOnce(kind,path,body){
    let sent=false;
    try{
-    const result=await api.request(connection,path,{method:'POST',body,guard,beforeSend:()=>{
+    const result=await request(path,{method:'POST',body,beforeSend:()=>{
      if(sent)return;
      if(!db.prepare('UPDATE bexio_jobs SET sending=? WHERE company_id=? AND offer_id=? AND ticket=? AND sending IS NULL')
       .run(kind,...keys,ticket).changes)problem('verify');
@@ -159,8 +169,14 @@ export function bexioWorker({db,api,clock}){
     return 'rounding';
    }
   }else if(consent)return 'conflict';
-  // bexio copies all quote positions if positions is omitted. No email or invoice.
-  const sale=await createOnce('order',quotePath+'/'+job.quote+'/order',{});
+  // Changing the quote status must not change what was approved. Recheck
+  // identity, positions, tax, net and the exact agreed pair of totals.
+  const check=next=>{
+   validateQuote(next,ref,job.quote);
+   if(next.document_nr!==q.document_nr||signature(next)!==signature(q)||
+      !same(compareQuote(next,body,data),comparison))problem('conflict');
+  };
+  const sale=await convertQuote(q,request,check,(path,source)=>createOnce('order',path,source));
   if(sale.contact_id!==contact||sale.currency_id!==config.currency||cents(sale.total_net)!==data.net||
     cents(sale.total)!==(comparison?.actual??data.gross))problem('verify');
   return 'order';
@@ -179,14 +195,17 @@ export function bexioWorker({db,api,clock}){
    if(!db.prepare('UPDATE bexio_jobs SET lease=? WHERE company_id=? AND offer_id=? AND ticket=? AND lease<=?')
     .run(job.lease,c,id,ticket,now).changes)return;
    const connection=db.prepare('SELECT * FROM bexio_connections WHERE company_id=?').get(c);
-   let status;
+   let status,rejection=null;
    try{status=await transfer(connection,job);}
-   catch(e){status=e.reason||'invalid';}
+   catch(e){
+    status=e.reason||'invalid';
+    if(status==='rejected')rejection=JSON.stringify({step:job.step,http:e.detail?.http,field:e.detail?.field});
+   }
    if(!db.isOpen)return;
    const retry={limit:90000,network:60000,inactive:3600000,stopped:5000}[status];
    const report=['rounding','draft','order','difference'].includes(status)&&job.report?JSON.stringify(job.report):null;
-   db.prepare(`UPDATE bexio_jobs SET due=?,status=?,updated=?,comparison=? WHERE company_id=? AND offer_id=? AND ticket=? AND lease=?`)
-    .run(retry?clock()+retry:null,status,clock(),report,c,id,ticket,job.lease);
+   db.prepare(`UPDATE bexio_jobs SET due=?,status=?,updated=?,comparison=?,rejection=? WHERE company_id=? AND offer_id=? AND ticket=? AND lease=?`)
+    .run(retry?clock()+retry:null,status,clock(),report,rejection,c,id,ticket,job.lease);
    db.prepare('UPDATE bexio_jobs SET lease=0 WHERE company_id=? AND offer_id=? AND lease=?').run(c,id,job.lease);
   }finally{busy=false;}
  }

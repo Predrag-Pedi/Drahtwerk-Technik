@@ -19,6 +19,20 @@ const messages={
  invalid:'Bitte die Offerte und ihre Positionen prüfen.', stopped:'Wird erneut geprüft', inactive:'Lizenz prüfen'
 };
 const retryable=['difference','network','limit','rights','tax','rejected','conflict'];
+const rejectedSteps={
+ check:'bexio hat die Abfrage abgelehnt.',
+ quote:'bexio hat das Speichern der Offerte abgelehnt.',
+ issue:'bexio hat das Ausstellen der Offerte abgelehnt.',
+ accept:'Die Offerte konnte in bexio nicht als angenommen markiert werden.',
+ order:'bexio hat die Erstellung des Verkaufsauftrags abgelehnt.'
+};
+const rejectedFields={
+ numbering:'Bitte die Belegnummerierung in bexio prüfen.',
+ state:'Bitte den Status der Offerte in bexio prüfen.',
+ positions:'Bitte die Positionen der Offerte prüfen.',
+ contact:'Bitte den Kontakt und die Adresse in bexio prüfen.',
+ tax:'Bitte die MWST-Einstellungen in bexio prüfen.'
+};
 const badge=(text,style='')=>`<span class="badge ${style}">${text}</span>`;
 const btn=(id,text,primary=false)=>`<button type="button" data-bx="${id}" class="${primary?'primary':''}">${text}</button>`;
 const mark=name=>`<span class="bx-icon">${icon(name)}</span>`;
@@ -51,12 +65,13 @@ function processSteps(){
  return `<div class="bx-steps">
  <div>${mark('quotes')}<h3>Offerte als Entwurf</h3><p>Sobald Kunde und Positionen erfasst sind, legt SchaltBase einen Entwurf an. Änderungen aktualisieren denselben Entwurf.</p></div>
  <div>${mark('clients')}<h3>Kontakte zuordnen</h3><p>Name und E-Mail müssen eindeutig passen. Bei mehreren Treffern oder fehlenden Angaben wählst du den Kontakt selbst.</p></div>
- <div>${mark('orders')}<h3>Verkaufsauftrag erstellen</h3><p>Erst wenn du aus der genehmigten Offerte einen Auftrag erstellst, übernimmt bexio die Offerte als Verkaufsauftrag.</p></div>
+ <div>${mark('orders')}<h3>Verkaufsauftrag erstellen</h3><p>Wenn du aus der genehmigten Offerte einen Auftrag erstellst, stellt SchaltBase die Offerte in bexio aus, markiert sie als angenommen und erstellt den Verkaufsauftrag.</p></div>
  </div><p class="muted">Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.</p>`;
 }
 function jobRow(j,i){
  const done=['draft','order'].includes(j.status),pending=['stopped','queued','rounding'].includes(j.status);
- const text=messages[j.status]||messages.invalid;
+ const {step,http,field}=j.rejection||{};
+ const text=rejectedSteps[step]||messages[j.status]||messages.invalid;
  const task=j.status==='match'?btn('find','Kontakt auswählen',true):retryable.includes(j.status)?btn('retry','Erneut prüfen'):'';
  return `<article data-row="${i}"><div class="bx-doc">
   <div><a translate="no" href="offerten.html?id=${encodeURIComponent(j.id)}">${esc(j.number||'Offerte')}</a>
@@ -64,6 +79,8 @@ function jobRow(j,i){
   <div><small class="muted">bexio</small><span translate="no">${esc([j.quote,j.sale].filter(Boolean).join(' → ')||'–')}</span></div>
   <div>${done||pending||j.status==='match'?badge(text,pending?'bx-pending':done?'':'off'):badge('Prüfen','off')}
   ${!done&&!pending&&j.status!=='match'?`<small>${text}</small>`:''}
+  ${rejectedFields[field]?`<small>${rejectedFields[field]}</small>`:''}
+  ${Number.isInteger(http)?`<small class="muted" translate="no">HTTP ${http}</small>`:''}
   ${j.ordered&&!j.sale?'<small>Auftrag ausstehend</small>':''}</div>
   <div>${task||`<small class="muted">${new Date(j.updated).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}</small>`}</div>
  </div>${amounts(j)}<div class="bx-search"></div></article>`;
@@ -133,6 +150,7 @@ export function mountBexio(root){
       [j.number,j.quote].join(' → '),'',
       uiText('SchaltBase inkl. MWST')+'   '+money(expected),
       uiText('bexio inkl. MWST')+'   '+money(actual),'',
+      uiText('Die Offerte wird in bexio als angenommen markiert. Es wird keine E-Mail versendet.'),
       uiText('Der SchaltBase-Auftrag bleibt unverändert.')].join('\n')))return;
      Object.assign(ref,{expected,actual});
     }
