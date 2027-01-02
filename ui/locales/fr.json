@@ -6342,5 +6342,17 @@
   "Bitte Suchbegriff eingeben.": "Saisissez un terme de recherche.",
   "Nur für Firmenadministratoren.": "Réservé aux administrateurs de l’entreprise.",
   "bexio ist auf diesem Server noch nicht eingerichtet.": "bexio n’est pas encore configuré sur ce serveur.",
-  "Ungültige Aktion.": "Action non valide."
+  "Ungültige Aktion.": "Action non valide.",
+  "Rundung prüfen": "Vérifier l’arrondi",
+  "SchaltBase inkl. MWST": "SchaltBase TTC",
+  "bexio inkl. MWST": "bexio TTC",
+  "SchaltBase netto": "SchaltBase hors TVA",
+  "bexio netto": "bexio hors TVA",
+  "SchaltBase MWST": "TVA SchaltBase",
+  "bexio MWST": "TVA bexio",
+  "5-Rappen-Rundung": "Arrondi à 5 centimes",
+  "Differenz": "Différence",
+  "Rundung bestätigen": "Confirmer l’arrondi",
+  "Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?": "Créer la commande dans bexio pour le montant arrondi ?",
+  "Der SchaltBase-Auftrag bleibt unverändert.": "La commande dans SchaltBase reste inchangée."
 }

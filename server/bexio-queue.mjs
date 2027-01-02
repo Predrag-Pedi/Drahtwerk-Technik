@@ -43,7 +43,7 @@ function enqueue(db,c,doc,order,now){
  db.prepare(`INSERT INTO bexio_jobs(company_id,offer_id,order_id,number,customer,payload,ticket,due,status,updated)
   VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(company_id,offer_id) DO UPDATE SET
   order_id=excluded.order_id,number=excluded.number,customer=excluded.customer,payload=excluded.payload,
-  ticket=excluded.ticket,due=excluded.due,status=excluded.status,updated=excluded.updated`)
+  ticket=excluded.ticket,due=excluded.due,status=excluded.status,updated=excluded.updated,comparison=NULL`)
   .run(c,id,order,typeof doc.number==='string'?doc.number:'',data?.customer||'',payload,randomUUID(),
    data?now+(order?0:2500):null,data?'queued':status,now);
 }
@@ -57,7 +57,7 @@ export function queueOffers(db,c,old,value,now){
   prev.delete(d.id);
  }
  for(const id of prev.keys())if(typeof id==='string'){
-  db.prepare("UPDATE bexio_jobs SET payload=NULL,due=NULL,status='paused',ticket=?,updated=? WHERE company_id=? AND offer_id=? AND order_id IS NULL").run(randomUUID(),now,c,id);
+  db.prepare("UPDATE bexio_jobs SET payload=NULL,due=NULL,status='paused',ticket=?,updated=?,comparison=NULL WHERE company_id=? AND offer_id=? AND order_id IS NULL").run(randomUUID(),now,c,id);
  }
 }
 export function queueOrder(db,c,source,id,now){

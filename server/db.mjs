@@ -37,7 +37,7 @@ export function openDatabase(path){
   company_id TEXT NOT NULL REFERENCES bexio_connections(company_id) ON DELETE CASCADE,
   offer_id TEXT NOT NULL, order_id TEXT, number TEXT NOT NULL, customer TEXT NOT NULL,
   payload TEXT, ticket TEXT NOT NULL, due INTEGER, status TEXT NOT NULL, updated INTEGER NOT NULL,
-  quote INTEGER, quote_nr TEXT, sale INTEGER, sale_nr TEXT, snapshot TEXT, sending TEXT,
+  quote INTEGER, quote_nr TEXT, sale INTEGER, sale_nr TEXT, snapshot TEXT, sending TEXT, comparison TEXT,
   lease INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(company_id,offer_id), UNIQUE(company_id,quote), UNIQUE(company_id,sale));
  CREATE INDEX IF NOT EXISTS bexio_due ON bexio_jobs(due);
  CREATE TABLE IF NOT EXISTS filing(
@@ -177,6 +177,8 @@ export function openDatabase(path){
  CREATE INDEX IF NOT EXISTS support_requests_company ON support_requests(company_id,status);
  CREATE INDEX IF NOT EXISTS support_recipients_user ON support_recipients(user_id,request_id);
  `);
+ if(!db.prepare('PRAGMA table_info(bexio_jobs)').all().some(c=>c.name==='comparison'))
+  db.exec('ALTER TABLE bexio_jobs ADD COLUMN comparison TEXT');
  // Older requests were collected only for forwarding. Keep their original
  // deletion rule unless a developer explicitly starts processing one.
  const demoColumns=new Set(db.prepare('PRAGMA table_info(demo_requests)').all().map(c=>c.name));
