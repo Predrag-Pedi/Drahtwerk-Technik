@@ -181,6 +181,11 @@ function render() {
     }));
     main.append(banner);
   }
+  if(account?.bexio?.attention){
+    const link=node('a','workspace-button',uiText('Heute wichtig · bexio prüfen'));
+    link.href='portal.html?section=bexio';
+    main.append(link);
+  }
   if(planningChanges.length){
     const link=node('a','workspace-button','Dein Einsatzplan hat sich geändert');
     link.href='planung.html?view=me&day='+encodeURIComponent(planningChanges[0]);

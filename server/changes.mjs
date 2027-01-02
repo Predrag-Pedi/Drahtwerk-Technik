@@ -1,5 +1,6 @@
 import {isDeepStrictEqual} from 'node:util';
 import {fail} from './security.mjs';
+import {queueOffers} from './bexio-queue.mjs';
 import {enqueueFiling} from './filing-queue.mjs';
 import {differences} from './change-details.mjs';
 import {kinds,isAway} from '../platform/planning-model.mjs';
@@ -76,6 +77,7 @@ export function saveTrackedRecord(db,s,clock,area,id,old,value,data,revision,res
  db.prepare(`INSERT INTO records VALUES (?,?,?,?,?,?,?) ON CONFLICT(company_id,area,id) DO UPDATE SET
     data=excluded.data,revision=excluded.revision,updated_by=excluded.updated_by,updated_at=excluded.updated_at`)
    .run(s.company.id,area,id,data,revision,s.user.id,new Date(clock()).toISOString());
+ if(!s.support&&area==='offers'&&id==='offers')queueOffers(db,s.company.id,old?.data,value,clock());
  if(!s.support)enqueueFiling(db,s.company.id,area,id,old?.data,value);
  if(area!=='inventoryMovements'&&area!=='documentSettings')
   recordChanges(db,s,clock,area,id,old?.data,value,restoredId);

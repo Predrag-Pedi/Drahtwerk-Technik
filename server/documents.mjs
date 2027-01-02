@@ -1,3 +1,4 @@
+import {queueOrder} from './bexio-queue.mjs';
 import {addProofFile,previousProofs,proofFiles} from './proof-files.mjs';
 import {applySignatures,imageRequest,proofImages} from './proof-signing.mjs';
 import {saveTrackedRecord} from './changes.mjs';
@@ -152,7 +153,9 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     numbering.numberPlants(current,value.plants,b.leaderId);
     value.plantProofs=value.plants.map(plant=>newProofs(value,plant));
     value.inventory=inventory.bookOrder(current,value);
-    const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
+    const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);
+    if(!current.support)queueOrder(db,current.company.id,source,id,clock());
+    audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
   }
   const delivery=path.match(/^\/api\/company\/(?:orders\/([^/]+)\/)?deliveries(?:\/([^/]+)(?:\/(pdf|print|sign))?)?$/);

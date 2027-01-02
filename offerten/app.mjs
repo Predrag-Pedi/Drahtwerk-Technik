@@ -8,7 +8,7 @@ import {pickLeader} from '../platform/project-leader-picker.mjs';
 import {uiText,confirmMessage as confirm} from '../ui/locale-text.mjs';
 import {mountMaterialActions,updateStockPreview,addCutEditor,refreshStock,stockBadge} from './materials-ui.mjs';
 import {attachCustomerPicker,fillCustomerFields} from '../platform/customer-picker.mjs';
-import {rememberDocument,savedLabel,serverMode,api,can} from '../platform/client.mjs';
+import {rememberDocument,savedLabel,serverMode,api,can,account} from '../platform/client.mjs';
 import {replaceItem} from './replace-item.mjs?v=20261111-9';
 import {editOfferTexts} from './offer-edit.mjs?v=20261223';
 import {SBR,AUFBAU,isSbr,sbrSnapshot} from './sbr.mjs?v=20261111-8';
@@ -35,7 +35,7 @@ const currentPlant=()=>doc.plants.find(p=>p.id===selectedPlant),currentPart=()=>
 async function save(){
  if(!offers.ready||!can('offers',true))return false;
  renderOffers();$('saved').classList.remove('sb-save-error');$('saved').textContent='Speichert …';
- try{await offers.save();if(!offers.pending)$('saved').textContent=savedLabel();return true;}
+ try{await offers.save();if(!offers.pending){$('saved').textContent=savedLabel();scheduleBexio(600);}return true;}
  catch(error){
   $('saved').classList.add('sb-save-error');
   $('saved').textContent='Nicht gespeichert';
@@ -88,7 +88,34 @@ function drawItems(){const root=$('items');root.replaceChildren();if(!currentPar
  const amount=document.createElement('span');amount.className='amount';try{const result=line(item,doc);amount.textContent=`VK ${money(result.unit)} / ${item.unit} · CHF ${money(result.total)}`;}catch(e){amount.textContent=e.message;}bar.append(amount);addCutEditor(bar,item,async()=>{drawSelection();return save();});card.append(bar);root.append(card);}
 }
 function drawSelection(){renderTree();form($('plantForm'),currentPlant(),[['name','Anlagenname'],['type','Schrank / System (z. B. SBR)'],['ip','Schutzart'],['width','Breite (mm)'],['height','Höhe (mm)'],['depth','Tiefe (mm)'],['colour','Farbe'],['notes','Schrankbeschreibung / Ausführung','textarea',true]],()=>{renderTree();calculate();});form($('partForm'),currentPart(),[['name','Name des Teils / Felds'],['notes','Beschreibung Anlagenteil','textarea',true]],()=>{renderTree();calculate();});$('deletePlant').disabled=doc.plants.length===1;$('deletePart').disabled=currentPlant().parts.length===1;drawItems();calculate();}
+// The local save and order action never wait for the accounting service.
+let bexioTimer,bexioRevision=0;
+function scheduleBexio(delay=50,attempt=0){
+ if(!account?.bexio)return;
+ const revision=++bexioRevision,id=doc?.id;
+ clearTimeout(bexioTimer);
+ if(!attempt)$('bexioHint')?.remove();
+ if(!id)return;
+ bexioTimer=setTimeout(async()=>{
+  if(!$('offerDrawer').open||document.hidden)return;
+  try{
+   const result=await api('/company/bexio?background=1&offer='+encodeURIComponent(id),{timeoutMs:8000});
+   if(revision!==bexioRevision||id!==doc?.id)return;
+   const {status,quote,sale}=result;
+   $('bexioHint')?.remove();
+   if(!status||status==='paused'&&!quote)return;
+   const labels={draft:'Entwurf',order:'Verkaufsauftrag',queued:'In Bearbeitung',stopped:'In Bearbeitung',paused:'Pausiert',match:'Kontakt auswählen'};
+   const link=document.createElement('a');
+   link.id='bexioHint';link.href='portal.html?section=bexio';link.translate=false;
+   link.textContent=['bexio',uiText(labels[status]||'Übertragung prüfen'),sale||quote].filter(Boolean).join(' · ');
+   $('orderHint').append(' ',link);
+   if(attempt<6&&['queued','stopped'].includes(status))scheduleBexio(3500,attempt+1);
+  }catch{} // Connection details must never interrupt editing.
+ },delay);
+}
+$('offerDrawer').addEventListener('toggle',()=>scheduleBexio());
 function drawOrderAction(){
+ scheduleBexio();
  bindFiles($('projectFiles'),'offers',doc?.id);
  const action=$('createOrder');if(!action)return;const existing=linkedOrders.find(r=>r.value.sourceOfferId===doc?.id);
  action.hidden=!serverMode||!can('orders')||(!existing&&(!can('orders',true)||!can('offers',true)));action.textContent=existing?'Auftrag öffnen':'Auftrag erstellen';action.disabled=orderBusy||!existing&&doc?.status!=='approved';

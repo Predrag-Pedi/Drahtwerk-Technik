@@ -447,3 +447,45 @@
 .vsas-meta b { text-align:right; align-self:end; }
 .vsas-actions { display:flex; gap:10px; flex-wrap:wrap; }
 .vsas-actions #vsasRemove { color:var(--theme-danger,#a22d22); }
+
+/* bexio */
+#bexioSettings { max-width: 1120px; overflow-wrap: anywhere; }
+#bexioSettings .bx-body { display: grid; gap: 18px; }
+#bexioSettings .bx-body[aria-busy] { cursor: progress; }
+#bexioSettings [role=alert]:not(:empty) { border-radius: 8px; padding: 14px; margin-bottom: 16px; background: var(--theme-danger-soft,#fcebe7); color: var(--theme-danger,#9a4437); }
+#bexioSettings :is(h2,h3) { margin: 0; }
+#bexioSettings p { margin: 8px 0 0; font-size: .94rem; }
+#bexioSettings .bx-line, #bexioSettings .bx-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+#bexioSettings .bx-line { justify-content: space-between; }
+#bexioSettings .bx-line > *, #bexioSettings .bx-actions > * { min-width: 0; max-width: 100%; }
+#bexioSettings .sb-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em; }
+#bexioSettings .bx-icon { display: grid; place-items: center; border-radius: 10px; width: 40px; height: 40px; background: var(--theme-blue-soft,#eaf1ff); color: var(--theme-link,#1452bb); }
+#bexioSettings .bx-icon svg { width: 23px; height: 23px; }
+#bexioSettings .bx-steps, #bexioSettings .bx-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); gap: 20px; padding: 22px 0; }
+#bexioSettings .bx-steps { margin-top: 22px; border-block: 1px solid var(--theme-line,#dbe4ee); margin-bottom: 16px; }
+#bexioSettings .bx-steps h3 { margin-top: 12px; }
+#bexioSettings summary { margin-top: 16px; cursor: pointer; font-weight: 600; color: var(--theme-link,#1452bb); }
+#bexioSettings form label { min-width: 0; margin: 0; }
+#bexioSettings .bx-pending { color: var(--theme-link,#1452bb); background: var(--theme-blue-soft,#eaf1ff); }
+#bexioSettings .bx-list { margin-top: 16px; }
+#bexioSettings article { border-top: 1px solid var(--theme-line,#dbe4ee); padding: 16px 0; }
+#bexioSettings article:last-child { padding-bottom: 0; }
+#bexioSettings .bx-doc { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr minmax(166px,auto); gap: 14px; align-items: center; }
+#bexioSettings .bx-doc > div { min-width: 0; }
+#bexioSettings .bx-doc > div:last-child { text-align: right; }
+#bexioSettings .bx-doc a { font-weight: 650; text-decoration: none; }
+#bexioSettings .bx-doc a:hover { text-decoration: underline; }
+#bexioSettings .bx-doc small, #bexioSettings .bx-doc span[translate] { display: block; font-size: .875rem; margin-top: 3px; }
+#bexioSettings .bx-search:not(:empty) { background: var(--theme-page,#f3f7fc); padding: 16px; margin-top: 14px; border-radius: 10px; }
+#bexioSettings .bx-search form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+#bexioSettings .bx-search label { flex: 1 1 240px; }
+#bexioSettings .bx-search .bx-line { padding-top: 12px; }
+@media (max-width: 1040px) {
+  #bexioSettings .bx-doc { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 540px) {
+  #bexioSettings .bx-doc, #bexioSettings .bx-fields { grid-template-columns: 1fr; gap: 9px; }
+  #bexioSettings .bx-doc > div:last-child { text-align: left; }
+  #bexioSettings .bx-line button, #bexioSettings .bx-actions button, #bexioSettings .bx-doc button { width: 100%; }
+  #bexioSettings .bx-search { padding-inline: 10px; }
+}
