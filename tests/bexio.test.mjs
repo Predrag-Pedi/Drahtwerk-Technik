@@ -145,6 +145,7 @@ test('a saved quote is debounced, updated in place and converted to just one sal
  await save(old,d);
  await tick();
  assert.equal(f.orders.length,0);
+ assert.equal(q.kb_item_status_id,1);
  const [one,two]=await Promise.all([order(d),order(d)]);
  assert.equal(one.id,two.id);
  await tick();
@@ -161,8 +162,14 @@ test('a saved quote is debounced, updated in place and converted to just one sal
  await tick();
  assert.equal(f.orders.length,1);
  assert.equal(q.total_net,'108.00');
- assert.deepEqual(f.calls.filter(c=>c.path.endsWith('/order')),[{method:'POST',path:'/2.0/kb_offer/'+q.id+'/order',data:{}}]);
+ assert.equal(q.kb_item_status_id,3);
+ assert.deepEqual(conversions(f),['issue','accept','order']);
+ assert.deepEqual(f.calls.filter(c=>c.path.endsWith('/order')),[{method:'POST',path:'/2.0/kb_offer/'+q.id+'/order',
+  data:{positions:[{id:q.positions[0].id,type:'KbPositionCustom',amount:1}]}}]);
 });
+
+const conversions=f=>f.calls.filter(c=>c.method==='POST'&&/\/(issue|accept|order|send|invoice|mark_as_sent)$/.test(c.path))
+ .map(c=>c.path.split('/').at(-1));
 
 test('ambiguous match requires a choice and remembers it only for the same customer',async t=>{
  const {call,request,connect,save,tick,job,f}=await setup(t);
@@ -267,7 +274,7 @@ function roundedResponses(settings,f){
  const fields={total:'106.550000',total_taxes:'7.9826',total_rounding_difference:0.02};
  settings.request=async(url,opts)=>{
   const res=await f.fetch(url,opts);
-  if(!res.ok||!url.includes('/kb_offer'))return res;
+  if(!res.ok||!url.includes('/kb_offer')||/\/(issue|accept)$/.test(url))return res;
   const doc=await res.json();
   const {sale,...amounts}=fields;
   return Response.json({...doc,...amounts,...(url.endsWith('/order')?sale:{})},{status:res.status});
@@ -306,6 +313,7 @@ test('CHF rounding requires individual consent for the pending order and reuses 
  assert.equal(current.status,'rounding');
  assert.equal(current.ordered,1);
  assert.equal(f.orders.length,0);
+ assert.deepEqual(conversions(f),[]);
  await call('confirm-rounding',ref,'admin',409);
  ref.ticket=current.ticket;
  await call('retry',ref,'admin',409);
@@ -324,6 +332,7 @@ test('CHF rounding requires individual consent for the pending order and reuses 
  assert.equal(f.quotes.size,1);
  assert.equal(f.orders.length,1);
  assert.equal(f.calls.filter(c=>c.path.endsWith('/order')).length,1);
+ assert.deepEqual(conversions(f),['issue','accept','order']);
  assert.equal(db.prepare("SELECT actor FROM audit WHERE action='bexio.rounding.confirmed'").get().actor,'admin');
  assert.equal(saleData(d).gross,10653);
 });
@@ -345,8 +354,80 @@ test('approval rechecks VAT, prices and the recorded adjustment before conversio
   await tick();
   assert.equal(job().status,reason);
   assert.equal(f.orders.length,0);
-  assert.equal(f.calls.some(c=>c.path.endsWith('/order')),false);
+  assert.deepEqual(conversions(f),[]);
   await call('confirm-rounding',ref,'admin',409);
+ });
+});
+
+test('an existing rejected draft resumes after the rounding decision and each status change is verified',async t=>{
+ const {call,tick,job,db,f,ref}=await pendingOrder(t);
+ db.exec("UPDATE bexio_jobs SET status='rejected',comparison=NULL WHERE company_id='a'");
+ const q=f.quotes.get(job().quote);
+ const start=f.calls.length;
+ await call('retry',ref);
+ await tick();
+ const row=(await call()).jobs[0];
+ assert.equal(row.status,'rounding');
+ assert.equal(q.kb_item_status_id,1);
+ assert.deepEqual(conversions(f),[]);
+ await call('confirm-rounding',{...ref,ticket:row.ticket});
+ await tick();
+ assert.equal(job().status,'order');
+ const path='/2.0/kb_offer/'+q.id;
+ assert.deepEqual(f.calls.slice(start).filter(c=>c.path.startsWith(path)).map(c=>c.method+' '+c.path.slice(path.length)),[
+  'GET ','GET ','POST /issue','GET ','POST /accept','GET ','POST /order'
+ ]);
+ assert.equal(f.quotes.size,1);
+ assert.equal(f.orders.length,1);
+});
+
+test('partial conversions resume from the remote status and show only safe details for each rejected step',async t=>{
+ for(const [step,status,expected] of [
+  ['issue',1,['issue','issue','accept','order']],
+  ['accept',2,['issue','accept','accept','order']],
+  ['order',3,['issue','accept','order','order']]
+ ])await t.test(step,async t=>{
+  const {call,tick,job,f,ref}=await pendingOrder(t);
+  f.intercept=path=>path.endsWith('/'+step)?Response.json({
+   error_code:422,message:'document_nr example-private-token',errors:{customer:'private@example.invalid'}
+  },{status:422}):undefined;
+  await call('confirm-rounding',ref);
+  await tick();
+  const row=(await call()).jobs[0];
+  assert.equal(row.status,'rejected');
+  assert.deepEqual(row.rejection,{step,http:422,field:'numbering'});
+  assert.doesNotMatch(JSON.stringify([row,job()]),/example-private-token|private@example/);
+  assert.equal(f.orders.length,0);
+  assert.equal(f.quotes.get(job().quote).kb_item_status_id,status);
+  f.intercept=null;
+  await call('retry',{id:row.id,ticket:row.ticket});
+  await tick();
+  assert.equal(job().status,'rounding');
+  await call('confirm-rounding',{...ref,ticket:job().ticket});
+  await tick();
+  assert.deepEqual(conversions(f),expected);
+  assert.equal(f.orders.length,1);
+  assert.equal(job().status,'order');
+  assert.equal(job().rejection,null);
+ });
+});
+
+test('no conversion after a declined quote, failed confirmation or changed document',async t=>{
+ for(const [name,expected,effect] of [
+  ['declined',[],(q)=>{q.kb_item_status_id=4;}],
+  ['false success flag',['issue'],(q,f)=>{f.intercept=p=>p.endsWith('/issue')?Response.json({success:false}):undefined;}],
+  ['still draft',['issue'],(q,f)=>{f.intercept=p=>p.endsWith('/issue')?Response.json({success:true}):undefined;}],
+  ['changed amount after issue',['issue'],(q,f,fields)=>{f.intercept=p=>{if(p.endsWith('/issue'))fields.total='106.50';};}],
+  ['edited after acceptance',['issue','accept'],(q,f)=>{f.intercept=p=>{if(p.endsWith('/accept'))q.positions[0].text='Edited outside';};}],
+  ['cancelled in SchaltBase',[],(q,f,fields,db)=>db.exec("UPDATE records SET data=json_set(data,'$.status','cancelled') WHERE area='orders'")]
+ ])await t.test(name,async t=>{
+  const {call,tick,job,f,ref,fields,db}=await pendingOrder(t);
+  await call('confirm-rounding',ref);
+  effect(f.quotes.get(job().quote),f,fields,db);
+  await tick();
+  assert.deepEqual(conversions(f),expected);
+  assert.ok(['conflict','rejected','paused'].includes(job().status));
+  assert.equal(f.orders.length,0);
  });
 });
 

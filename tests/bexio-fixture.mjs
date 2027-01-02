@@ -40,7 +40,15 @@ export function mockBexio(){
    q={...data,id:++nr,document_nr:'AN-00'+nr,kb_item_status_id:1,positions:data.positions.map((p,i)=>({...p,id:i+1}))};
    f.quotes.set(q.id,q);
   }else if(!q)return new Response(null,{status:404});
-  else if(sub==='order'&&method==='POST'){
+  else if((sub==='issue'||sub==='accept')&&method==='POST'){
+   const required=sub==='issue'?1:2;
+   if(q.kb_item_status_id!==required||data!==undefined)
+    return Response.json({error_code:422,message:'Invalid quote status'},{status:422});
+   q.kb_item_status_id=required+1;
+   return Response.json({success:true});
+  }else if(sub==='order'&&method==='POST'){
+   // Exercise a strict conversion flow. A draft must never pass as an accepted quotation.
+   if(q.kb_item_status_id!==3)return Response.json({error_code:422,message:'Invalid quote status'},{status:422});
    const sale={...q,id:++nr,document_nr:'AU-00'+nr};
    f.orders.push(sale);
    return Response.json(sale);
@@ -48,7 +56,8 @@ export function mockBexio(){
    if(method==='DELETE')q.positions=q.positions.filter(p=>p.id!==Number(pos));
    else if(pos)Object.assign(q.positions.find(p=>p.id===Number(pos)),data);
    else q.positions.push({...data,id:q.positions.length+1,type:'KbPositionCustom'});
-  }else if(method==='POST')Object.assign(q,data);
+  }else if(sub)return new Response(null,{status:404});
+  else if(method==='POST')Object.assign(q,data);
   q.total_net=q.positions.reduce((v,p)=>v+Number(p.unit_price),0).toFixed(2);
   q.total=(Number(q.total_net)*(q.mwst_type===2?1:1.081)+(f.extra||0)).toFixed(2);
   return Response.json(q,{status:id?200:201});

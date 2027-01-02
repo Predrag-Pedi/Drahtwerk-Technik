@@ -6263,7 +6263,6 @@
   "Kontakte zuordnen": "Match contacts",
   "Name und E-Mail müssen eindeutig passen. Bei mehreren Treffern oder fehlenden Angaben wählst du den Kontakt selbst.": "The name and email must identify a single contact. If details are missing or more than one contact matches, you choose the contact.",
   "Verkaufsauftrag erstellen": "Create sales order",
-  "Erst wenn du aus der genehmigten Offerte einen Auftrag erstellst, übernimmt bexio die Offerte als Verkaufsauftrag.": "bexio converts the approved quotation into a sales order when you create the order in SchaltBase.",
   "Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.": "Connecting leaves existing quotations unchanged. SchaltBase does not create invoices or send emails.",
   "Ausgewählte bexio-Firma": "Selected bexio company",
   "Prüfe die Firma vor dem Verbinden. Später kannst du nur dieselbe bexio-Firma erneut verbinden.": "Check the company before connecting. You can only reconnect this same bexio company later.",
@@ -6334,5 +6333,17 @@
   "Differenz": "Difference",
   "Rundung bestätigen": "Confirm rounding",
   "Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?": "Create the sales order in bexio for the rounded amount?",
-  "Der SchaltBase-Auftrag bleibt unverändert.": "The SchaltBase order will remain unchanged."
+  "Der SchaltBase-Auftrag bleibt unverändert.": "The SchaltBase order will remain unchanged.",
+  "Wenn du aus der genehmigten Offerte einen Auftrag erstellst, stellt SchaltBase die Offerte in bexio aus, markiert sie als angenommen und erstellt den Verkaufsauftrag.": "When you create an order from the approved quotation, SchaltBase issues the quotation in bexio, marks it as accepted and creates the sales order.",
+  "Die Offerte wird in bexio als angenommen markiert. Es wird keine E-Mail versendet.": "The quotation will be marked as accepted in bexio. No email will be sent.",
+  "bexio hat die Abfrage abgelehnt.": "bexio rejected the query.",
+  "bexio hat das Speichern der Offerte abgelehnt.": "bexio refused to save the quotation.",
+  "bexio hat das Ausstellen der Offerte abgelehnt.": "bexio refused to issue the quotation.",
+  "Die Offerte konnte in bexio nicht als angenommen markiert werden.": "The quotation could not be marked as accepted in bexio.",
+  "bexio hat die Erstellung des Verkaufsauftrags abgelehnt.": "bexio refused to create the sales order.",
+  "Bitte die Belegnummerierung in bexio prüfen.": "Check the document numbering in bexio.",
+  "Bitte den Status der Offerte in bexio prüfen.": "Check the quotation status in bexio.",
+  "Bitte die Positionen der Offerte prüfen.": "Check the quotation line items.",
+  "Bitte den Kontakt und die Adresse in bexio prüfen.": "Check the contact and address in bexio.",
+  "Bitte die MWST-Einstellungen in bexio prüfen.": "Check the VAT settings in bexio."
 }

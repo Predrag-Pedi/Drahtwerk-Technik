@@ -10,7 +10,27 @@ const api='https://api.bexio.com';
 const scopes='openid company_profile offline_access contact_show kb_offer_edit kb_order_edit';
 const params=obj=>new URLSearchParams(obj).toString();
 export const validId=id=>Number.isSafeInteger(id)&&id>0;
-export function problem(reason){throw Object.assign(Error('bexio'),{reason});}
+export function problem(reason,detail){throw Object.assign(Error('bexio'),{reason,detail});}
+
+// Never persist or display provider messages. They can include contact details
+// or submitted values. Only recognise known field names and the HTTP status.
+async function rejection(response){
+ const detail={http:response.status};
+ if(![400,409,422].includes(response.status))return detail;
+ try{
+  const error=await response.json();
+  const message=JSON.stringify([error?.message,error?.errors,error?.validation_errors]).slice(0,8192);
+  const fields={
+   numbering:/\b(document_nr|document_number|document number)\b/i,
+   state:/\b(kb_item_status_id|quote status|quote state|document status|document state)\b/i,
+   positions:/\b(positions?|unit_price|kb_position_custom)\b/i,
+   contact:/\b(contact_id|contact_address|contact_sub_id)\b/i,
+   tax:/\b(tax_id|mwst_type|mwst_is_net)\b/i
+  };
+  for(const [key,pattern] of Object.entries(fields))if(pattern.test(message)){detail.field=key;break;}
+ }catch{}
+ return detail;
+}
 
 // Infomaniak stores this pair separately from the existing drive credentials.
 // Only read the documented file for the production site, never for a preview.
@@ -61,7 +81,7 @@ async function call(settings,url,{method='GET',access,body,form,guard,beforeSend
   if(response.status===429)problem('limit');
   if(response.status===403)problem('rights');
   if(response.status>=500||response.status===408)problem('network');
-  problem('rejected');
+  problem('rejected',await rejection(response));
  }
  if(response.status===204)return null;
  if(method==='DELETE'){

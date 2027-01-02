@@ -6283,7 +6283,6 @@
   "Kontakte zuordnen": "Associer les contacts",
   "Name und E-Mail müssen eindeutig passen. Bei mehreren Treffern oder fehlenden Angaben wählst du den Kontakt selbst.": "Le nom et l’adresse e-mail doivent identifier un seul contact. En cas de données manquantes ou de plusieurs résultats, choisissez le contact.",
   "Verkaufsauftrag erstellen": "Créer une commande client",
-  "Erst wenn du aus der genehmigten Offerte einen Auftrag erstellst, übernimmt bexio die Offerte als Verkaufsauftrag.": "bexio transforme l’offre approuvée en commande client lorsque vous créez la commande dans SchaltBase.",
   "Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.": "La connexion laisse les offres existantes intactes. SchaltBase ne crée aucune facture et n’envoie aucun e-mail.",
   "Ausgewählte bexio-Firma": "Entreprise bexio sélectionnée",
   "Prüfe die Firma vor dem Verbinden. Später kannst du nur dieselbe bexio-Firma erneut verbinden.": "Vérifiez l’entreprise avant de la connecter. Vous pourrez reconnecter uniquement cette entreprise bexio.",
@@ -6354,5 +6353,17 @@
   "Differenz": "Différence",
   "Rundung bestätigen": "Confirmer l’arrondi",
   "Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?": "Créer la commande dans bexio pour le montant arrondi ?",
-  "Der SchaltBase-Auftrag bleibt unverändert.": "La commande dans SchaltBase reste inchangée."
+  "Der SchaltBase-Auftrag bleibt unverändert.": "La commande dans SchaltBase reste inchangée.",
+  "Wenn du aus der genehmigten Offerte einen Auftrag erstellst, stellt SchaltBase die Offerte in bexio aus, markiert sie als angenommen und erstellt den Verkaufsauftrag.": "Lorsque tu crées une commande à partir de l’offre approuvée, SchaltBase émet l’offre dans bexio, la marque comme acceptée et crée la commande.",
+  "Die Offerte wird in bexio als angenommen markiert. Es wird keine E-Mail versendet.": "L’offre sera marquée comme acceptée dans bexio. Aucun e-mail ne sera envoyé.",
+  "bexio hat die Abfrage abgelehnt.": "bexio a refusé la requête.",
+  "bexio hat das Speichern der Offerte abgelehnt.": "bexio a refusé d’enregistrer l’offre.",
+  "bexio hat das Ausstellen der Offerte abgelehnt.": "bexio a refusé d’émettre l’offre.",
+  "Die Offerte konnte in bexio nicht als angenommen markiert werden.": "Impossible de marquer l’offre comme acceptée dans bexio.",
+  "bexio hat die Erstellung des Verkaufsauftrags abgelehnt.": "bexio a refusé de créer la commande.",
+  "Bitte die Belegnummerierung in bexio prüfen.": "Vérifie la numérotation des documents dans bexio.",
+  "Bitte den Status der Offerte in bexio prüfen.": "Vérifie le statut de l’offre dans bexio.",
+  "Bitte die Positionen der Offerte prüfen.": "Vérifie les positions de l’offre.",
+  "Bitte den Kontakt und die Adresse in bexio prüfen.": "Vérifie le contact et l’adresse dans bexio.",
+  "Bitte die MWST-Einstellungen in bexio prüfen.": "Vérifie les paramètres de TVA dans bexio."
 }

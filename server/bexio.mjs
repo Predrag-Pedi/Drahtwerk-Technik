@@ -34,10 +34,12 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   const jobs=db.prepare(`SELECT offer_id AS id,number,status,quote_nr AS quote,sale_nr AS sale,updated,
     COALESCE(json_extract(payload,'$.name'),(SELECT json_extract(r.data,'$.customer') FROM records r
      WHERE r.company_id=bexio_jobs.company_id AND r.area='orders' AND r.id=bexio_jobs.order_id)) AS customer,
-    order_id IS NOT NULL AS ordered, ticket, comparison
+    order_id IS NOT NULL AS ordered, ticket, comparison, rejection
    FROM bexio_jobs WHERE company_id=? AND status!='paused'
    ORDER BY (status IN ('draft','order')) ASC, updated DESC LIMIT 100`).all(c);
   for(const j of jobs){
+   if(j.status==='rejected'&&j.rejection)j.rejection=JSON.parse(j.rejection);
+   else delete j.rejection;
    if(!j.comparison||j.status==='queued'){delete j.comparison;continue;}
    const {kind,expected,actual}=JSON.parse(j.comparison);
    j.comparison={kind,expected,actual};
@@ -90,7 +92,7 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   if(action==='/disconnect'){
    api.invalidate(c);
    db.prepare('UPDATE bexio_connections SET secret=NULL,generation=?,auth_error=0 WHERE company_id=?').run(randomUUID(),c);
-   db.prepare(`UPDATE bexio_jobs SET due=NULL,ticket=?,payload=NULL,comparison=NULL,status=CASE
+   db.prepare(`UPDATE bexio_jobs SET due=NULL,ticket=?,payload=NULL,comparison=NULL,rejection=NULL,status=CASE
     WHEN sending IS NOT NULL OR status='verify' THEN 'verify' ELSE 'paused' END
     WHERE company_id=? AND sale IS NULL`).run(randomUUID(),c);
    audit(db,s.user.id,c,'bexio.disconnected');
@@ -132,7 +134,7 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   if(action==='/retry'){
    if(!['difference','network','limit','rights','tax','rejected','conflict'].includes(j.status))
     fail(409,'Dieser Vorgang kann nicht erneut gestartet werden.');
-   db.prepare("UPDATE bexio_jobs SET due=?,ticket=?,status='queued',comparison=NULL WHERE company_id=? AND offer_id=?").run(clock(),randomUUID(),c,id);
+   db.prepare("UPDATE bexio_jobs SET due=?,ticket=?,status='queued',comparison=NULL,rejection=NULL WHERE company_id=? AND offer_id=?").run(clock(),randomUUID(),c,id);
    return json(res,status(c));
   }
   if(j.status!=='match')fail(409,'Die Kundenzuordnung ist nicht mehr offen.');
