@@ -27,7 +27,17 @@ SchaltBase registriert einmal eine Webanwendung für OneDrive und SharePoint bei
 
 [Microsoft zur App-Registrierung](https://learn.microsoft.com/de-de/entra/identity-platform/quickstart-register-app) · [Clientgeheimnis](https://learn.microsoft.com/de-de/entra/identity-platform/how-to-add-credentials) · [Graph-Berechtigungen](https://learn.microsoft.com/de-de/graph/permissions-reference) · [Herausgeberverifizierung](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview)
 
-## Google Drive
+## Google Drive im Testbetrieb
+
+Google Drive bleibt auf der Homepage ausgeblendet. Bei eingerichteter Google-Anmeldung ist die Auswahl im eigenen Entwickler-Arbeitsplatz verfügbar. Für eine Testfirma sind zwei getrennte Freigaben nötig.
+
+1. Im Entwicklerkonto **Firmenportal → Betriebe & Lizenzen** öffnen. In der Zeile der gewünschten Firma unter **Google Drive** auf **Test aus** klicken, **Google Drive für Testbetrieb freischalten** einschalten und **Speichern** wählen. Die Zeile zeigt danach **Test aktiv**.
+2. In der **Google Auth Platform → Zielgruppe → Testnutzer** das Google-Konto eintragen, mit dem die Firma den Testordner verbindet. SchaltBase ändert die Liste bei Google nicht.
+3. Den Firmenadmin die **Projektablage** neu öffnen lassen. Für Tests ein eigenes Google-Konto mit Beispieldaten verwenden. Nur eine Ablage kann gleichzeitig verbunden sein.
+
+Zum Pausieren auf **Test aktiv** klicken, den Schalter ausschalten und speichern. Die Auswahl verschwindet, und SchaltBase stoppt den Zugriff auf eine bestehende Google-Ablage. Die Zuordnung und die externen Dateien bleiben erhalten. Ohne Freigabe pausieren auch bereits vor diesem Update verbundene Firmenablagen. Nach erneuter Freigabe die Anmeldung und den Projektabgleich prüfen. Für eine dauerhafte Trennung kann der Firmenadmin **Verbindung trennen** wählen und den Zugriff bei Google widerrufen.
+
+### Einmalige Einrichtung bei Google
 
 1. In der [Google Cloud Console](https://console.cloud.google.com/) das Projekt für SchaltBase erstellen oder auswählen. Unter **APIs und Dienste → Bibliothek** die **Google Drive API** aktivieren.
 2. **Google Auth Platform → Branding → Erste Schritte** öffnen. Als App-Name **SchaltBase** angeben. Eine angebotene Supportadresse wählen, **Extern** als Zielgruppe einstellen und eine erreichbare Kontaktadresse eintragen. Für den Test den Veröffentlichungsstatus **Test** beibehalten.

@@ -4,6 +4,7 @@ import http from 'node:http';
 import {resolve} from 'node:path';
 import {audit,openDatabase,saveObject} from '../server/db.mjs';
 import {createApp} from '../server/app.mjs';
+import {enqueueFiling} from '../server/filing-queue.mjs';
 import {digest,token} from '../server/security.mjs';
 import {initialPlans,permissionsFor,permissionLabels} from '../platform/model.mjs';
 import {setupForCompany} from '../platform/new-permissions.mjs';
@@ -83,22 +84,129 @@ async function portal(t){
    .run(id,tenant,'demo.'+id,name,role,JSON.stringify({cad:'read'}),'unused',new Date().toISOString());
   const key=token();
   db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(digest(key),id,tenant,'csrf',Date.now()+600000,Date.now());
-  sessions[id]={Host:'localhost',Cookie:'test-session='+key,'X-User-Id':id,'X-Company-Id':tenant||''};
+  sessions[id]={Host:'localhost',Cookie:'test-session='+key,'X-User-Id':id,'X-Company-Id':tenant||'',
+   Origin:'http://localhost','Content-Type':'application/json','X-CSRF-Token':'csrf'};
  }
  const app=createApp({db,root:resolve(import.meta.dirname,'..'),origin:'http://localhost'});
  await new Promise(r=>app.listen(0,'127.0.0.1',r));
  t.after(()=>{app.close();db.close();});
- function get(path,id='dev',status=200){
+ function request(path,id='dev',status=200,method='GET',body){
   return new Promise((resolve,reject)=>{
-   http.get({hostname:'127.0.0.1',port:app.address().port,path,headers:sessions[id]},res=>{
+   const headers={...sessions[id]};
+   if(id==='dev'&&path.startsWith('/api/company/filing'))headers['X-Company-Id']='developer-dev';
+   const req=http.request({hostname:'127.0.0.1',port:app.address().port,path,method,headers},res=>{
     let data='';
     res.on('data',chunk=>data+=chunk);
-    res.on('end',()=>{try{assert.equal(res.statusCode,status);resolve(JSON.parse(data));}catch(error){reject(error);}});
+    res.on('end',()=>{try{assert.equal(res.statusCode,status,path+' '+data.slice(0,150));resolve(res.headers['content-type'].includes('application/json')?JSON.parse(data):data);}catch(error){reject(error);}});
    }).on('error',reject);
+   req.end(JSON.stringify(body));
   });
  }
- return {db,get};
+ return {db,get:request,request};
 }
+async function drivePortal(t){
+ const previous=process.env;
+ process.env={...previous,SCHALTBASE_DRIVE_KEY:Buffer.alloc(32,1).toString('base64'),
+  SCHALTBASE_GOOGLE_CLIENT_ID:'test',SCHALTBASE_GOOGLE_CLIENT_SECRET:'test',
+  SCHALTBASE_MICROSOFT_CLIENT_ID:'test',SCHALTBASE_MICROSOFT_CLIENT_SECRET:'test'};
+ t.after(()=>{process.env=previous;});
+ const {db,request}=await portal(t);
+ const grant=(enabled,id='dev',status=200,c='one')=>request('/api/admin/companies/'+c+'/google-drive',id,status,'PATCH',{enabled});
+ const filing=(id,action='settings',extra={},status=200)=>request('/api/company/filing',id,status,'POST',{action,...extra});
+ const begin=async()=>new URL((await filing('boss','begin',{provider:'google'})).url).searchParams.get('state');
+ return {db,request,grant,filing,begin};
+}
+
+test('only a developer can grant a Google Drive test and only the selected company sees it',async t=>{
+ const {request,grant,filing,db}=await drivePortal(t);
+ assert.deepEqual((await request('/api/admin')).googleDriveTests,[]);
+ assert.equal((await filing('dev')).available.google,true);
+ assert.deepEqual((await filing('boss')).available,{google:false,microsoft:true,sharepoint:true});
+ await filing('boss','begin',{provider:'google'},403);
+ await grant(true,'person',403);
+ await grant(true,'boss',403);
+ await grant('true','dev',400);
+ await grant(true,'dev',404,'missing');
+ await grant(true,'dev',404,'developer-dev');
+ await request('/api/company','boss',200,'PUT',{googleDriveTest:true,internalWorkspace:true});
+ assert.equal((await filing('boss')).available.google,false);
+ await grant(true);
+ await grant(true);
+ assert.deepEqual((await request('/api/admin')).googleDriveTests,['one']);
+ assert.equal((await filing('boss')).available.google,true);
+ await filing('person','settings',{},403);
+ await filing('other','begin',{provider:'google'},403);
+ assert.equal((await filing('other')).available.google,false);
+ assert.match((await filing('other','begin',{provider:'microsoft'})).url,/login.microsoftonline.com/);
+ process.env.SCHALTBASE_GOOGLE_CLIENT_SECRET='';
+ assert.equal((await filing('boss')).available.google,false);
+ assert.equal((await request('/api/admin')).googleDriveConfigured,false);
+ process.env.SCHALTBASE_GOOGLE_CLIENT_SECRET='test';
+ await grant(false);
+ assert.equal((await filing('boss')).available.google,false);
+ assert.equal((await filing('dev')).available.google,true);
+ assert.deepEqual(db.prepare("SELECT action FROM audit WHERE actor='dev' AND company_id='one' AND action LIKE 'company.googleDrive%' ORDER BY id").all().map(r=>r.action),
+  ['company.googleDriveEnabled','company.googleDriveDisabled']);
+});
+
+test('revoking a test closes pending OAuth choices and pauses an existing binding without losing data',async t=>{
+ const {request,grant,filing,db,begin}=await drivePortal(t);
+ const google=[];
+ t.mock.method(globalThis,'fetch',async url=>{
+  google.push(url);
+  if(url.endsWith('/token'))return Response.json({access_token:'short',refresh_token:'keep-private'});
+  if(url.includes('/files/root?'))return Response.json({id:'root-id'});
+  if(url.includes('/drives?'))return Response.json({drives:[]});
+  if(url.includes('/files?'))return Response.json({files:[]});
+  throw Error('Unexpected network request');
+ });
+ await grant(true);
+ const callback=state=>request('/api/filing-return?code=test&state='+state);
+ const pick=async()=>{
+  const state=await begin();
+  await callback(state);
+  await filing('boss','finish',{state});
+  await filing('boss','open',{state,index:0});
+  return state;
+ };
+ const first=await pick();
+ await grant(false);
+ await filing('boss','bind',{state:first,version:0,provider:'microsoft'},409);
+ await grant(true);
+ await filing('boss','bind',{state:first,version:0},409);
+ const state=await pick();
+ const connected=await filing('boss','bind',{state,version:0});
+ assert.equal(connected.provider,'google');
+ const read=()=>db.prepare("SELECT secret,root,connector FROM filing WHERE company_id='one'").get();
+ const before=read(),calls=google.length;
+ assert.equal(before.root,'root-id');
+ await grant(false);
+ const paused=await filing('boss');
+ assert.equal(paused.paused,true);
+ assert.equal(paused.provider,'');
+ assert.equal(paused.path,'');
+ assert.equal(paused.available.google,false);
+ assert.doesNotMatch(JSON.stringify(paused),/Google Drive|root-id|keep-private/);
+ const info=await request('/api/company/filing/files','boss',200,'POST',{area:'orders',id:'any',action:'info'});
+ assert.equal(info.active,false);
+ await filing('boss','syncCheck',{version:paused.version},409);
+ await filing('boss','local',{version:paused.version},409);
+ enqueueFiling(db,'one','orders','test',null,{number:'AU-1'});
+ assert.equal(db.prepare('SELECT count(*) n FROM filing_jobs').get().n,0);
+ await filing('boss','save',{version:paused.version,template:paused.template});
+ assert.deepEqual(read(),before);
+ assert.equal(google.length,calls);
+ await grant(true);
+ assert.equal((await filing('boss')).provider,'google');
+ assert.deepEqual(read(),before);
+ await grant(false);
+ const after=await filing('boss','disconnect',{version:(await filing('boss')).version});
+ assert.equal(after.paused,false);
+ assert.equal(after.available.google,false);
+ assert.equal(read().secret,null);
+ assert.equal(google.length,calls);
+});
+
 const platform='/api/admin/audit?',history='/api/company/users/history?paged=1';
 
 test('audit search finds older activity by actor, target name, login, company and translated action before paging',async t=>{

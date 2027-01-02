@@ -17,9 +17,30 @@ const changed=()=>fail(409,'Die Ablage wurde inzwischen geändert. Bitte neu lad
 const noFolder=()=>fail(409,'Projektordner noch nicht bereit. Bitte die Ablage aktualisieren.');
 const userMessage=e=>[400,403,404,409,413,503].includes(e.status)?e.message:'Bitte die Verbindung und die Projektangaben prüfen.';
 
-export function filingService({db,origin,body,json,requireArea,freshSession,release,pairSession,broker=cloudBroker(origin)}){
+export function filingService({db,origin,body,json,requireArea,freshSession,release,pairSession,broker}){
  const bridge=folderBridge({db,body,json});
- const settings=c=>db.prepare('SELECT * FROM filing WHERE company_id=?').get(c);
+ const googleAllowed=c=>!!db.prepare('SELECT 1 FROM google_drive_access WHERE company_id=?').get(c);
+ broker??=cloudBroker(origin,process.env,googleAllowed);
+ const settings=c=>db.prepare('SELECT * FROM active_filing WHERE company_id=?').get(c);
+ // A paused connection still occupies the slot until the company admin disconnects it.
+ const binding=c=>db.prepare('SELECT * FROM filing WHERE company_id=?').get(c);
+ function setGoogleTest(actor,c,enabled){
+  if(typeof enabled!=='boolean')fail(400,'Ungültiger Status.');
+  db.exec('BEGIN IMMEDIATE');
+  try{
+   if(!db.prepare("SELECT 1 FROM companies WHERE id=? AND json_type(data,'$.internalWorkspace') IS NOT 'true'").get(c))
+    fail(404,'Betrieb nicht gefunden.');
+   const result=db.prepare(enabled?'INSERT OR IGNORE INTO google_drive_tests(company_id) VALUES (?)':
+    'DELETE FROM google_drive_tests WHERE company_id=?').run(c);
+   if(result.changes){
+    db.prepare("UPDATE filing SET version=version+1 WHERE company_id=? AND provider='google'").run(c);
+    audit(db,actor,c,enabled?'company.googleDriveEnabled':'company.googleDriveDisabled',c);
+   }
+   db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  if(!enabled)broker.clear(c,'google');
+  return {enabled};
+ }
  const locks=new Map();
  let stopped=false;
  async function locked(c,fn){
@@ -58,7 +79,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
  }
  function tick(){
   if(stopped)return;
-  const rows=db.prepare(`SELECT j.* FROM filing_jobs j JOIN filing f USING(company_id)
+  const rows=db.prepare(`SELECT j.* FROM filing_jobs j JOIN active_filing f USING(company_id)
     WHERE scheduled<=? AND provider IS NOT NULL ORDER BY scheduled LIMIT 30`).all(Date.now());
   // Claim atomically across workers. A crashed worker leaves a time-limited lease.
   for(const r of rows){
@@ -82,16 +103,17 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   if(!key)forbidden();
   requireArea(s,key,true);
  }
- const connectors=connectorService({db,body,json,bridge,settings,summary,locked,release,pairSession,manage});
+ const connectors=connectorService({db,body,json,bridge,settings:binding,summary,locked,release,pairSession,manage});
  const sync=filingSync({db,settings,tree,locked,pairSession,manage,userMessage});
  function summary(c){
-  const cfg=settings(c);
-  return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,provider:cfg?.provider||'',path:cfg?.path||'',
+  const cfg=binding(c),allowGoogle=googleAllowed(c),paused=cfg?.provider==='google'&&!allowGoogle;
+  return {template:cfg?JSON.parse(cfg.template):defaults(),version:cfg?.version||0,
+   provider:paused?'':cfg?.provider||'',path:paused?'':cfg?.path||'',paused,
    online:cfg?.provider==='local'?bridge.connected(c):null,serverDevice:cfg?.provider==='local'&&cfg.drive==='server',
    nasVersion:cfg?.provider==='local'&&cfg.drive==='server'?nasVersion:undefined,
    installer:release?.version||null,installerBytes:release?.exe.length||0,testInstaller:!!release?.test,
    device:cfg?.provider==='local'?db.prepare('SELECT host,folder,version,paired,seen,transfer,fault FROM filing_devices WHERE company_id=?').get(c):undefined,
-   available:Object.fromEntries(['microsoft','sharepoint','google'].map(p=>[p,broker.enabled(p)])),
+   available:{microsoft:broker.enabled('microsoft'),sharepoint:broker.enabled('sharepoint'),google:allowGoogle&&broker.enabled('google')},
    ...db.prepare('SELECT COUNT(*) AS waiting,COUNT(error) AS failed FROM filing_jobs WHERE company_id=? AND (scheduled IS NOT NULL OR error IS NOT NULL)').get(c)};
  }
  function authorize(s,area,write){
@@ -258,7 +280,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   if(!['save','local','bind','disconnect','retry'].includes(action))fail(400,'Unbekannte Aktion.');
   return json(res,await locked(c,async()=>{
    manage(freshSession(req,s));
-   const old=settings(c);
+   const old=binding(c);
    if((old?.version||0)!==b.version)changed();
    if(action==='retry'){
     db.prepare('UPDATE filing_jobs SET scheduled=?,error=NULL WHERE company_id=? AND error IS NOT NULL').run(Date.now(),c);
@@ -271,7 +293,10 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
     key=token();
     cfg={provider:'local',secret:digest(key),root:'',drive:'',path:'Firmenserver'};
    }
-   if(action==='bind')cfg=await broker.select(s,b);
+   if(action==='bind'){
+    cfg=await broker.select(s,b);
+    if(cfg.provider==='google'&&!googleAllowed(c))forbidden();
+   }
    if(action==='disconnect')cfg={};
    connectors.cancel(c);
    if(action!=='save'){
@@ -292,6 +317,7 @@ export function filingService({db,origin,body,json,requireArea,freshSession,rele
   }));
  }
  return {handle,connector:connectors.request,returned:broker.returned,poll:bridge.poll,tick,
-  get googleDriveAvailable(){return broker.enabled('google');},
+  setGoogleTest,
+  get googleDriveConfigured(){return broker.enabled('google');},
   close(){stopped=true;clearInterval(timer);sync.close();bridge.close();}};
 }

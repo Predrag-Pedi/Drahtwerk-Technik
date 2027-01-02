@@ -10,7 +10,7 @@ export function scheduleFiling(db,c,area,id,delay=0){
 }
 export function enqueueFiling(db,c,area,id,old,value){
  if(!['reports','orders','offers','cad'].includes(area)||area==='offers'&&id!=='offers')return;
- if(!db.prepare('SELECT 1 FROM filing WHERE company_id=? AND provider IS NOT NULL').get(c))return;
+ if(!db.prepare('SELECT 1 FROM active_filing WHERE company_id=? AND provider IS NOT NULL').get(c))return;
  if(area==='cad'){
   // CAD saves on every edit. Coalesce changes and invalidate obsolete destinations.
   if(value?.orderId&&db.prepare("SELECT 1 FROM records WHERE company_id=? AND area='orders' AND id=?").get(c,value.orderId))

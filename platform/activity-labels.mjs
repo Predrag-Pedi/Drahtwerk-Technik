@@ -3,6 +3,8 @@ export const actionLabels={
  'record.restored':'Wiederhergestellt',
  'catalog.imported':'Artikel importiert',
  'company.managementSelected':'Betrieb in der Verwaltung ausgewählt',
+ 'company.googleDriveEnabled':'Google Drive für den Test freigeschaltet',
+ 'company.googleDriveDisabled':'Google Drive für den Test ausgeschaltet',
  'company.profile':'Firmendaten geändert',
  'company.saved':'Betrieb gespeichert',
  'company.updated':'Firmendaten geändert',
