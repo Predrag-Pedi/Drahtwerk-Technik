@@ -3,6 +3,7 @@ import {offerItemName} from './sbr.mjs?v=20261111-8';
 import {visibleInTotals,description,money} from './core.mjs?v=20261111-16';
 import {documentData,documentName,documentTitle,localDate} from './document-data.mjs';
 import {companyProfile,addressLines} from '../platform/client.mjs';
+import {pockets} from '../platform/delivery-model.mjs';
 import {safeLogo} from '../platform/branding.mjs';
 import {imagePdf} from './image-pdf.mjs?v=20261111-4';
 
@@ -26,7 +27,7 @@ export async function renderOfferPages(d,mode='plant',env={}){
 export function renderDeliveryPages(r,env={}){
  const d={...r,documentType:'delivery'};
  return businessPages(d,{
-  title:documentTitle(d),recipient:[r.customer,r.contact,r.customerAddress].filter(Boolean),
+  title:documentTitle(d),recipient:[r.customer,r.contact,r.recipientAddress?r.location:r.customerAddress].filter(Boolean),
   facts:[['Lieferdatum',localDate(r.date)],['Auftrag',r.orderNumber],['Referenz',r.reference]].filter(([,v])=>v)
  },env);
 }
@@ -97,10 +98,48 @@ async function businessPages(d,data,env){
  const headerNumber=d.number&&width(title,10,true)>237?
   wrap((d.documentType==='order'?'Auftrag':documentName(d))+' '+d.number,237,9):[];
  if(headerNumber.length>32)throw Error('Dokumentnummer ist zu lang.');
+ // A4 in millimetres. Keep all contents of a parcel below the first fold.
+ const pocket=d.documentType==='delivery'&&pockets[d.format]?.folds.length?pockets[d.format]:null;
+ const mm=72/25.4;
+ function marks(){
+  for(const fold of pocket.folds){
+   for(const x of [5*mm,a4[0]-11*mm])rect(x,fold*mm-.35,6*mm,.7,slate);
+  }
+  if(pocket.vertical)for(const top of [5*mm,a4[1]-11*mm])rect(pocket.vertical*mm-.35,top,.7,6*mm,slate);
+ }
+ function parcel(){
+  // The C6 pouch exposes the top left quarter. Wider pouches show the full top panel.
+  const bottom=pocket.folds[0]*mm,x=pocket.vertical?L:108*mm,w=pocket.vertical?222:R-x;
+  let senderY=30;
+  if(logo){
+   const lw=logo.naturalWidth||logo.width,lh=logo.naturalHeight||logo.height,fit=Math.min(142/lw,38/lh);
+   page.push(ctx=>ctx.drawImage(logo,L,30,lw*fit,lh*fit));
+   senderY+=lh*fit+10;
+  }
+  text('ABSENDER',L,senderY,7.5,true,slate);
+  text(brand.name,L,senderY+12,9.5,true,ink,false,220);
+  text([brand.street,[brand.postcode,brand.city].filter(Boolean).join(' '),brand.country].filter(Boolean).join(' · '),L,senderY+26,8,false,slate,false,220);
+  const minTop=pocket.vertical?senderY+66:35;
+  let size=12,rows;
+  do{
+   rows=recipient.flatMap((s,i)=>wrap(s,w,size,i===0).map(v=>({v,bold:i===0})));
+   if(rows.length*size*1.32<=bottom-minTop-28)break;
+   size-=.5;
+  }while(size>=8);
+  if(size<8)throw Error('Die Lieferadresse ist zu lang.');
+  const top=Math.max(minTop,Math.min((pocket.folds.length===2?41:62)*mm,bottom-28-rows.length*size*1.32));
+  rows.forEach(({v,bold},i)=>text(v,x,top+i*size*1.32,size,bold,ink,false,w));
+  y=bottom+20;
+  rule(y);rect(L,y-1,76,2,layout.accent);y+=14;
+ }
  function start(){
   if(pages.length>=(env.maxPages||160))throw Error('Das Dokument hat zu viele Seiten. Bitte die Positionen aufteilen.');
   page=[];pages.push(page);
   const first=pages.length===1;
+  if(pocket){
+   marks();
+   if(first){parcel();return;}
+  }
   const right=layout.logoSide==='right',top=first?25:19;
   const h=first?layout.logoSize:30;
   let brandX=right?R:L;
@@ -167,6 +206,10 @@ async function businessPages(d,data,env){
  }
  start();
  // Recipient on the left. Dates and identifiers are kept separate from the object address.
+ if(pocket){
+  paragraph(title,18,true,ink,4);
+  for(const [key,value] of facts)paragraph(key+'  ·  '+value,9,false,slate,2);
+ }else{
  if(brand.street){
   text([brand.name,brand.street,[brand.postcode,brand.city].filter(Boolean).join(' ')].filter(Boolean).join('  ·  '),L,y,7.2,false,slate,false,258);
   y+=14;
@@ -181,6 +224,7 @@ async function businessPages(d,data,env){
   y+=14;
  }
  y+=18;ensure(78);paragraph(headerNumber.length?documentName(d):title,20,true,ink,2);
+ }
  if(env.archive&&(d.draft||d.documentType!=='order'&&d.status!=='approved'))
   paragraph(d.status==='cancelled'?'STORNIERT':'ENTWURF',10,true,slate,5);
  paragraph(d.project,12,true,blue,3);

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Lieferscheine | SchaltBase</title>
+ <script src="ui/theme.js"></script>
+ <link rel="stylesheet" href="ui/theme.css">
+ <link rel="stylesheet" href="ui/language.css">
+ <script type="module" src="ui/language.mjs"></script>
+ <link rel="icon" href="/platform/schaltbase-icon.png">
+ <link rel="stylesheet" href="/ui/design.css">
+ <link rel="stylesheet" href="/platform/brand.css">
+ <link rel="stylesheet" href="/platform/documents.css">
+ <link rel="stylesheet" href="/ui/workbench.css">
+ <link rel="stylesheet" href="/platform/deliveries.css">
+ <link rel="stylesheet" href="/platform/delivery-register.css">
+</head>
+<body data-workspace="deliveries" class="suite-page suite-documents sb-workspace">
+ <header class="dw-header"><div class="dw-brand"><img class="sb-icon" src="/platform/schaltbase-icon.png" alt="">SchaltBase</div></header>
+ <aside class="suite-sidebar" aria-label="Werkzeugnavigation"><nav><a href="index.html">Übersicht</a></nav><div class="suite-sidebar-foot"></div></aside>
+ <main class="suite-content documents-main slips" data-ui-text>
+  <div class="documents-heading">
+   <div><h1>Lieferscheine</h1><p>Lieferungen aus Aufträgen und einzeln erstellte Lieferscheine.</p></div>
+   <button id="newSlip" class="document-primary" hidden>Neuer Lieferschein</button>
+  </div>
+  <p id="slipAlert" role="alert"></p>
+  <section class="documents-library" aria-label="Lieferscheine">
+   <div class="slip-tools">
+    <label class="slip-search"><input type="search" id="slipSearch" aria-label="Lieferscheine suchen" placeholder="Nummer, Empfänger oder Projekt"></label>
+    <select id="slipSource" aria-label="Herkunft">
+     <option value="">Alle Lieferscheine</option><option value="order">Aus Auftrag</option><option value="manual">Ohne Auftrag</option>
+    </select>
+    <button id="slipReload" title="Aktualisieren" aria-label="Aktualisieren">Aktualisieren</button>
+   </div>
+   <div class="slip-filter" role="group" aria-label="Empfangsbestätigung">
+    <button data-status="" aria-pressed="true">Alle <span></span></button>
+    <button data-status="pending" aria-pressed="false">Unterschrift offen <span></span></button>
+    <button data-status="signed" aria-pressed="false">Unterschrieben <span></span></button>
+    <button data-status="waived" aria-pressed="false">Ohne Unterschrift <span></span></button>
+   </div>
+   <div class="slip-head" aria-hidden="true">
+    <span>Lieferschein</span><span>Empfänger</span><span>Auftrag / Referenz</span><span>Lieferdatum</span><span>Empfang</span>
+   </div>
+   <div id="slipList" aria-busy="true"><p class="documents-empty">Dokumente werden geladen …</p></div>
+  </section>
+ </main>
+ <script type="module" src="/platform/delivery-register.mjs"></script>
+ <script src="/ui/navigation.js" defer></script>
+</body>
+</html>

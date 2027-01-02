@@ -155,7 +155,7 @@ export function documentsHandler({db,body,json,freshSession,requireArea,clock,in
     const saved=write(current,'orders',id,value);db.prepare('INSERT INTO order_sources VALUES (?,?,?)').run(current.company.id,sourceId,id);audit(db,current.user.id,current.company.id,'order.created',id);return {id,...saved};
    });json(res,result,result.existing?200:201);return;
   }
-  const delivery=path.match(/^\/api\/company\/orders\/([^/]+)\/deliveries(?:\/([^/]+)(?:\/(pdf|sign))?)?$/);
+  const delivery=path.match(/^\/api\/company\/(?:orders\/([^/]+)\/)?deliveries(?:\/([^/]+)(?:\/(pdf|print|sign))?)?$/);
   if(delivery)return deliveries({req,res,method,s,orderId:delivery[1],id:delivery[2],action:delivery[3]});
   const signing=path.match(/^\/api\/company\/orders\/signing(?:\/(signature|stamp|proposals\/[^/]+))?$/);
   if(signing){

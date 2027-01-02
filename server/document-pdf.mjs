@@ -21,8 +21,8 @@ async function graphics(){
 export async function documentPdf(doc,mode,profile,author={}){
  return renderPdf(documentTitle(doc),profile,env=>renderOfferPages(doc,mode,{...env,...author}));
 }
-export function deliveryPdf(note,profile){
- return renderPdf('Lieferschein '+note.number,profile,env=>renderDeliveryPages(note,env));
+export function deliveryPdf(note,profile,print=false){
+ return renderPdf('Lieferschein '+note.number,profile,env=>renderDeliveryPages(note,env),print);
 }
 export async function reportPdf(report,profile,author={},print=false){
  return renderPdf('Regierapport '+report.number,report.company||profile,env=>renderReportPages(report,{...env,...author}),print);

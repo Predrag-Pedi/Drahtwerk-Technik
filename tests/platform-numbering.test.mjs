@@ -1437,3 +1437,121 @@ test('orders startup can load the same authorised modules with an independent UR
  assert.equal((await request('/order-modules/offerten/core.mjs','GET',undefined,'visitor')).status,302);
  assert.equal((await request('/order-modules/server/db.mjs')).status,404);
 });
+
+const parcel=()=>({
+ date:'2027-01-12',reference:'Paket 4711',format:'dl',requiresSignature:false,notes:'Nur für den Empfänger',
+ recipient:{customer:'Linde AG',contact:'Alex Roth',street:'Lindenweg 17',extra:'Tor 2',postcode:'8003',city:'Zürich',country:'Schweiz'},
+ items:[{description:'Endhalter',quantity:17,unit:'Stk.'},{description:'Kabelkanal',quantity:4.25,unit:'m'}]
+});
+
+test('delivery register unifies both sources with a single number range and independent, tenant-scoped snapshots',async t=>{
+ const {request,order,db}=await setup(t);
+ const path='/api/company/deliveries';
+ assert.equal((await request('/lieferscheine.html','GET',undefined,'reporter')).status,403);
+ assert.equal((await request('/lieferscheine.html','GET',undefined,'reader')).status,200);
+ assert.equal((await request(path,'GET',undefined,'reporter')).status,403);
+ assert.equal((await request(path,'POST',parcel(),'reader')).status,403);
+ assert.equal((await request(path,'POST',parcel(),'writer',{'X-CSRF-Token':'wrong'})).status,403);
+ const free=await request(path,'POST',{...parcel(),signature:signature(),number:'Fake',issuedBy:'Fake',customerAddress:'Fake'});
+ assert.equal(free.status,201);
+ const {note,revision,canSign}=free.data;
+ assert.equal(note.number,'LS-00001');
+ assert.equal(note.issuedBy,'writer');
+ assert.equal(note.signature,undefined);
+ assert.equal(note.customerAddress,undefined);
+ assert.equal(note.location,'Tor 2\nLindenweg 17\n8003 Zürich\nSchweiz');
+ assert.equal(note.contact,'Alex Roth');
+ assert.deepEqual(note.items,parcel().items);
+ assert.equal(canSign,false);
+ const url=path+'/'+note.id;
+ assert.equal((await request(url+'/sign','POST',{revision,signature:signature()})).status,409);
+ assert.equal((await request(url+'/sign','POST',{revision,signature:signature()},'reader')).status,403);
+ assert.equal((await request(url+'?event=some')).status,403);
+ assert.equal((await request('/api/records/deliveries/'+note.id,'PUT',{revision,value:{}})).status,404);
+ assert.equal((await request(url,'GET',undefined,'other')).status,404);
+ assert.equal((await request(url+'/pdf','GET',undefined,'other')).status,404);
+ assert.deepEqual((await request(path,'GET',undefined,'other')).data.notes,[]);
+ const item=await request(url,'GET',undefined,'reader');
+ assert.deepEqual(item.data.note,note);
+ assert.equal(item.data.profile,undefined);
+ assert.equal((await request('/api/company/orders')).data.length,0);
+ assert.equal(db.prepare("SELECT count(*) AS n FROM records WHERE area='customers'").get().n,0);
+ const created=(await order(undefined,'')).data;
+ const linked='/api/company/orders/'+created.id+'/deliveries';
+ const confirmed=await request('/api/company/orders/'+created.id,'PATCH',{revision:created.revision,value:{status:'progress'}});
+ const issued=await request(linked,'POST',{...parcel(),plantIds:[created.value.plants[0].id],revision:confirmed.data.revision});
+ assert.equal(issued.status,201);
+ assert.equal(issued.data.note.number,'LS-00002');
+ assert.equal(issued.data.note.orderNumber,created.value.number);
+ assert.equal(issued.data.note.customer,'Linde AG');
+ const {value}= (await request('/api/company/orders')).data[0];
+ assert.equal(value.customer,'Kunde AG');
+ assert.equal(value.recipientAddress,'Teststrasse 1\n5400 Baden');
+ const {deliveryProgress}=await import('../platform/delivery-model.mjs');
+ const progress=deliveryProgress(value);
+ assert.equal(progress.unsigned,0);
+ assert.equal(progress.status,'full');
+ const rows=(await request(path,'GET',undefined,'reader')).data.notes;
+ assert.deepEqual(rows.map(n=>[n.number,n.orderId,n.positions,n.requiresSignature,n.signed]),[
+  ['LS-00002',created.id,3,false,false],['LS-00001',null,2,false,false]]);
+ assert.doesNotMatch(JSON.stringify(rows),/Lindenweg|Endhalter|Schrank|signature|Nur für den Empfänger|vat|profile/);
+ assert.equal((await request(linked+'/'+issued.data.note.id+'/sign','POST',{revision:issued.data.revision,signature:signature()})).status,409);
+ assert.equal((await request(linked+'/'+note.id)).status,404);
+ assert.equal((await request(path+'/'+issued.data.note.id)).status,404);
+});
+
+test('standalone slips validate the complete payload before allocation and accept one digital signature',async t=>{
+ const {request,configure}=await setup(t);
+ const path='/api/company/deliveries',payload=parcel(),item=payload.items[0];
+ for(const patch of [
+  {items:[]},{items:Array(101).fill(item)},{items:[null]},{items:[{...item,unit:' '}]},{items:[{...item,description:''}]},
+  ...[0,-1,1.2345,'1',1000000].map(quantity=>({items:[{...item,quantity}]})),
+  {date:'2027-02-29'},{orderId:'x'},{recipient:{}},{recipient:{...payload.recipient,city:''}},
+  {recipient:{...payload.recipient,contact:'a\nb'}},{format:'constructor'},{requiresSignature:'false'}
+ ])assert.equal((await request(path,'POST',{...payload,...patch})).status,400);
+ assert.equal((await configure({delivery:{prefix:'PACK-',digits:4,next:41}})).status,200);
+ const created=await request(path,'POST',{...payload,recipient:{contact:'Alex'},format:'none',requiresSignature:true});
+ assert.equal(created.status,201);
+ const {note,revision,canSign}=created.data;
+ assert.equal(note.number,'PACK-0041');
+ assert.equal(canSign,true);
+ const url=path+'/'+note.id;
+ assert.equal((await request(url,'GET',undefined,'reader')).data.canSign,false);
+ const sign=(rev,signature)=>request(url+'/sign','POST',{revision:rev,signature});
+ assert.equal((await sign(0,signature())).status,409);
+ assert.equal((await sign(revision,{...signature(),paths:[]})).status,400);
+ const results=await Promise.all([sign(revision,signature()),sign(revision,signature())]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const saved=(await request(url)).data;
+ assert.equal(saved.canSign,false);
+ assert.equal(saved.note.signature.recordedBy,'writer');
+ assert.deepEqual(saved.note.items,note.items);
+ assert.equal((await sign(saved.revision,signature())).status,409);
+ const [row]=(await request(path)).data.notes;
+ assert.equal(row.signed,true);
+ assert.equal(row.requiresSignature,true);
+ assert.ok(!JSON.stringify(row).includes('paths'));
+ assert.equal((await request(url+'/pdf','GET',undefined,'reader')).data.pdf.slice(0,5),'JVBER');
+ const pages=(await request(url+'/print')).data.pages;
+ assert.equal(pages.length,1);
+ assert.match(pages[0],/^data:image\/jpeg;base64,/);
+});
+
+test('waived receipt stays unsigned in planning and cannot be signed from an assigned visit',async t=>{
+ const {request,order,db}=await setup(t);
+ const {id,value,revision}=(await order(undefined,'')).data;
+ const path='/api/company/orders/'+id+'/deliveries';
+ const confirmed=await request('/api/company/orders/'+id,'PATCH',{revision,value:{status:'progress'}});
+ const {note,revision:next}=(await request(path,'POST',{...parcel(),revision:confirmed.data.revision,plantIds:[value.plants[0].id]})).data;
+ db.prepare('UPDATE users SET permissions=? WHERE id=?').run(JSON.stringify({planning:'own'}),'reporter');
+ const insert=(area,id,value)=>db.prepare("INSERT INTO records VALUES ('a',?,?,?,1,'admin','2026-12-28')").run(area,id,JSON.stringify({id,...value}));
+ insert('planningStaff','worker',{userId:'reporter',active:true,name:'Montage'});
+ insert('planningEvents','trip',{orderId:id,kind:'delivery',start:note.date,end:note.date,staffIds:['worker'],title:'',notes:'',location:'',from:'',to:''});
+ const view=(await request('/api/company/planning','GET',undefined,'reporter')).data;
+ const summary={id:note.id,number:note.number,date:note.date,requiresSignature:false,signed:false};
+ assert.deepEqual(view.events.find(e=>e.id==='trip').deliveryNotes,[summary]);
+ const detail=path+'/'+note.id;
+ assert.equal((await request(detail+'?event=trip','GET',undefined,'reporter')).data.canSign,false);
+ assert.equal((await request(detail+'/sign?event=trip','POST',{revision:next,signature:signature()},'reporter')).status,409);
+ assert.equal((await request('/api/company/deliveries','GET',undefined,'reporter')).status,403);
+});

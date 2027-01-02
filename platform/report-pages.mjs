@@ -1,3 +1,4 @@
+import {receiptText} from './delivery-model.mjs';
 // Body of a work report, in the same A4 grid as quotations and confirmations.
 const day=value=>value.split('-').reverse().join('.');
 const num=(value,currency=false)=>value.toLocaleString('de-CH',{minimumFractionDigits:currency?2:0,maximumFractionDigits:currency?2:4});
@@ -34,10 +35,13 @@ export function drawReport(r,g){
  }
  const delivery=r.documentType==='delivery';
  if(delivery){
-  if(r.location)paragraph('Lieferadresse: '+r.location,10,false,ink,10);
-  table('Gelieferte Anlagen',['Pos.','Anlage','Typennummer'],
+  if(!r.recipientAddress&&r.location)paragraph('Lieferadresse: '+r.location,10,false,ink,10);
+  if(r.plants.length)table('Gelieferte Anlagen',['Pos.','Anlage','Typennummer'],
    r.plants.map((p,i)=>[String(i+1),p.name||'Anlage',p.typeNumber||'–']),[42,312,165]);
+  if(r.items?.length)table('Gelieferte Positionen',['Pos.','Bezeichnung','Menge / Einheit'],
+   r.items.map((p,i)=>[String(i+1+r.plants.length),p.description,num(p.quantity)+' '+p.unit]),[42,345,132]);
   if(r.notes)paragraph(r.notes,10,false,ink,8);
+  if(r.requiresSignature===false)return;
  }else{
   if(r.location)paragraph('Einsatzort: '+r.location,9,false,slate,10);
   table('Ausgeführte Arbeiten',['Datum','Mitarbeitende','Tätigkeit','Stunden'],
@@ -62,7 +66,7 @@ export function drawReport(r,g){
  const captions=[by,customer].map(v=>wrap(v,245,8.5));
  ensure(113+Math.max(...captions.map(c=>c.length))*11);g.y+=9;rule(g.y);g.y+=9;
  text('Bestätigung',L,g.y,11,true);g.y+=17;
- text(delivery?'Ich bestätige den Empfang der oben aufgeführten Anlagen.':'Ich bestätige die im Rapport aufgeführten Tätigkeiten und das verwendete Material.',L,g.y,9,false,slate);
+ text(delivery?receiptText(r):'Ich bestätige die im Rapport aufgeführten Tätigkeiten und das verwendete Material.',L,g.y,9,false,slate);
  g.y+=19;const top=g.y;
  text(signature?'Mitarbeiterunterschrift':'Erfasst von',L,top,9,true,blue);
  text('Kundenunterschrift',L+271,top,9,true,blue);
