@@ -12,7 +12,7 @@ Browserlokales Offertentool ohne Bexio-API. Start über `offerten.html`.
 
 ## Daten und Preisbasis
 
-Keine VSAS-Daten enthalten. Die tatsächliche VSAS-Datei und deren Felddefinitionen liegen noch nicht vor. Die geplante VSAS-Anbindung erfolgt per REST-API. Der CSV-Import bleibt nur für bestehende Listen verfügbar; es gibt noch keine aktive API-Verbindung. Unterstützt UTF-8 oder Windows-1252, Semikolon/Komma/Tabulator, Kopfzeile, Text in Anführungszeichen und mehrzeilige Texte. Pflichtzuordnung: Artikelnummer, Bezeichnung, Grundpreis. Preise werden vom Anwender als CHF exkl. MWST bestätigt. Preiseinheit (z. B. 100) teilt den Preis in den Einzelpreis. Montagezeit gilt in Minuten pro einzelner Einheit. Führende Nullen in Artikelnummern bleiben erhalten. Doppelte Artikelnummern und ungültige Pflichtwerte brechen den ganzen Import ab.
+Keine VSAS-Daten enthalten. Für den automatischen Firmenkatalog siehe [VSAS-Einrichtung und Teststatus](../docs/VSAS.md). Der manuelle CSV-Import bleibt unabhängig verfügbar. Unterstützt UTF-8 oder Windows-1252, Semikolon/Komma/Tabulator, Kopfzeile, Text in Anführungszeichen und mehrzeilige Texte. Pflichtzuordnung: Artikelnummer, Bezeichnung, Grundpreis. Preise werden vom Anwender als CHF exkl. MWST bestätigt. Preiseinheit (z. B. 100) teilt den Preis in den Einzelpreis. Montagezeit gilt in Minuten pro einzelner Einheit. Führende Nullen in Artikelnummern bleiben erhalten. Doppelte Artikelnummern und ungültige Pflichtwerte brechen den ganzen Import ab.
 
 Verkaufspreis pro Einheit = Grundpreis × (1 + Materialzuschlag / 100) + Minuten × (Artikel-Stundensatz oder Standard-Stundensatz der Offerte) / 60. Dieser Preis wird auf Rappen gerundet, danach der Positionsbetrag. Der Angebotsrabatt wird einmal vom Zwischentotal abgezogen. Kein automatischer MWST-Satz. Fehlende Preise oder Montagezeit ohne Stundensatz blockieren den Angebotstext.
 
@@ -20,7 +20,7 @@ Offerten, importierter Katalog und eigene Artikel werden getrennt in IndexedDB a
 
 ## Noch offen
 
-- VSAS-REST-API nach Erhalt von Dokumentation und Zugang einbinden (Authentifizierung serverseitig; Zeit-/Preisfelder anhand der Spezifikation zuordnen).
+- Vor dem Livebetrieb den VSAS-Adapter gegen die offizielle Spezifikation und reale Testartikel prüfen.
 - Automatischer Schrankkonfigurator / Stücklistengenerator benötigt Artikelbeziehungen und Konfigurationsregeln. Aktuell Schrankbeschreibung und manuelle bzw. katalogbasierte Stückliste.
 - Kein eigenständiges gestaltetes PDF; Ausgabe für Übernahme in das bestehende Bexio-Angebotslayout.
 

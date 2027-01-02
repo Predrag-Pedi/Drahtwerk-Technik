@@ -141,6 +141,17 @@ export function openDatabase(path){
  CREATE TABLE IF NOT EXISTS workshop_files(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),tool TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL,uploaded_by TEXT NOT NULL REFERENCES users(id),uploaded_at TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS catalog_imports(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),user_id TEXT NOT NULL REFERENCES users(id),revision INTEGER NOT NULL,count INTEGER NOT NULL,expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS catalog_chunks(upload_id TEXT NOT NULL REFERENCES catalog_imports(id) ON DELETE CASCADE,seq INTEGER NOT NULL,data TEXT NOT NULL,bytes INTEGER NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(upload_id,seq));
+ CREATE TABLE IF NOT EXISTS vsas_connections(
+   company_id TEXT PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+   credentials BLOB NOT NULL, snapshot TEXT, updated INTEGER, count INTEGER NOT NULL DEFAULT 0,
+   chunks INTEGER NOT NULL DEFAULT 0, bytes INTEGER NOT NULL DEFAULT 0,
+   attempt INTEGER, error TEXT, run TEXT, retry_at INTEGER NOT NULL DEFAULT 0
+ );
+ CREATE TABLE IF NOT EXISTS vsas_chunks(
+   company_id TEXT NOT NULL REFERENCES vsas_connections(company_id) ON DELETE CASCADE,
+   snapshot TEXT NOT NULL, seq INTEGER NOT NULL, data TEXT NOT NULL,
+   PRIMARY KEY(company_id,snapshot,seq)
+ );
  CREATE TABLE IF NOT EXISTS catalog_heads(company_id TEXT PRIMARY KEY REFERENCES companies(id),upload_id TEXT NOT NULL REFERENCES catalog_imports(id),revision INTEGER NOT NULL,count INTEGER NOT NULL,chunks INTEGER NOT NULL,bytes INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS workshop_files_company ON workshop_files(company_id,tool);
  CREATE TABLE IF NOT EXISTS support_requests(id TEXT PRIMARY KEY,company_id TEXT NOT NULL REFERENCES companies(id),developer_id TEXT NOT NULL REFERENCES users(id),session_hash TEXT NOT NULL,reason TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('read','write')),duration_minutes INTEGER NOT NULL,status TEXT NOT NULL,created_at INTEGER NOT NULL,request_expires INTEGER NOT NULL,approved_by TEXT REFERENCES users(id),approved_at INTEGER,expires_at INTEGER,permissions TEXT,ended_at INTEGER,end_reason TEXT);

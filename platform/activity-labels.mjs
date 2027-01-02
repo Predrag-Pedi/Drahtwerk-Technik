@@ -1,6 +1,9 @@
 export const actionLabels={
  'record.trashed':'In den Papierkorb verschoben',
  'record.restored':'Wiederhergestellt',
+ 'vsas.configured':'VSAS-Zugang gespeichert',
+ 'vsas.removed':'VSAS-Verbindung getrennt',
+ 'vsas.refresh':'VSAS-Aktualisierung gestartet',
  'catalog.imported':'Artikel importiert',
  'company.managementSelected':'Betrieb in der Verwaltung ausgewählt',
  'company.googleDriveEnabled':'Google Drive für den Test freigeschaltet',

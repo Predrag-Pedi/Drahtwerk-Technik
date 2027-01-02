@@ -1,3 +1,4 @@
+import {vsasDialog} from './vsas-admin.mjs';
 import {trialDays,trialText} from './demo-model.mjs';
 import {mountDemoInbox} from './demo-inbox.mjs';
 import {demoEnd,mountPrices,termsFor,licenceOptions,wireLicence} from './pricing-admin.mjs';
@@ -142,7 +143,7 @@ function render(){disposeActivity?.();disposeActivity=null;supportPanelDispose?.
   $('main').innerHTML=heading('Betriebe & Lizenzen','Pakete, Benutzer und Rechte verwalten. Die Werkzeugdaten der Firmen bleiben vom Entwickler-Arbeitsplatz getrennt.','<div class="demo-actions">'+button('Demo einrichten','demo-new')+button('Betrieb anlegen','company-new','','primary')+'</div>')+'<input class="search" id="search" placeholder="Betrieb suchen …" aria-label="Betrieb suchen">'
    +table(columns,admin.companies.map(c=>`<tr data-search="${esc(c.name.toLowerCase()+' '+(c.loginPrefix||'')+(c.planId===demoPlan.id?' demo':''))}"><td><strong translate="no">${esc(c.name)}</strong> ${c.loginPrefix?`<span class="login-badge" translate="no">${esc(c.loginPrefix)}</span>`:''}<small>${esc(c.profile.name||'Firmendaten noch leer')}</small>${c.loginPrefix?'':button('Firmenkürzel festlegen','company-prefix',c.id,'login-shortcut')}</td><td>${c.planId===demoPlan.id?'<span class="login-badge">Demo</span>':esc(termsFor(admin,c)?.name||admin.plans.find(p=>p.id===c.planId)?.name)}</td><td>${license(c)}<small>${c.startsOn} bis ${c.endsOn}</small>${trialDays(c)!==null?'<small>'+trialText(trialDays(c))+'</small>':''}</td><td>${admin.users.filter(u=>u.companyId===c.id&&u.enabled).length} / ${c.seats}<small>${admin.users.filter(u=>u.companyId===c.id).length} Konten insgesamt · ${admin.users.filter(u=>u.companyId===c.id&&!u.enabled).length} deaktiviert</small></td>
     ${showDriveTests?`<td>${driveTestButton(c)}</td>`:''}
-    <td>${button('Betrieb öffnen','company-open',c.id)}${button('Betrieb bearbeiten','company-edit',c.id)}</td></tr>`),'business-table');
+    <td>${button('Betrieb öffnen','company-open',c.id)}${button('Betrieb bearbeiten','company-edit',c.id)}${account.support?'':button('VSAS-Katalog','vsas',c.id)}</td></tr>`),'business-table');
  }else if(section==='company'){
   const p=c.profile;$('main').innerHTML=heading('Firmendaten · '+esc(c.name),'Diese Angaben erscheinen auf Schemas, Dispositionen und Offerten. Leere Felder bleiben leer.')+`<div class="grid"><section class="card"><h2>Absender & Kontakt</h2><form id="profileForm">${Object.entries(profileFields).map(([k,l])=>field(k,l,p[k])).join('')}<label>Firmenlogo (PNG, JPEG oder WebP, max. 500 KB)<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp"></label>${p.logo?`<img class="company-logo" alt="Firmenlogo" src="${esc(p.logo)}">${check('removeLogo','Logo entfernen',false)}`:''}${noticeSettings(c)}<button class="primary">Firmendaten speichern</button></form></section><section><h2>So erscheint dein Absender</h2><div class="profile-preview">${p.logo?`<img class="company-logo" alt="Firmenlogo" src="${esc(p.logo)}">`:''}${esc(addressLines(p).join('\n'))||'<span class="muted">Noch keine Firmendaten hinterlegt.</span>'}</div><p class="muted small">Der interne Betriebsname wird nicht automatisch als Absender übernommen. Du oder der Plattformbetreiber könnt die Angaben ergänzen.</p>${companyTables(c)}</section></div>`;
   if(!developer())mountProofImage($('main').querySelector('.grid>section:last-child'),'stamp');
@@ -261,6 +262,10 @@ async function handleAction(e){const action=e.target.closest('[data-action]');if
    await api('/company/users/'+encodeURIComponent(id)+'/session',{method:'DELETE'});
    await done('Sitzung beendet.');
   },'Sitzung beenden',backToUser(id));
+ }
+ if(kind==='vsas'&&developer()&&!account.support){
+  const company=admin.companies.find(c=>c.id===id);
+  if(company)await vsasDialog({company,modal,esc});
  }
  if(kind==='drive-test')editDriveTest(action,id);
  if(kind==='user-manage')manageUser(id);
