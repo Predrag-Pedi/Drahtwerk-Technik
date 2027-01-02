@@ -85,7 +85,7 @@ body:has(>.account-readonly) .plan-readonly {
 .week-heading>strong {background:var(--soft)}
 .planner button.week-day {min-height:41px;border:0;border-left:var(--stroke);background:none;border-radius:0;color:var(--sb-muted);font-size:12px}
 .week-day b,.month-day b {display:grid;place-items:center;width:27px;height:27px;border-radius:50%;font-size:14px;color:var(--sb-ink)}
-.week-row {grid-auto-rows:minmax(90px,auto);border-bottom:var(--stroke)}
+.week-row {grid-auto-rows:minmax(96px,auto);border-bottom:var(--stroke)}
 .week-row>* {grid-row:1}
 .week-row:last-child {border:0}
 .planner .person-head button {width:100%;padding:6px 0;justify-content:start;text-align:left;gap:10px;min-width:0;border:none}
@@ -304,7 +304,7 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 .planner button.booking.dragging {z-index:2;pointer-events:none;min-height:0;contain:size;box-shadow:0 4px 14px #10295030;outline:2px solid var(--accent)}
 .plan-drag-tip {position:fixed;z-index:1000;background:var(--theme-primary,#175bda);color:white;box-shadow:0 4px 15px #0c1d3940;border-radius:7px;pointer-events:none;padding:7px 12px;font:600 13px/1.4 var(--dw-font)}
 .planner .is-compact .week-row {grid-auto-rows:minmax(52px,auto)}
-.planner .is-compact .week-row:has(.booking) {grid-auto-rows:minmax(67px,auto)}
+.planner .is-compact .week-row:has(.booking) {grid-auto-rows:minmax(78px,auto)}
 .is-compact .avatar {width:27px;height:27px;font-size:11px}
 .is-compact .person-label {gap:0}
 .planner .is-compact button.booking {margin:4px 4px 7px;padding-block:4px;gap:1px;line-height:1.15}
@@ -354,8 +354,7 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 .planner .person-hours {font-size:11px;font-variant-numeric:tabular-nums}
 .planner .day-slot.over-day {box-shadow:inset 0 -3px var(--danger);background-color:var(--theme-danger-soft,#fff0ec)}
 .planner .day-slot.has-booking svg {opacity:.7;width:13px;height:13px}
-.planner .week-row button.booking {margin-bottom:18px}
-.planner .is-compact .week-row button.booking {margin-bottom:13px}
+.planner .week-row button.booking {margin-bottom:24px}
 .planner .is-compact .day-slot.has-booking {padding:1px}
 .planner .is-compact .day-slot.has-booking svg {height:11px}
 .planner button.booking:is(.kind-compensation,.kind-school,.kind-military,.kind-sick,.kind-accident,.kind-training,.kind-publicDay) {background-image:repeating-linear-gradient(135deg,transparent,transparent 6px,#8393aa18 6px,#8393aa18 8px)}
@@ -440,18 +439,17 @@ dialog.planner input[type=checkbox] {width:16px;height:16px;margin:0;accent-colo
 @media(max-width:720px){
   .planner .capacity-default {grid-column:1/-1;padding:0;background:none}
   .planner .day-slot.has-booking svg {width:19px;height:19px}
-  .planner .week-row button.booking {margin-bottom:23px}
 }
 
 /* Share one day's height, including the same space for the add button as a
    single booking. A fourth entry scrolls inside the cell, never the row. */
 .booking-stack {
-  display:grid;contain:size;container-type:inline-size;min-width:0;min-height:0;z-index:1;margin-block:6px 18px;
+  display:grid;contain:size;container-type:inline-size;min-width:0;min-height:0;z-index:1;margin-block:6px 24px;
   grid-auto-rows:minmax(calc((100% - 4px)/3),1fr);gap:2px;overflow:auto;scrollbar-width:thin;
 }
-.is-compact .booking-stack {margin-block:4px 13px}
+.is-compact .booking-stack {margin-block:4px 24px}
 @media(max-width:720px){
-  .booking-stack {margin-block:5px 23px}
+  .booking-stack {margin-block:5px 24px}
 }
 .planner .week-row .booking-stack button.booking {
   min-height:0;margin-block:0;padding-block:0;gap:0 4px;border-radius:4px;line-height:1.1;

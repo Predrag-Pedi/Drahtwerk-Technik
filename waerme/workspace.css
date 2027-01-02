@@ -21,3 +21,24 @@
 @media screen and (max-width:400px){
  .suite-waermeberechnung main .heat-home-heading h1{font-size:clamp(22px,8vw,30px);overflow-wrap:anywhere}
 }
+
+@media screen {
+ .suite-waermeberechnung .heat-home-heading { flex-wrap:wrap; gap:12px; }
+ .suite-waermeberechnung .heat-home-heading>div { flex:1 1 285px; min-width:0; }
+ .suite-waermeberechnung main .heat-home-heading h1 { overflow-wrap:anywhere; font-size:clamp(22px,3vw,32px); }
+ .suite-waermeberechnung main :is(.suite-breadcrumb,.suite-kicker,.intro,.heat-overview span,.heat-collection-head p,.heat-storage-note,#heatEmpty p) {color:var(--theme-muted,#506780)}
+ .suite-waermeberechnung main :is(.heat-collection,.heat-overview>div) {background:var(--theme-panel,#fff);border-color:var(--theme-line,#d9e3ee)}
+ .suite-waermeberechnung main :is(.heat-overview strong,h1,h2,#heatEmpty h3,.heat-order,.heat-project-open strong) {color:var(--theme-text,#172b43)}
+ .suite-waermeberechnung main #heatEmpty {background:radial-gradient(ellipse at 50% 20%,var(--theme-raised,#edf4ff),transparent 70%)}
+ .suite-waermeberechnung .heat-overview>div {display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+ /* Keep the calculation form on its original paper palette in either theme. */
+ .suite-waermeberechnung #heatEditor {
+   color-scheme:light; --theme-text:#172b43; --theme-label:#244063; --theme-muted:#4d647e;
+   --theme-field:#fff; --theme-panel:#fff; --theme-inset:#f7f9fc; --theme-raised:#edf4ff;
+   --theme-line:#d3dfed; --theme-border:#b9cbe0; --theme-link:#2054ab; --theme-blue-soft:#edf4ff;
+ }
+}
+@media screen and (min-width:761px) and (max-width:1140px) {
+ .suite-waermeberechnung .heat-home-heading>div {flex-basis:100%}
+ .suite-waermeberechnung .heat-home-heading {justify-content:flex-start}
+}

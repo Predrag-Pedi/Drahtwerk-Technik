@@ -170,6 +170,8 @@
   .portal-page #submitDialog { width: 100%; }
   .portal-page .start-password { padding: 8px 12px; }
   .portal-page .ws-folder-picker label, .portal-page .ws-depth-heading label { min-width: 0; width: 100%; }
+  .portal-page .ws-folder-picker label { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); }
+  .portal-page .ws-folder-picker :is(select, button) { min-width: 0; width: 100%; }
   .portal-page .ws-actions { white-space: normal; }
   .portal-page .ws-actions button { margin-block: 4px; }
 }
