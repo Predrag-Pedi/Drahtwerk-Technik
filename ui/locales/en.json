@@ -6322,5 +6322,17 @@
   "Bitte Suchbegriff eingeben.": "Enter a search term.",
   "Nur für Firmenadministratoren.": "Company administrators only.",
   "bexio ist auf diesem Server noch nicht eingerichtet.": "bexio has not been configured on this server yet.",
-  "Ungültige Aktion.": "Invalid action."
+  "Ungültige Aktion.": "Invalid action.",
+  "Rundung prüfen": "Review rounding",
+  "SchaltBase inkl. MWST": "SchaltBase incl. VAT",
+  "bexio inkl. MWST": "bexio incl. VAT",
+  "SchaltBase netto": "SchaltBase net",
+  "bexio netto": "bexio net",
+  "SchaltBase MWST": "SchaltBase VAT",
+  "bexio MWST": "bexio VAT",
+  "5-Rappen-Rundung": "Rounding to CHF 0.05",
+  "Differenz": "Difference",
+  "Rundung bestätigen": "Confirm rounding",
+  "Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?": "Create the sales order in bexio for the rounded amount?",
+  "Der SchaltBase-Auftrag bleibt unverändert.": "The SchaltBase order will remain unchanged."
 }

@@ -104,7 +104,7 @@ function scheduleBexio(delay=50,attempt=0){
    const {status,quote,sale}=result;
    $('bexioHint')?.remove();
    if(!status||status==='paused'&&!quote)return;
-   const labels={draft:'Entwurf',order:'Verkaufsauftrag',queued:'In Bearbeitung',stopped:'In Bearbeitung',paused:'Pausiert',match:'Kontakt auswählen'};
+   const labels={draft:'Entwurf',order:'Verkaufsauftrag',queued:'In Bearbeitung',stopped:'In Bearbeitung',paused:'Pausiert',match:'Kontakt auswählen',rounding:'Rundung prüfen'};
    const link=document.createElement('a');
    link.id='bexioHint';link.href='portal.html?section=bexio';link.translate=false;
    link.textContent=['bexio',uiText(labels[status]||'Übertragung prüfen'),sale||quote].filter(Boolean).join(' · ');

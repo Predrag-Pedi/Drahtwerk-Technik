@@ -476,6 +476,10 @@
 #bexioSettings .bx-doc a { font-weight: 650; text-decoration: none; }
 #bexioSettings .bx-doc a:hover { text-decoration: underline; }
 #bexioSettings .bx-doc small, #bexioSettings .bx-doc span[translate] { display: block; font-size: .875rem; margin-top: 3px; }
+#bexioSettings .bx-amounts { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; background: var(--theme-page,#f3f7fc); padding: 14px 16px; margin-top: 12px; border-radius: 10px; }
+#bexioSettings .bx-amounts > div { flex: 1 1 150px; min-width: 0; }
+#bexioSettings .bx-amounts strong { display: block; font-variant-numeric: tabular-nums; }
+#bexioSettings .bx-amounts button { max-width: 100%; white-space: normal; }
 #bexioSettings .bx-search:not(:empty) { background: var(--theme-page,#f3f7fc); padding: 16px; margin-top: 14px; border-radius: 10px; }
 #bexioSettings .bx-search form { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 #bexioSettings .bx-search label { flex: 1 1 240px; }
@@ -486,6 +490,7 @@
 @media (max-width: 540px) {
   #bexioSettings .bx-doc, #bexioSettings .bx-fields { grid-template-columns: 1fr; gap: 9px; }
   #bexioSettings .bx-doc > div:last-child { text-align: left; }
+  #bexioSettings .bx-amounts button { width: 100%; }
   #bexioSettings .bx-line button, #bexioSettings .bx-actions button, #bexioSettings .bx-doc button { width: 100%; }
   #bexioSettings .bx-search { padding-inline: 10px; }
 }

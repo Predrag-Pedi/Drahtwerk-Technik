@@ -12,6 +12,7 @@ import {digest,token} from '../server/security.mjs';
 import {bexioSettings,bexioAPI} from '../server/bexio-api.mjs';
 import {bexioWorker,quoteBody} from '../server/bexio-sync.mjs';
 import {saleData} from '../server/bexio-queue.mjs';
+import {compareTotals} from '../server/bexio-rounding.mjs';
 import {quote,mockBexio} from './bexio-fixture.mjs';
 
 const env={SCHALTBASE_BEXIO_CLIENT_ID:'fixture',SCHALTBASE_BEXIO_CLIENT_SECRET:'fixture-secret',SCHALTBASE_DRIVE_KEY:randomBytes(32).toString('base64')};
@@ -232,6 +233,133 @@ test('external changes, incompatible tax rates and monetary differences block a 
  assert.equal(job().status,'conflict');
  assert.equal(q.positions[0].text,'Edited outside');
  assert.equal(f.orders.length,0);
+});
+
+test('rounding is a signed CHF adjustment to the nearest five Rappen, never a tolerance',()=>{
+ for(const [net,gross,actual,vat,delta] of [
+  [9854,10652,10650,'7.9817',-0.02],[9855,10653,10655,'7.9826','0.020000'],
+  [9856,10654,10655,'7.9834',0.01],[9862,10661,10660,'7.9882',-0.01],
+  [9855,10653,10655,'7.9826',0.01745]
+ ]){
+  const result=compareTotals({total_net:(net/100).toFixed(6),total:(actual/100).toFixed(6),
+   total_taxes:vat,taxs:[{percentage:'8.10',value:vat}],total_rounding_difference:delta},{net,gross,vat:8.1});
+  assert.deepEqual(result,{kind:'rounding',expected:gross,actual});
+ }
+ const data={net:9855,gross:10653,vat:8.1};
+ const doc={total_net:'98.55',total:'106.55',total_taxes:'7.9826',total_rounding_difference:0.02};
+ assert.equal(compareTotals({...doc,total:'106.530000',total_rounding_difference:0},data),null);
+ for(const bad of [
+  {total_net:'98.551'},{total_net:''},{total_taxes:'8.00'},{total_taxes:null},{total_taxes:'invalid'},
+  {taxs:[{percentage:'7.70',value:'7.9826'}]},{taxs:[{percentage:'8.10',value:'8.00'}]},
+  {total_rounding_difference:undefined},{total_rounding_difference:0},
+  {total_rounding_difference:-0.02},{total_rounding_difference:0.01},{total_rounding_difference:'0.02 CHF'},
+  {total:'106.54',total_rounding_difference:0.01},{total:'106.50',total_rounding_difference:-0.03},
+  {total:'106.5501'},{total:undefined}
+ ]){
+  const diff=compareTotals({...doc,...bad},data);
+  assert.ok(diff&&diff.kind!=='rounding',JSON.stringify(bad));
+ }
+});
+
+// Keep the existing mock's independent amounts, and model fields returned by
+// bexio for a CHF quotation and its converted order, including sub-cent VAT.
+function roundedResponses(settings,f){
+ const fields={total:'106.550000',total_taxes:'7.9826',total_rounding_difference:0.02};
+ settings.request=async(url,opts)=>{
+  const res=await f.fetch(url,opts);
+  if(!res.ok||!url.includes('/kb_offer'))return res;
+  const doc=await res.json();
+  const {sale,...amounts}=fields;
+  return Response.json({...doc,...amounts,...(url.endsWith('/order')?sale:{})},{status:res.status});
+ };
+ return fields;
+}
+async function pendingOrder(t){
+ const api=await setup(t);
+ const {settings,f,connect,save,tick,order,job,call}=api;
+ const fields=roundedResponses(settings,f),d=quote();
+ d.plants[0].parts[0].items[0].price=98.55;
+ await connect();
+ await save(d);await tick();
+ const draft=(await call()).jobs[0];
+ d.status='approved';
+ await save(d);await order(d);await tick();
+ const ref={id:d.id,ticket:job().ticket,expected:10653,actual:10655};
+ return {...api,draft,fields,d,ref};
+}
+
+test('CHF rounding requires individual consent for the pending order and reuses the linked quote on retry',async t=>{
+ const {f,call,tick,job,db,draft,d,ref,order}=await pendingOrder(t);
+ const amounts={kind:'rounding',expected:10653,actual:10655};
+ assert.equal(draft.status,'draft');
+ assert.deepEqual(draft.comparison,amounts);
+ assert.equal(job().status,'rounding');
+ assert.equal(f.orders.length,0);
+ const quoteId=job().quote,orderId=job().order_id;
+ // Existing installations retain their failed job, ids and original snapshot.
+ db.prepare("UPDATE bexio_jobs SET status='difference',comparison=NULL WHERE offer_id=?").run(d.id);
+ await call('retry',{id:d.id,ticket:ref.ticket});
+ await tick();
+ await tick(120000);
+ const current=(await call()).jobs[0];
+ assert.deepEqual(current.comparison,amounts);
+ assert.equal(current.status,'rounding');
+ assert.equal(current.ordered,1);
+ assert.equal(f.orders.length,0);
+ await call('confirm-rounding',ref,'admin',409);
+ ref.ticket=current.ticket;
+ await call('retry',ref,'admin',409);
+ await call('confirm-rounding',ref,'other',409);
+ await call('confirm-rounding',ref,'member',403);
+ await call('confirm-rounding',{...ref,actual:10654},'admin',409);
+ await call('confirm-rounding',{...ref,expected:10655},'admin',409);
+ await call('confirm-rounding',ref);
+ await call('confirm-rounding',ref,'admin',409);
+ await tick();await tick();
+ await order(d);await tick();
+ assert.equal(job().status,'order');
+ assert.equal(job().quote,quoteId);
+ assert.equal(job().order_id,orderId);
+ assert.deepEqual((await call()).jobs[0].comparison,amounts);
+ assert.equal(f.quotes.size,1);
+ assert.equal(f.orders.length,1);
+ assert.equal(f.calls.filter(c=>c.path.endsWith('/order')).length,1);
+ assert.equal(db.prepare("SELECT actor FROM audit WHERE action='bexio.rounding.confirmed'").get().actor,'admin');
+ assert.equal(saleData(d).gross,10653);
+});
+
+test('approval rechecks VAT, prices and the recorded adjustment before conversion',async t=>{
+ for(const [name,change,reason] of [
+  ['VAT amount',(_,fields)=>fields.total_taxes='8.00','difference'],
+  ['VAT rate',q=>q.positions[0].tax_value='7.70','difference'],
+  ['net',(_,fields)=>fields.total_net='98.56','difference'],
+  ['sub-cent price',q=>q.positions[0].unit_price='98.551','difference'],
+  ['quantity',q=>q.positions[0].amount='2.0','conflict'],
+  ['missing adjustment',(_,fields)=>delete fields.total_rounding_difference,'difference'],
+  ['changed gross',(_,fields)=>fields.total='106.53','conflict'],
+  ['different quote number',q=>q.document_nr='AN-99999','rounding']
+ ])await t.test(name,async t=>{
+  const {call,tick,f,job,ref,fields}=await pendingOrder(t);
+  await call('confirm-rounding',ref);
+  change(f.quotes.get(job().quote),fields);
+  await tick();
+  assert.equal(job().status,reason);
+  assert.equal(f.orders.length,0);
+  assert.equal(f.calls.some(c=>c.path.endsWith('/order')),false);
+  await call('confirm-rounding',ref,'admin',409);
+ });
+});
+
+test('a returned order with another total requires manual review and cannot be sent twice',async t=>{
+ const {call,tick,f,job,ref,fields}=await pendingOrder(t);
+ fields.sale={total:'106.50'};
+ await call('confirm-rounding',ref);
+ await tick();
+ assert.equal(job().status,'verify');
+ assert.ok(job().sale);
+ for(const action of ['retry','confirm-rounding'])await call(action,{...ref,ticket:job().ticket},'admin',409);
+ await tick(150000);
+ assert.equal(f.orders.length,1);
 });
 
 test('uncertain writes never auto-repeat on another save, retry or restart',async t=>{

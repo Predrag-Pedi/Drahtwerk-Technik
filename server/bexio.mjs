@@ -34,9 +34,14 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   const jobs=db.prepare(`SELECT offer_id AS id,number,status,quote_nr AS quote,sale_nr AS sale,updated,
     COALESCE(json_extract(payload,'$.name'),(SELECT json_extract(r.data,'$.customer') FROM records r
      WHERE r.company_id=bexio_jobs.company_id AND r.area='orders' AND r.id=bexio_jobs.order_id)) AS customer,
-    order_id IS NOT NULL AS ordered, ticket
+    order_id IS NOT NULL AS ordered, ticket, comparison
    FROM bexio_jobs WHERE company_id=? AND status!='paused'
    ORDER BY (status IN ('draft','order')) ASC, updated DESC LIMIT 100`).all(c);
+  for(const j of jobs){
+   if(!j.comparison||j.status==='queued'){delete j.comparison;continue;}
+   const {kind,expected,actual}=JSON.parse(j.comparison);
+   j.comparison={kind,expected,actual};
+  }
   return {connected:true,name:link.name,mode,rates,tax:tax.id,authError:!!link.auth_error,jobs};
  }
  function needsAttention(c){
@@ -85,7 +90,7 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
   if(action==='/disconnect'){
    api.invalidate(c);
    db.prepare('UPDATE bexio_connections SET secret=NULL,generation=?,auth_error=0 WHERE company_id=?').run(randomUUID(),c);
-   db.prepare(`UPDATE bexio_jobs SET due=NULL,ticket=?,payload=NULL,status=CASE
+   db.prepare(`UPDATE bexio_jobs SET due=NULL,ticket=?,payload=NULL,comparison=NULL,status=CASE
     WHEN sending IS NOT NULL OR status='verify' THEN 'verify' ELSE 'paused' END
     WHERE company_id=? AND sale IS NULL`).run(randomUUID(),c);
    audit(db,s.user.id,c,'bexio.disconnected');
@@ -108,10 +113,26 @@ export function bexioService({db,clock,settings,origin,body,json,requireArea,fre
    return j;
   }
   const j=current();
+  if(action==='/confirm-rounding'){
+   const comparison=j.comparison&&JSON.parse(j.comparison);
+   if(j.status!=='rounding'||!j.order_id||!j.quote||!j.snapshot||!comparison?.proof||
+      comparison.kind!=='rounding'||comparison.expected!==b.expected||comparison.actual!==b.actual)
+    fail(409,'Die Übertragung hat sich geändert. Bitte aktualisieren.');
+   db.exec('BEGIN IMMEDIATE');
+   try{
+    const result=db.prepare(`UPDATE bexio_jobs SET due=?,ticket=?,status='queued',comparison=?
+     WHERE company_id=? AND offer_id=? AND ticket=? AND status='rounding' AND sale IS NULL AND sending IS NULL`)
+     .run(clock(),randomUUID(),JSON.stringify({...comparison,confirmed:true}),c,id,j.ticket);
+    if(!result.changes)fail(409,'Die Übertragung hat sich geändert. Bitte aktualisieren.');
+    audit(db,s.user.id,c,'bexio.rounding.confirmed',id);
+    db.exec('COMMIT');
+   }catch(e){db.exec('ROLLBACK');throw e;}
+   return json(res,status(c));
+  }
   if(action==='/retry'){
    if(!['difference','network','limit','rights','tax','rejected','conflict'].includes(j.status))
     fail(409,'Dieser Vorgang kann nicht erneut gestartet werden.');
-   db.prepare("UPDATE bexio_jobs SET due=?,ticket=?,status='queued' WHERE company_id=? AND offer_id=?").run(clock(),randomUUID(),c,id);
+   db.prepare("UPDATE bexio_jobs SET due=?,ticket=?,status='queued',comparison=NULL WHERE company_id=? AND offer_id=?").run(clock(),randomUUID(),c,id);
    return json(res,status(c));
   }
   if(j.status!=='match')fail(409,'Die Kundenzuordnung ist nicht mehr offen.');

@@ -1,12 +1,13 @@
 import {api} from './client.mjs';
 import {icon} from './tool-icons.mjs';
-import {confirmMessage} from '../ui/locale-text.mjs';
+import {confirmMessage,uiText} from '../ui/locale-text.mjs';
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const path='/company/bexio';
 const post=(action,body={})=>api(path+'/'+action,{method:'POST',body});
 const messages={
  draft:'Entwurf', order:'Verkaufsauftrag', queued:'In Bearbeitung', match:'Kontakt fehlt',
+ rounding:'Rundung prüfen',
  difference:'Beträge oder Positionen weichen ab. Bitte beide Offerten vergleichen.',
  conflict:'Die Offerte wurde in bexio geändert oder abgeschlossen. Bitte beide Offerten vergleichen.',
  tax:'Der MWST-Satz passt nicht zur Offerte. Bitte die Einstellungen prüfen.',
@@ -21,6 +22,21 @@ const retryable=['difference','network','limit','rights','tax','rejected','confl
 const badge=(text,style='')=>`<span class="badge ${style}">${text}</span>`;
 const btn=(id,text,primary=false)=>`<button type="button" data-bx="${id}" class="${primary?'primary':''}">${text}</button>`;
 const mark=name=>`<span class="bx-icon">${icon(name)}</span>`;
+const money=value=>'CHF '+(value/100).toLocaleString('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+function amounts(j){
+ const {expected,actual,kind}=j.comparison||{};
+ if(!Number.isSafeInteger(expected)||!Number.isSafeInteger(actual))return '';
+ const rounding=kind==='rounding';
+ const labels=kind==='net'?['SchaltBase netto','bexio netto']:kind==='vat'?['SchaltBase MWST','bexio MWST']:
+  ['SchaltBase inkl. MWST','bexio inkl. MWST'];
+ const item=(label,value)=>`<div><small class="muted">${label}</small><strong translate="no">${value}</strong></div>`;
+ const delta=actual-expected;
+ return `<div class="bx-amounts">
+  ${item(labels[0],money(expected))}${item(labels[1],money(actual))}
+  ${item(rounding?'5-Rappen-Rundung':'Differenz',(delta>0?'+':delta<0?'−':'')+money(Math.abs(delta)))}
+  ${rounding&&j.status==='rounding'?btn('confirm-rounding','Rundung bestätigen',true):''}
+ </div>`;
+}
 function fields({mode,tax,rates}){
  const standard=rates.filter(t=>t.rate===8.1);
  const selected=tax??(standard.find(t=>t.code==='UN81')||(standard.length===1?standard[0]:null))?.id;
@@ -39,7 +55,7 @@ function processSteps(){
  </div><p class="muted">Bestehende Offerten bleiben beim Verbinden unverändert. SchaltBase erstellt keine Rechnungen und versendet keine E-Mails.</p>`;
 }
 function jobRow(j,i){
- const done=['draft','order'].includes(j.status),pending=['stopped','queued'].includes(j.status);
+ const done=['draft','order'].includes(j.status),pending=['stopped','queued','rounding'].includes(j.status);
  const text=messages[j.status]||messages.invalid;
  const task=j.status==='match'?btn('find','Kontakt auswählen',true):retryable.includes(j.status)?btn('retry','Erneut prüfen'):'';
  return `<article data-row="${i}"><div class="bx-doc">
@@ -50,7 +66,7 @@ function jobRow(j,i){
   ${!done&&!pending&&j.status!=='match'?`<small>${text}</small>`:''}
   ${j.ordered&&!j.sale?'<small>Auftrag ausstehend</small>':''}</div>
   <div>${task||`<small class="muted">${new Date(j.updated).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}</small>`}</div>
- </div><div class="bx-search"></div></article>`;
+ </div>${amounts(j)}<div class="bx-search"></div></article>`;
 }
 function connected(data){
  return `<section class="card"><div class="bx-line"><div class="bx-actions">${mark('check')}<h2 translate="no">${esc(data.name)}</h2>
@@ -111,6 +127,15 @@ export function mountBexio(root){
    else if(row){
     const j=data.jobs[Number(row.dataset.row)],target=row.querySelector('.bx-search');
     const ref={id:j.id,ticket:j.ticket};
+    if(action==='confirm-rounding'){
+     const {expected,actual}=j.comparison;
+     if(!confirmMessage([uiText('Verkaufsauftrag in bexio zum gerundeten Betrag erstellen?'),
+      [j.number,j.quote].join(' → '),'',
+      uiText('SchaltBase inkl. MWST')+'   '+money(expected),
+      uiText('bexio inkl. MWST')+'   '+money(actual),'',
+      uiText('Der SchaltBase-Auftrag bleibt unverändert.')].join('\n')))return;
+     Object.assign(ref,{expected,actual});
+    }
     if(action==='find'){
      target.innerHTML=`<form data-form="search"><label>Kontakt in bexio suchen<input required name="term" maxlength="150" value="${esc(j.customer)}"></label><button class="primary">Suchen</button>${btn('cancel','Abbrechen')}</form><div aria-live="polite"></div>`;
      target.querySelector('input').select();
