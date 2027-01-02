@@ -3,11 +3,13 @@ import {offerItemName} from './sbr.mjs?v=20261111-8';
 import {visibleInTotals,description,money} from './core.mjs?v=20261111-16';
 import {documentData,documentName,documentTitle,localDate} from './document-data.mjs';
 import {companyProfile,addressLines} from '../platform/client.mjs';
+import {pockets} from '../platform/delivery-model.mjs';
 import {safeLogo} from '../platform/branding.mjs';
 import {imagePdf} from './image-pdf.mjs?v=20261111-4';
 
 const ink='#182d43',slate='#485d70',line='#ced7df',tint='#f1f5f8';
 const L=38,R=557,W=R-L,limit=772;
+const mm=72/25.4;
 export const a4=[595.28,841.89];
 
 // Lay out in points first, so the browser canvas and the server's searchable
@@ -23,10 +25,11 @@ export async function renderOfferPages(d,mode='plant',env={}){
  }
  return businessPages(d,data,env);
 }
+const deliveryRecipient=r=>[r.customer,r.contact,r.recipientAddress?r.location:r.customerAddress].filter(Boolean);
 export function renderDeliveryPages(r,env={}){
  const d={...r,documentType:'delivery'};
  return businessPages(d,{
-  title:documentTitle(d),recipient:[r.customer,r.contact,r.customerAddress].filter(Boolean),
+  title:documentTitle(d),recipient:deliveryRecipient(r),
   facts:[['Lieferdatum',localDate(r.date)],['Auftrag',r.orderNumber],['Referenz',r.reference]].filter(([,v])=>v)
  },env);
 }
@@ -37,22 +40,9 @@ export function renderReportPages(r,env={}){
   facts:[['Einsatzdatum',localDate(r.date)],['Auftrag',r.orderNumber],['Kundennummer',r.customerNumber],['Verantwortlich',r.employee]].filter(([,v])=>v)
  },env);
 }
-async function businessPages(d,data,env){
- const report=d.documentType==='report'||d.documentType==='delivery';
- const {title,facts,recipient,detail,pricing}=data;
- const mode=data.mode;
- const brand=env.profile||companyProfile(),src=safeLogo(brand.logo);
- const layout=layoutFor(brand),blue=layout.inkAccent,family=await printFont(layout,env);
- const signature=env.signature?await env.loadImage(env.signature):null;
- const stamp=env.stamp?await env.loadImage(env.stamp):null;
- if(env.leader)facts.push(['Projektleitung',env.leader]);
- const logo=!src?null:await (env.loadImage?env.loadImage(src):new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Firmenlogo konnte nicht geladen werden.'));img.src=src;
- }));
- const create=env.createCanvas||(()=>document.createElement('canvas'));
- const measure=create().getContext('2d'),pages=[];
+function textMetrics(create,family){
+ const measure=create().getContext('2d');
  const font=(size,bold)=>`${bold?'bold ':''}${size}px ${family(bold)}`;
- let page,y,columns=false,repeat=null;
  function width(value,size,bold){measure.font=font(size,bold);return measure.measureText(String(value)).width;}
  function wrap(value,w,size=10,bold=false){
   const result=[];
@@ -75,6 +65,35 @@ async function businessPages(d,data,env){
   }
   return result;
  }
+ return {font,width,wrap};
+}
+// Keep the complete block inside the pouch window, even when a name wraps.
+function parcelAddress(recipient,box,wrap){
+ const w=box.width*mm;
+ for(let size=12;size>=8;size-=.5){
+  const rows=recipient.flatMap((s,i)=>wrap(s,w,size,i===0).map(v=>({v,bold:i===0})));
+  const step=size*1.23,h=rows.length*step;
+  if(h<=box.height*mm)return {rows,step,size,w,x:box.x*mm,top:box.y*mm+(box.height*mm-h)/2};
+ }
+}
+export function parcelAddressFits(note,create,family){
+ return !!parcelAddress(deliveryRecipient(note),pockets[note.format].address,textMetrics(create,family).wrap);
+}
+async function businessPages(d,data,env){
+ const report=d.documentType==='report'||d.documentType==='delivery';
+ const {title,facts,recipient,detail,pricing}=data;
+ const mode=data.mode;
+ const brand=env.profile||companyProfile(),src=safeLogo(brand.logo);
+ const layout=layoutFor(brand),blue=layout.inkAccent,family=await printFont(layout,env);
+ const signature=env.signature?await env.loadImage(env.signature):null;
+ const stamp=env.stamp?await env.loadImage(env.stamp):null;
+ if(env.leader)facts.push(['Projektleitung',env.leader]);
+ const logo=!src?null:await (env.loadImage?env.loadImage(src):new Promise((resolve,reject)=>{
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Firmenlogo konnte nicht geladen werden.'));img.src=src;
+ }));
+ const create=env.createCanvas||(()=>document.createElement('canvas'));
+ const {font,width,wrap}=textMetrics(create,family),pages=[];
+ let page,y,columns=false,repeat=null;
  function text(value,x,top,size=10,bold=false,color=ink,right=false,max=W){
   const s=String(value??'');if(!s)return;
   const measured=width(s,size,bold);
@@ -97,10 +116,43 @@ async function businessPages(d,data,env){
  const headerNumber=d.number&&width(title,10,true)>237?
   wrap((d.documentType==='order'?'Auftrag':documentName(d))+' '+d.number,237,9):[];
  if(headerNumber.length>32)throw Error('Dokumentnummer ist zu lang.');
+ // A4 in millimetres. Keep all contents of a parcel below the first fold.
+ const pocket=d.documentType==='delivery'&&pockets[d.format]?.folds.length?pockets[d.format]:null;
+ function marks(){
+  for(const fold of pocket.folds){
+   for(const x of [5*mm,a4[0]-11*mm])rect(x,fold*mm-.35,6*mm,.7,slate);
+  }
+  if(pocket.vertical)for(const top of [5*mm,a4[1]-11*mm])rect(pocket.vertical*mm-.35,top,.7,6*mm,slate);
+ }
+ function parcel(){
+  const bottom=pocket.folds[0]*mm;
+  const address=parcelAddress(recipient,pocket.address,wrap);
+  if(!address)throw Error('Die Lieferadresse ist zu lang für das Sichtfenster.');
+  // Turn only the C6 front panel. Once folded, the sheet turns clockwise.
+  if(pocket.vertical)page.push(ctx=>{ctx.save();ctx.translate(0,bottom);ctx.rotate(-Math.PI/2);});
+  let senderY=30;
+  if(logo){
+   const lw=logo.naturalWidth||logo.width,lh=logo.naturalHeight||logo.height,fit=Math.min(142/lw,38/lh);
+   page.push(ctx=>ctx.drawImage(logo,L,30,lw*fit,lh*fit));
+   senderY+=lh*fit+10;
+  }
+  text('ABSENDER',L,senderY,7.5,true,slate);
+  text(brand.name,L,senderY+12,9.5,true,ink,false,220);
+  text([brand.street,[brand.postcode,brand.city].filter(Boolean).join(' '),brand.country].filter(Boolean).join(' · '),L,senderY+26,8,false,slate,false,220);
+  const {rows,x,top,step,size,w}=address;
+  rows.forEach(({v,bold},i)=>text(v,x,top+i*step,size,bold,ink,false,w));
+  if(pocket.vertical)page.push(ctx=>ctx.restore());
+  y=bottom+20;
+  rule(y);rect(L,y-1,76,2,layout.accent);y+=14;
+ }
  function start(){
   if(pages.length>=(env.maxPages||160))throw Error('Das Dokument hat zu viele Seiten. Bitte die Positionen aufteilen.');
   page=[];pages.push(page);
   const first=pages.length===1;
+  if(pocket){
+   marks();
+   if(first){parcel();return;}
+  }
   const right=layout.logoSide==='right',top=first?25:19;
   const h=first?layout.logoSize:30;
   let brandX=right?R:L;
@@ -167,6 +219,10 @@ async function businessPages(d,data,env){
  }
  start();
  // Recipient on the left. Dates and identifiers are kept separate from the object address.
+ if(pocket){
+  paragraph(title,18,true,ink,4);
+  for(const [key,value] of facts)paragraph(key+'  ·  '+value,9,false,slate,2);
+ }else{
  if(brand.street){
   text([brand.name,brand.street,[brand.postcode,brand.city].filter(Boolean).join(' ')].filter(Boolean).join('  ·  '),L,y,7.2,false,slate,false,258);
   y+=14;
@@ -181,6 +237,7 @@ async function businessPages(d,data,env){
   y+=14;
  }
  y+=18;ensure(78);paragraph(headerNumber.length?documentName(d):title,20,true,ink,2);
+ }
  if(env.archive&&(d.draft||d.documentType!=='order'&&d.status!=='approved'))
   paragraph(d.status==='cancelled'?'STORNIERT':'ENTWURF',10,true,slate,5);
  paragraph(d.project,12,true,blue,3);

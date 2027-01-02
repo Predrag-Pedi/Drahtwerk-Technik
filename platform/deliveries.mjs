@@ -1,13 +1,11 @@
 import {api} from './client.mjs';
-import {swissDay} from './model.mjs';
 import {makeSignature} from './signature-pad.mjs';
-import {deliveryProgress,deliverySummary} from './delivery-model.mjs';
-import {leaderText} from './project-leader-picker.mjs';
+import {deliverySummary,receiptLabel,receiptText,needsSignature,pockets} from './delivery-model.mjs';
 import {icon} from './tool-icons.mjs';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=value=>value.split('-').reverse().join('.');
-const base=id=>'/company/orders/'+encodeURIComponent(id)+'/deliveries';
+const base=id=>id?'/company/orders/'+encodeURIComponent(id)+'/deliveries':'/company/deliveries';
 const eventQuery=id=>id?'?event='+encodeURIComponent(id):'';
 const label=p=>`<span class="dispatch-name" translate="no">${esc(p.name)||'<span data-ui-text>Anlage</span>'}${p.typeNumber?`<small>${esc(p.typeNumber)}</small>`:''}</span>`;
 const signedAt=s=>new Date(s.signedAt).toLocaleString('de-CH',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'});
@@ -59,49 +57,22 @@ function modal(){
 }
 
 export async function createDelivery(order,onChange){
- const series=await api('/company/numbering/delivery',{timeoutMs:15000});
- if(series.choose&&!series.leaders.length)throw Error('Kein passender Projektleiter. Bitte die Nummern unter «Mitarbeitende» prüfen.');
- const {delivered,total,count}=deliveryProgress(order);
- const ui=modal(),{show,find,run}=ui;
- show(`<span translate="no">${esc(order.number)} · ${esc(order.project)}</span>`,'Lieferung erstellen',`
-   <div class="dispatch-fields"><label>Lieferdatum<input type="date" name="date" required value="${esc(order.deliveryDate||swissDay())}"></label>
-   ${series.choose?`<label>Projektleiter<select name="leaderId" required><option value="">Bitte auswählen …</option>${series.leaders.map(l=>`<option translate="no" value="${esc(l.id)}">${esc(leaderText(l))}</option>`).join('')}</select></label>`:''}
-   <label class="dispatch-wide">Lieferadresse<textarea rows="2" maxlength="1000" name="location" translate="no">${esc(order.address||order.recipientAddress)}</textarea></label></div>
-   <div class="dispatch-sub"><h3>Anlagen auswählen</h3><label><input type="checkbox" data-all>Alle offenen</label></div>
-   <div class="dispatch-choices">${order.plants.map(p=>`<label class="dispatch-plant">
-    <input name="plants" type="checkbox" value="${esc(p.id)}" ${delivered.has(p.id)?'disabled':''}>${label(p)}
-    ${delivered.has(p.id)?'<small>Bereits geliefert</small>':''}</label>`).join('')}</div>
-   <label>Bemerkung auf dem Lieferschein (optional)<textarea name="notes" maxlength="2000" rows="2"></textarea></label>`,
-   `<span class="dispatch-count" aria-live="polite"><b>0</b> <span>von</span> ${total-count} <span>ausgewählt</span></span>
-    <button class="dispatch-primary" type="submit" disabled>${icon('file')}Lieferschein erstellen</button>`);
- const form=find('form'),boxes=[...form.querySelectorAll('[name=plants]:enabled')],all=find('[data-all]');
- const selected=()=>boxes.filter(b=>b.checked).map(b=>b.value);
- const update=()=>{
-  const n=selected().length;
-  all.checked=n===boxes.length;all.indeterminate=!!n&&!all.checked;
-  find('.dispatch-count b').textContent=n;
-  find('[type=submit]').disabled=!n;
- };
- all.onchange=()=>boxes.forEach(b=>b.checked=all.checked);
- form.onchange=update;
- form.onsubmit=e=>{
-  e.preventDefault();
-  const data=new FormData(form);
-  const body={revision:order._revision,plantIds:selected(),date:data.get('date'),location:data.get('location'),notes:data.get('notes'),leaderId:data.get('leaderId')||''};
-  run(async()=>{
-   const result=await api(base(order.id),{method:'POST',body});
-   onChange(result);
-   display(ui,order.id,result,onChange,'',true);
-  });
- };
+ const {editDelivery}=await import('./delivery-form.mjs');
+ return editDelivery(order,{modal,display,onChange,esc,label,base});
 }
 
-async function download(url,number){
- const {pdf}=await api(url,{timeoutMs:60000});
- const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(pdf):Uint8Array.from(atob(pdf),c=>c.charCodeAt(0));
+export async function outputDelivery(orderId,id,number,print=false,eventId=''){
+ const url=base(orderId)+'/'+encodeURIComponent(id)+(print?'/print':'/pdf')+eventQuery(eventId);
+ const result=await api(url,{timeoutMs:60000});
+ const title='Lieferschein '+number.replace(/[^\p{L}\p{N} ._-]/gu,'_');
+ if(print){
+  const {printImages}=await import('./print-pages.mjs');
+  return printImages(result.pages,title);
+ }
+ const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(result.pdf):Uint8Array.from(atob(result.pdf),c=>c.charCodeAt(0));
  const anchor=document.createElement('a');
  anchor.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
- anchor.download='Lieferschein '+number.replace(/[^\p{L}\p{N} ._-]/gu,'_')+'.pdf';
+ anchor.download=title+'.pdf';
  anchor.click();
  setTimeout(()=>URL.revokeObjectURL(anchor.href),60000);
 }
@@ -115,27 +86,34 @@ export async function openDelivery(orderId,id,onChange,eventId='',expectedRevisi
 function display(ui,orderId,result,onChange,eventId,created=false,signing=false){
  const {find,show,run}=ui,{note,revision,canSign}=result,s=note.signature;
  const url=base(orderId)+'/'+encodeURIComponent(note.id),query=eventQuery(eventId);
- const receipt=`<div class="dispatch-receipt"><b>Ich bestätige den Empfang der oben aufgeführten Anlagen.</b>
+ const pocket=pockets[note.format];
+ const receipt=`<div class="dispatch-receipt"><b>${receiptText(note)}</b>
    <div class="dispatch-fields"><label>Name des Kunden<input name="signer" autocomplete="off" maxlength="200" required></label>
    <label>Ort<input name="place" maxlength="200" required></label></div>
    <div class="dispatch-sub"><h3>Kundenunterschrift</h3><div>
     <button type="button" data-undo>Rückgängig</button><button type="button" data-clear>Löschen</button></div></div>
    <canvas aria-label="Kundenunterschrift"></canvas>
    <small>Nach dem Speichern bleibt der unterschriebene Lieferschein unverändert.</small></div>`;
- show(`<span translate="no">${esc(note.orderNumber)} · ${esc(note.project)}</span>`,`<span>Lieferschein</span> <span translate="no">${esc(note.number)}</span>`,`
+ show(orderId?`<span translate="no">${esc(note.orderNumber)} · ${esc(note.project)}</span>`:'Ohne Auftrag',`<span>Lieferschein</span> <span translate="no">${esc(note.number)}</span>`,`
   ${created?`<div class="dispatch-success" role="status">${icon('check')}Lieferschein erstellt</div>`:''}
-  <div class="dispatch-sub"><strong translate="no">${esc(note.customer)}</strong><time>${day(note.date)}</time></div>
-  ${note.contact?`<p translate="no">${esc(note.contact)}</p>`:''}
+  <div class="dispatch-sub"><strong translate="no">${esc(note.customer||note.contact)}</strong><time>${day(note.date)}</time></div>
+  ${note.customer&&note.contact?`<p translate="no">${esc(note.contact)}</p>`:''}
   ${note.location?`<p translate="no">${esc(note.location)}</p>`:''}
-  <h3>Gelieferte Anlagen</h3>
-  <div class="dispatch-choices">${note.plants.map((p,i)=>`<div class="dispatch-plant"><small>${i+1}</small>${label(p)}</div>`).join('')}</div>
+  ${note.reference?`<small><span>Referenz</span> · <span translate="no">${esc(note.reference)}</span></small>`:''}
+  ${note.plants.length?`<h3>Gelieferte Anlagen</h3>
+  <div class="dispatch-choices">${note.plants.map((p,i)=>`<div class="dispatch-plant"><small>${i+1}</small>${label(p)}</div>`).join('')}</div>`:''}
+  ${note.items?.length?`<h3>Gelieferte Positionen</h3>
+  <div class="dispatch-choices">${note.items.map((p,i)=>`<div class="dispatch-plant" translate="no"><small>${note.plants.length+i+1}</small><span class="dispatch-name">${esc(p.description)}</span><b>${p.quantity.toLocaleString('de-CH')} ${esc(p.unit)}</b></div>`).join('')}</div>`:''}
   ${note.notes?`<p translate="no">${esc(note.notes)}</p>`:''}
+  ${pocket?.hint&&!signing?`<div class="slip-fold-hint"><strong translate="no">${pocket.name}</strong><small>A4 mit 100 % Grösse drucken.</small><small>${pocket.hint}</small></div>`:''}
   ${signing?receipt:s?`<div class="dispatch-success">${icon('check')}<div><b>Unterschrieben</b>
-    <small translate="no">${esc(s.name)} · ${esc(s.place)} · ${esc(signedAt(s))}</small></div></div>`:'<small class="dispatch-pending">Unterschrift ausstehend</small>'}`,
+    <small translate="no">${esc(s.name)} · ${esc(s.place)} · ${esc(signedAt(s))}</small></div></div>`:`<small class="${needsSignature(note)?'dispatch-pending':''}">${receiptLabel(note)}</small>`}`,
   signing?`<button type="button" data-back>Abbrechen</button><button type="submit" class="dispatch-primary">${icon('check')}Unterschrift speichern</button>`:
-  `<button type="button" data-pdf>${icon('file')}PDF herunterladen</button>${canSign?`<button type="button" data-sign class="dispatch-primary">${icon('pen')}Unterschreiben</button>`:'<button type="button" class="dispatch-primary" data-dismiss>Schliessen</button>'}`);
+  `<button type="button" data-pdf>${icon('file')}PDF herunterladen</button><button type="button" data-print class="${canSign?'':'dispatch-primary'}">${icon('printer')}Drucken</button>
+   ${canSign?`<button type="button" data-sign class="dispatch-primary">${icon('pen')}Unterschreiben</button>`:''}`);
  if(!signing){
-  find('[data-pdf]').onclick=()=>run(()=>download(url+'/pdf'+query,note.number));
+  find('[data-pdf]').onclick=()=>run(()=>outputDelivery(orderId,note.id,note.number,false,eventId));
+  find('[data-print]').onclick=()=>run(()=>outputDelivery(orderId,note.id,note.number,true,eventId));
   if(canSign)find('[data-sign]').onclick=()=>display(ui,orderId,result,onChange,eventId,false,true);
   return;
  }
@@ -158,7 +136,7 @@ export async function bookingDeliveries(root,event,state){
   root.innerHTML=notes.length?`<h3>Lieferscheine</h3>${notes.map(n=>`<button class="dispatch-link" type="button" data-id="${esc(n.id)}">
    ${icon('file')}<b translate="no">${esc(n.number)}</b><time>${day(n.date)}</time>
    <span class="dispatch-names" translate="no">${esc(n.plantNames.join(' · '))}</span>
-   <span class="${n.signed?'dispatch-signed':'dispatch-pending'}">${n.signed?'Unterschrieben':'Unterschrift ausstehend'}</span></button>`).join('')}<div role="alert"></div>`:'';
+   <span class="${n.signed?'dispatch-signed':needsSignature(n)?'dispatch-pending':''}">${receiptLabel(n)}</span></button>`).join('')}<div role="alert"></div>`:'';
   for(const btn of root.querySelectorAll('button'))btn.onclick=async()=>{
    btn.disabled=true;
    try{
@@ -176,5 +154,5 @@ export async function bookingDeliveries(root,event,state){
  };
  const {notes}=await api(base(event.orderId)+query,{timeoutMs:15000});
  // Keep all partial deliveries accessible, with the planned date first.
- render(notes.sort((a,b)=>Number(b.date===event.start)-Number(a.date===event.start)||Number(a.signed)-Number(b.signed)));
+ render(notes.sort((a,b)=>Number(b.date===event.start)-Number(a.date===event.start)||Number(needsSignature(b))-Number(needsSignature(a))));
 }

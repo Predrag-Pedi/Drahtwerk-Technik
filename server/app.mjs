@@ -72,7 +72,9 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
   const grant=dev&&!management?support.context(s,u):null;
   const company=dev?(management?managementCompany:grant?.company||developerWorkspace(db,u)):user.company_id?object(db,'companies',user.company_id):null;
   const p=licence(db,company);
-  return {...s,user:u,company,plan:p,permissions:grant?.permissions||permissionsFor(u,company,p),management:dev&&management,managementCompany,touch,support:grant,supportInfo:grant?support.describe(grant.request,u):null};
+  // Delivery slips are another view of the orders tool, including its licence and support scope.
+  const rights=grant?.permissions||permissionsFor(u,company,p);
+  return {...s,user:u,company,plan:p,permissions:{...rights,deliveries:rights.orders},management:dev&&management,managementCompany,touch,support:grant,supportInfo:grant?support.describe(grant.request,u):null};
  }
  function freshSession(req,previous){const current=session(req,{management:previous.management,touch:previous.touch});if(!current||current.user.mustChangePassword)fail(401,'Bitte erneut anmelden.');if(current.user.id!==previous.user.id||current.company?.id!==previous.company?.id||current.support?.request.id!==previous.support?.request.id)fail(409,'Anmeldung oder Betrieb wurde gewechselt. Bitte neu laden.');return current;}
  function requireRole(s,...roles){if(!roles.includes(s.user.role))fail(403,'Keine Berechtigung für diese Aktion.');}
@@ -139,7 +141,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if((path.startsWith('/api/records/')||path.startsWith('/api/company'))&&(req.headers['x-company-id']!==(s.company?.id||'')||req.headers['x-user-id']!==s.user.id))fail(409,'Anmeldung oder Betrieb wurde in einem anderen Fenster gewechselt. Bitte neu laden.');
     if(s.user.mustChangePassword)fail(403,'Bitte zuerst das Startpasswort ändern.');
     if(path.startsWith('/api/support/')){await support.handle({req,res,path,method,s,body,json,freshSession});return;}
-    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|filing|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
+    if(path.startsWith('/api/records/')||path.startsWith('/api/company/workshop/')||path.startsWith('/api/company/catalog')||path.startsWith('/api/company/inventory')||/^\/api\/company\/(recycle|edition|orders|deliveries|document-settings|offer-number|numbering|project-view|workspace|planning|document-mail|filing|changes)(?:\/|$)/.test(path)||path.startsWith('/api/workshop-files/')){
      if(s.user.role==='developer'&&!path.startsWith('/api/workshop-files/')&&(req.headers['x-support-id']||'')!==(s.support?.request.id||''))fail(409,'Der Supportzugriff wurde gewechselt oder beendet. Bitte neu laden.');
      res.once('finish',()=>{if(res.statusCode>=200&&res.statusCode<300)support.recordAccess(s,path,method);});
     }
@@ -272,7 +274,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
     if(path.startsWith('/api/company/filing'))return await filing.handle({req,res,path,method,s});
     if(path==='/api/company/document-mail/report')return await reportOutput({db,s,req,res,method,body,json,requireArea,freshSession});
     if(path==='/api/company/document-mail/pdf')return await handleDocumentPreview({req,res,method,s});
-    if(/^\/api\/company\/(orders|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
+    if(/^\/api\/company\/(orders|deliveries|document-settings|offer-number|numbering)(?:\/|$)/.test(path)){await handleDocuments({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/workshop/')||path.startsWith('/api/workshop-files/')){if(await handleWorkshop({req,res,path,method,s}))return;}
     if(/^\/api\/company\/planning(?:\/|$)/.test(path)){await handlePlanning({req,res,path,method,s});return;}
     if(path.startsWith('/api/company/inventory')){await inventory.handle({req,res,path,method,s});return;}
@@ -340,7 +342,7 @@ export function createApp({db,root,origin,sendDemo=null,codespaceProxyPort=null,
    // A second base URL lets the orders page retry a failed module graph
    // without reusing cached redirects. Apply the normal permissions below.
    if(/^order-modules\/(?:platform|ui|offerten)\/[\w-]+\.mjs$/.test(name)||name==='order-modules/platform/change-notice.css')name=name.slice('order-modules/'.length);
-   if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|impressum|datenschutz|index|portal|login|lager|planung|auftraege|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
+   if(pageWithSlash)name=name.replace(/\/+$/,'');if(!name||name.includes('\\')||name.split('/').some(p=>p.startsWith('.'))||!(/^(?:platform|ui|cad|offerten|waerme|ew|EW|Aufbauabstaende|produkte|regie)\//.test(name)||/^(?:home|impressum|datenschutz|index|portal|login|lager|planung|auftraege|lieferscheine|kunden|regierapport|cad|offerten|waermeberechnung|technik|ew|schienenrechner|drahtfarben|aufbauabstaende)\.html$/.test(name)||/^(?:icon-\d+\.png|manifest\.webmanifest|(?:ew|aufbau)-[\w-]+\.json|drahtfarben\.txt)$/.test(name)))fail(404,'Datei nicht gefunden.');
    const sharedDocumentAsset=/^offerten\/(core|sbr|offer-document|offer-pdf|image-pdf|document-data|document-mail|mail-data)\.(mjs|css)$/.test(name);
    const s=session(req),module=sharedDocumentAsset?null:pageModule(name),tool=sharedDocumentAsset?null:pageTool(name),privatePage=sharedDocumentAsset||['index.html','portal.html'].includes(name);if((module||tool||privatePage)&&(!s||s.user.mustChangePassword&&name!=='portal.html')){const reason=sessions.reason(req);res.writeHead(302,{Location:s?'/portal.html':'/login.html'+(reason?'?reason='+reason:'')});return res.end();}if(tool==='technical'){if(!Object.values(technicalTabs).some(k=>['read','write'].includes(s.permissions[k])))fail(403,'Keine technischen Tabellen freigeschaltet.');}else if(tool)requireArea(s,tool);
    // Expose just the browser builds, after the respective CAD / EW licence check.

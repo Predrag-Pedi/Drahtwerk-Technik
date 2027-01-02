@@ -54,7 +54,7 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     FROM records WHERE company_id=? AND area='orders' ORDER BY updated_at DESC`);
   // Never put signature strokes, addresses from the receipt or order prices in the schedule.
   const receiptList=db.prepare(`SELECT r.id AS orderId,n.value ->> '$.id' AS id,n.value ->> '$.number' AS number,
-    n.value ->> '$.date' AS date,json_type(n.value,'$.signature')='object' AS signed,
+    n.value ->> '$.date' AS date,json_type(n.value,'$.requiresSignature')='false' AS waived,json_type(n.value,'$.signature')='object' AS signed,
     (SELECT json_group_array(json_object('id',p.value ->> '$.id')) FROM json_each(n.value,'$.plants') p) AS plants
     FROM records r,json_each(r.data,'$.deliveryNotes') n WHERE r.company_id=? AND r.area='orders'`);
   const companyAccounts=db.prepare(`SELECT id,name FROM users WHERE company_id=? AND role!='developer'
@@ -88,9 +88,9 @@ export function planningHandler({db,body,json,freshSession,requireArea,clock,set
     });
     const orders=new Map(orderRows.map(o=>[o.id,o]));
     const receipts=new Map();
-    for(const {orderId,plants,signed,...note} of receiptList.all(company)){
+    for(const {orderId,plants,signed,waived,...note} of receiptList.all(company)){
       if(!receipts.has(orderId))receipts.set(orderId,[]);
-      receipts.get(orderId).push({...note,signed:!!signed,plants:JSON.parse(plants)});
+      receipts.get(orderId).push({...note,signed:!!signed,...(waived?{requiresSignature:false}:{}),plants:JSON.parse(plants)});
     }
     const linked=new Map(bookings.filter(e=>e.linked).map(e=>[e.orderId,e]));
     const events=[];

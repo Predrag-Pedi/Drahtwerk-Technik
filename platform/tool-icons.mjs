@@ -15,6 +15,8 @@ const paths={
  shrink:'M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5',
  refresh:'M20 5v6h-6M4 19v-6h6M5 9a7.5 7.5 0 0 1 12.6-2.2L20 11M4 13l2.4 4.2A7.5 7.5 0 0 0 19 15',
  plus:'M5 12h14M12 5v14',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ printer:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1',
  truck:'M2 5h12v12H8m-5 0H2V5m12 4h4l4 5v3h-2m-4 0h-2M8 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m12 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
  prev:'m15 5-7 7 7 7',
  orders:'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6',

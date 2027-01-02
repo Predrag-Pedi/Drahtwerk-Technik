@@ -38,6 +38,10 @@ if(serverMode){
    const link=document.createElement('a');link.href='/auftraege.html';link.className='suite-nav-link';link.innerHTML=orderIcon+'<span>Aufträge</span>';if(location.pathname==='/auftraege.html')link.setAttribute('aria-current','page');
    const anchor=sidebar.querySelector('a[href="offerten.html"],a[href="/offerten.html"]');if(anchor)anchor.after(link);else{let heading=[...sidebar.querySelectorAll('.suite-nav-label')].find(el=>el.textContent.trim()==='Büro');if(!heading){heading=document.createElement('p');heading.className='suite-nav-label';heading.textContent='Büro';sidebar.append(heading);}heading.after(link);}
   }
+  if(sidebar&&can('deliveries')&&!sidebar.querySelector('a[href$="lieferscheine.html"]')){
+   const link=document.createElement('a');link.href='/lieferscheine.html';link.className='suite-nav-link';link.innerHTML=icon('truck')+'<span>Lieferscheine</span>';
+   sidebar.querySelector('a[href$="auftraege.html"]')?.after(link);
+  }
   const stockIcon='<svg class="suite-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 7 9-4 9 4v10l-9 4-9-4ZM3 7l9 4 9-4M12 11v10M7 5l9 4"/></svg>';
   if(sidebar&&can('inventory')){const a=document.createElement('a');a.className='suite-nav-link';a.href='/lager.html';a.innerHTML=stockIcon+'<span>Lager</span>';if(location.pathname==='/lager.html')a.setAttribute('aria-current','page');const label=[...sidebar.querySelectorAll('.suite-nav-label')].find(l=>l.textContent.trim()==='Büro');if(label)label.before(a);else sidebar.append(a);}
   if(sidebar&&can('planning'))sidebar.insertAdjacentHTML('beforeend','<a class="suite-nav-link" href="/planung.html">'+icon('calendar')+'<span>Einsatzplanung</span></a>');

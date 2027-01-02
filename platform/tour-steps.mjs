@@ -12,6 +12,10 @@ export function tourSteps(key,permissions,inEditor=false){
    ['#documentList','Projektunterlagen öffnen','Öffne einen Auftrag, um die Anlagen und die verknüpften Unterlagen zu sehen.'],
    write&&['.documents-library-head','Liefertermin pflegen','Öffne den Auftrag und ergänze den Liefertermin bei der betreffenden Anlage.']
   ],
+  deliveries:[
+   ['#slipSearch','Lieferscheine finden','Suche nach Nummer, Firma oder Kontaktperson. Du siehst auch die Lieferscheine aus den Aufträgen.'],
+   write&&['#newSlip','Lieferschein erstellen','Erfasse die Lieferadresse und die Positionen. Wähle für den Paketversand die passende Sichttasche.']
+  ],
   planning:permissions.planning==='own'?[
    ['#period','Deine Einsätze','Wechsle die Woche, um deine eigenen Einsätze zu sehen. Du hast persönlichen Lesezugriff.']
   ]:[

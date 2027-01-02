@@ -135,6 +135,23 @@ Neue externe Uploads und Downloads laufen durch den Arbeitsspeicher des SchaltBa
 
 Bei aktiver Ablage werden neue Prüfprotokolle über die Projektablage hochgeladen. Beim Trennen werden offene Übertragungen gestoppt. Ein Wechsel des Speichers migriert die bisherigen Dateien nicht. Externe Kopien bleiben auch bei Löschung in SchaltBase und nach Ablauf des Papierkorbs erhalten. Backups und Löschfristen am externen Ort liegen beim Betrieb. Zum vollständigen Widerruf die Verbindung trennen und die Berechtigung im Cloud-Konto entziehen bzw. den Ordnerdienst stoppen.
 
+## Lieferscheine und Paketversand
+
+Unter **Büro → Lieferscheine** stehen die Lieferscheine aus Aufträgen und die einzeln erfassten Lieferungen. Beide nutzen den Lieferscheinnummernkreis der Firma und die Berechtigungen für Aufträge.
+
+- **Aus einem Auftrag** zuerst die Anlagen auswählen und bei Bedarf weitere Positionen ergänzen. Für den Lieferfortschritt zählen nur die Anlagen. Bei verbundener Projektablage speichert SchaltBase das PDF im zugewiesenen Projektordner. Zugewiesene Mitarbeitende öffnen den Beleg auch im passenden Liefertermin.
+- **Ohne Auftrag** über **Neuer Lieferschein** eine Firma oder Kontaktperson im Kundenstamm suchen oder direkt eintragen. Änderungen an der Lieferadresse gelten nur für diesen Beleg. Bezeichnung, Menge und Einheit pro Position erfassen. Der Beleg bleibt in SchaltBase und lässt sich als PDF herunterladen.
+- Bei **Mit Unterschrift** kann der Kunde direkt am Gerät unterschreiben. Bei **Ohne Unterschrift** entfällt die Empfangsbestätigung im PDF und es bleibt keine Unterschrift offen.
+
+Für eine Sichttasche mit **Fenster unten links** das Format vor dem Erstellen auswählen. Einseitig auf A4 im Hochformat mit 100 % Grösse drucken. Die Vorderseite mit der Adresse bleibt aussen. Je nach Hersteller unterscheiden sich die Fenster auch bei gleicher Taschengrösse. Vor dem ersten Versand mit einem gefalteten Testdruck prüfen, ob die ganze Adresse auch bei leichtem Verrutschen lesbar bleibt. Die Frankierung separat anbringen.
+
+| Auswahl | Falzmarken auf A4 | So falten |
+| --- | --- | --- |
+| DIN lang / C6/5 | 99 und 198 mm von oben | Erst das untere Drittel nach hinten falten, dann den gefalteten Teil hinter das Adressfeld legen. |
+| C5 | 148,5 mm von oben | Die untere Hälfte nach hinten falten. |
+| C6 | 105 mm von links und 148,5 mm von oben | Erst die rechte und dann die untere Hälfte nach hinten falten. Das gefaltete Blatt um 90° nach rechts drehen. |
+| A4 ohne Falzmarken | Keine | Das Blatt bleibt flach. |
+
 ## Regierapport
 
 Unter **Dokumente & Nummernkreise → Firmenvorlagen** die Vorschau **Regierapport** wählen. Gestaltung, Logo, Schrift, Akzent und Fusszeile folgen der Firma. Bei aktivierter Option können Mitarbeitende ihre eigene hinterlegte Unterschrift vor der Kundenbestätigung ausdrücklich hinzufügen. Die Kundenunterschrift und die tatsächlich bestätigten Vorlagen bleiben an die signierte Fassung gebunden. **E-Mail-Entwurf mit PDF** öffnet die Vorbereitung für das eigene Mailprogramm. SchaltBase versendet den Rapport nicht selbst.

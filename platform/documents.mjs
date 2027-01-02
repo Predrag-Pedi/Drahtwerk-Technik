@@ -1,7 +1,7 @@
 import {deliveryConflict} from './document-layout.mjs';
 import {mountRecycle,confirmTrash,watchList} from './recycle.mjs';
 import {changeNotice} from './change-notice.mjs';
-import {deliveryProgress,deliveryLabels} from './delivery-model.mjs';
+import {deliveryProgress,deliveryLabels,needsSignature,receiptLabel} from './delivery-model.mjs';
 import {icon} from './tool-icons.mjs';
 import {orderProofStatus,proofTitles} from './proof-model.mjs';
 import {projectView} from './project-view.mjs';
@@ -91,7 +91,7 @@ function showDeliveries(d){
   ${(d.deliveryNotes||[]).map((n,i)=>`<button class="dispatch-link" type="button" data-note="${i}">
    ${icon('file')}<b translate="no">${esc(n.number)}</b><time>${esc(date(n.date))}</time>
    <span class="dispatch-names" translate="no">${esc(n.plants.map(p=>p.name).join(' · '))}</span>
-   <span class="${n.signature?'dispatch-signed':'dispatch-pending'}">${n.signature?'Unterschrieben':'Unterschrift ausstehend'}</span></button>`).join('')}
+   <span class="${n.signature?'dispatch-signed':needsSignature(n)?'dispatch-pending':''}">${receiptLabel(n)}</span></button>`).join('')}
   <div role="alert"></div>`;
  panel.onclick=async e=>{
   const button=e.target.closest('button');
