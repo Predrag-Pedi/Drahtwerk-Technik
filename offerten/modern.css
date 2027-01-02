@@ -76,3 +76,10 @@ body{background:var(--canvas);color:var(--ink);font-family:Inter,-apple-system,B
 
 /* Loading the shared article catalogue must not hide saved offers. */
 #catalogState{margin:18px 0;padding:14px 18px;border:1px solid var(--theme-line,#dce6ef);border-radius:10px;background:var(--theme-raised,#f2f7fc);color:var(--theme-label,#45617a);font-size:14px;line-height:1.5}#catalogState p{margin:0}#catalogState button{margin-top:10px;font-size:14px;min-height:44px}#offerList[aria-busy=true]{padding:20px;font-size:14px}#offerList[aria-busy=true] .hint{font-size:14px}
+
+#vsasLive:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin:12px 0; padding:10px 14px; border-radius:10px; background:var(--theme-blue-soft,#eef5ff); color:var(--theme-label,#254369); font-size:.9rem; }
+#vsasLive strong { color:var(--theme-link,#194fb6); }
+#vsasLive time { margin-left:auto; font-variant-numeric:tabular-nums; }
+#vsasLive[data-warning=true] { color:var(--theme-warning,#873702); background:var(--theme-warning-soft,#fff4df); }
+#productDrawer #detailError { margin:0 0 10px; font-size:.9rem; line-height:1.4; }
+#productDrawer #detailError:empty { display:none; }

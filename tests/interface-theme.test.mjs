@@ -150,7 +150,7 @@ test('hidden tabs and reduced motion apply the latest theme immediately', () => 
 test('all enabled pages load the appearance before their styles and both assets are cached', () => {
   for (const dir of ['', 'produkte/']) {
     for (const file of readdirSync(new URL('../' + dir, import.meta.url))) {
-      if (!file.endsWith('.html') || file === 'waermeberechnung.html') continue;
+      if (!file.endsWith('.html')) continue;
       const html = source(dir + file);
       const prefix = dir ? '../' : '';
       const scriptIndex = html.indexOf('src="' + prefix + 'ui/theme.js"');

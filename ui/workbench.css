@@ -261,7 +261,7 @@
     margin:0 0 18px;position:static;
   }
   .sb-workspace.suite-technik main .tabs .tab {
-    flex:1 1 145px;min-width:0;min-height:39px;height:auto;padding:8px 10px;font-size:14px;
+    flex:1 1 145px;min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:39px;height:auto;padding:8px 10px;font-size:14px;
     border-radius:8px;background:var(--theme-panel,white);color:var(--sb-ink);border:1px solid var(--sb-line);box-shadow:none;
   }
   .sb-workspace.suite-technik main .tabs .tab.active {background:#234869;color:white;border-color:var(--theme-focus,#234869)}
@@ -340,4 +340,12 @@
 }
 @media print {
   .sb-workspace #railAll,.sb-workspace .dw-header .account-dock,.sb-workspace #workshopTemplateNotice a {display:none!important}
+}
+
+@media screen and (max-width:600px) {
+  body.sb-workspace main :is(.documents-library-head,.report-library-head) {
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:flex-start;
+  }
+  body.sb-workspace main :is(.documents-library-head,.report-library-head)>:first-child { flex:1 0 100%; min-width:0; }
+  body.sb-workspace main :is(.documents-library-head,.report-library-head)>button { flex:1 1 110px; align-self:stretch; min-width:0; white-space:normal; overflow-wrap:anywhere; }
 }
